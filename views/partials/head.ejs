@@ -4,3 +4,11 @@
   PURPOSE: <head> contents: meta, title, CSS, manifest link (for field PWA).
   DATA / LINKS: Included by every view
 %>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= locals.title || 'Solomon Rise & Care Association' %></title>
+<% if (locals.description) { %><meta name="description" content="<%= description %>"><% } %>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Public+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/css/styles.css">

@@ -29,3 +29,19 @@
  *   /staff/results    routes/results.routes.js    Page 10
  *   /api/sync         routes/api/sync.routes.js   Page 8 → 9
  */
+
+require('dotenv').config();
+const path = require('path');
+const express = require('express');
+
+const app = express();
+
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, 'views'));
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Other routers are mounted here as their pages get built (see ROUTE MOUNT MAP above).
+app.use('/', require('./routes/home.routes'));
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log(`SRCA running at http://localhost:${PORT}`));

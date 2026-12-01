@@ -4,3 +4,104 @@
   PURPOSE: Mission, pillars of focus, headline results (with as-of dates), leading photos (video later), history, board & leadership, legal status, current partners.
   DATA / LINKS: Content from Page 6, results from Page 10, consented media from Page 7
 %>
+<% const pillarByKey = Object.fromEntries(pillars.map((p) => [p.key, p])); -%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+</head>
+<body>
+  <%- include('../../partials/header') %>
+
+  <main>
+    <section class="hero">
+      <div class="container hero__inner">
+        <p class="hero__eyebrow">Solomon Rise &amp; Care Association</p>
+        <h1 class="hero__title">Helping the Solomon Islands rise, one community at a time.</h1>
+        <p class="hero__lead">We partner with villages across the islands to build stronger futures through education, basic human needs and job creation.</p>
+        <div class="hero__actions">
+          <a href="/get-involved" class="btn btn--accent">Get Involved</a>
+          <a href="#projects" class="btn btn--ghost-light">See our projects</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" aria-labelledby="about-heading">
+      <div class="about">
+        <div>
+          <p class="eyebrow">Who we are</p>
+          <h2 id="about-heading" class="section-title">Rooted in community, focused on what lasts.</h2>
+        </div>
+        <p class="lead">SRCA is a non-profit working alongside Solomon Islanders to meet urgent needs today while building the skills and opportunities that carry families forward tomorrow. Every project is shaped with local leaders, so support goes where it matters most.</p>
+      </div>
+
+      <ul class="pillars" role="list">
+        <% pillars.forEach((p) => { %>
+          <li class="pillar pillar--<%= p.key %>">
+            <span class="pillar__icon"><%- include('../../partials/icon', { name: p.icon }) %></span>
+            <h3 class="pillar__title"><%= p.label %></h3>
+            <p class="pillar__body"><%= p.body %></p>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+
+    <section id="projects" class="section section--band" aria-labelledby="projects-heading">
+      <div class="container">
+        <div class="projects__head">
+          <div>
+            <p class="eyebrow">Our projects</p>
+            <h2 id="projects-heading" class="section-title">Across the islands</h2>
+          </div>
+          <div id="project-filters" class="filters" role="group" aria-label="Filter projects by pillar" hidden>
+            <button type="button" class="filter" data-filter="all" aria-pressed="true">All</button>
+            <% pillars.forEach((p) => { %>
+              <button type="button" class="filter" data-filter="<%= p.key %>" aria-pressed="false"><%= p.short %></button>
+            <% }) %>
+          </div>
+        </div>
+
+        <% if (projects.length === 0) { %>
+          <p class="empty">No projects to show yet. Check back soon.</p>
+        <% } else { %>
+          <div class="projects">
+            <div id="project-map" class="projects__map is-loading" role="region" aria-label="Map of project locations"></div>
+
+            <div class="projects__list">
+              <ul id="project-list" role="list">
+                <% projects.forEach((proj) => { const pillar = pillarByKey[proj.pillar]; %>
+                  <li data-pillar="<%= proj.pillar %>">
+                    <button type="button" class="project pillar--<%= proj.pillar %>" data-project-id="<%= proj.id %>" aria-expanded="false">
+                      <span class="project__pillar"><span class="dot"></span><%= pillar ? pillar.label : proj.pillar %></span>
+                      <span class="project__name"><%= proj.name %></span>
+                      <span class="project__place"><%- include('../../partials/icon', { name: 'map-pin', cls: 'icon--xs' }) %><%= proj.province %> Province</span>
+                      <span class="project__summary" hidden><%= proj.summary %></span>
+                    </button>
+                  </li>
+                <% }) %>
+              </ul>
+              <p id="project-empty" class="empty" hidden>No projects in this pillar yet.</p>
+            </div>
+          </div>
+
+          <script id="project-data" type="application/json"><%- JSON.stringify(projects.map((proj) => ({ id: proj.id, name: proj.name, pillar: proj.pillar, lat: proj.lat, lng: proj.lng }))).replace(/</g, '\u003c') %></script>
+        <% } %>
+      </div>
+    </section>
+
+    <section class="section container">
+      <div class="cta">
+        <h2 class="section-title">Your support goes further here.</h2>
+        <p class="cta__body">Give, volunteer, partner or sponsor a project. Tell us how you'd like to help and our team will reach out.</p>
+        <a href="/get-involved" class="btn btn--accent">Get Involved</a>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../../partials/footer') %>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/js/map.js"></script>
+</body>
+</html>

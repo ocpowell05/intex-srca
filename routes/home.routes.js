@@ -13,3 +13,12 @@
  * DATA FROM: Page 6 (published content), Page 7 (consented media only), Page 10 (headline results),
  *            Page 9 (approved field entries for the map)
  */
+
+const express = require('express');
+const home = require('../controllers/home.controller');
+
+const router = express.Router();
+
+router.get('/', home.showHome);
+
+module.exports = router;
