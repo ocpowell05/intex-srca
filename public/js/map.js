@@ -47,7 +47,7 @@
       var active = Number(btn.dataset.projectId) === id;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-expanded', String(active));
-      btn.querySelector('.project__summary').hidden = !active;
+      btn.querySelector('.project-card__summary').hidden = !active;
     });
     if (!map) return;
     projects.forEach(function (p) {
