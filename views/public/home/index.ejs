@@ -14,7 +14,7 @@
 <body>
   <%- include('../../partials/header') %>
 
-  <main id="main">
+  <main>
     <section class="hero">
       <div class="container hero__inner">
         <p class="hero__eyebrow">Solomon Rise &amp; Care Association</p>
@@ -36,9 +36,13 @@
         <p class="lead">SRCA is a non-profit working alongside Solomon Islanders to meet urgent needs today while building the skills and opportunities that carry families forward tomorrow. Every project is shaped with local leaders, so support goes where it matters most.</p>
       </div>
 
-      <ul class="card-grid pillars" role="list">
-        <% pillars.forEach((pillar) => { %>
-          <%- include('../../partials/pillarCard', { pillar }) %>
+      <ul class="pillars" role="list">
+        <% pillars.forEach((p) => { %>
+          <li class="pillar pillar--<%= p.key %>">
+            <span class="pillar__icon"><%- include('../../partials/icon', { name: p.icon }) %></span>
+            <h3 class="pillar__title"><%= p.label %></h3>
+            <p class="pillar__body"><%= p.body %></p>
+          </li>
         <% }) %>
       </ul>
     </section>
@@ -66,9 +70,14 @@
 
             <div class="projects__list">
               <ul id="project-list" role="list">
-                <% projects.forEach((project) => { %>
-                  <li data-pillar="<%= project.pillar %>">
-                    <%- include('../../partials/projectCard', { project, pillar: pillarByKey[project.pillar], interactive: true }) %>
+                <% projects.forEach((proj) => { const pillar = pillarByKey[proj.pillar]; %>
+                  <li data-pillar="<%= proj.pillar %>">
+                    <button type="button" class="project pillar--<%= proj.pillar %>" data-project-id="<%= proj.id %>" aria-expanded="false">
+                      <span class="project__pillar"><span class="dot"></span><%= pillar ? pillar.label : proj.pillar %></span>
+                      <span class="project__name"><%= proj.name %></span>
+                      <span class="project__place"><%- include('../../partials/icon', { name: 'map-pin', cls: 'icon--xs' }) %><%= proj.province %> Province</span>
+                      <span class="project__summary" hidden><%= proj.summary %></span>
+                    </button>
                   </li>
                 <% }) %>
               </ul>
@@ -76,7 +85,7 @@
             </div>
           </div>
 
-          <script id="project-data" type="application/json"><%- JSON.stringify(projects.map((proj) => ({ id: proj.id, name: proj.name, pillar: proj.pillar, lat: proj.lat, lng: proj.lng }))).replace(/</g, '\\u003c') %></script>
+          <script id="project-data" type="application/json"><%- JSON.stringify(projects.map((proj) => ({ id: proj.id, name: proj.name, pillar: proj.pillar, lat: proj.lat, lng: proj.lng }))).replace(/</g, '\u003c') %></script>
         <% } %>
       </div>
     </section>

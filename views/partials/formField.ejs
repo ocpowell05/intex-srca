@@ -5,7 +5,7 @@
     field = {
       name, label,
       type?: 'text' | 'email' | 'tel' | 'date' | 'time' | 'number' | 'password' | 'textarea' | 'select',
-      value?, placeholder?, hint?, error?, required?, autocomplete?, rows? (textarea),
+      value?, placeholder?, hint?, error?, required?, autocomplete?, maxlength?, rows? (textarea),
       options?: [{ value, label }] (select), id? (defaults to name)
     }
 %>
@@ -16,7 +16,7 @@ const id = f.id || f.name;
 const type = f.type || 'text';
 const describedBy = [f.hint && id + '-hint', f.error && id + '-error'].filter(Boolean).join(' ');
 const value = f.value == null ? '' : f.value;
-const attrs = { id, name: f.name, placeholder: f.placeholder, autocomplete: f.autocomplete, 'aria-describedby': describedBy || null };
+const attrs = { id, name: f.name, placeholder: f.placeholder, autocomplete: f.autocomplete, maxlength: f.maxlength, 'aria-describedby': describedBy || null };
 const attrString = Object.entries(attrs).filter(([, v]) => v).map(([k, v]) => ` ${k}="${esc(v)}"`).join('')
   + (f.required ? ' required' : '') + (f.error ? ' aria-invalid="true"' : '');
 -%>
