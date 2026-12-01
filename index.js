@@ -18,7 +18,7 @@
  * ROUTE MOUNT MAP:
  *   /                 routes/home.routes.js       Page 2
  *   /login, /logout   routes/auth.routes.js       Page 1
- *   /about            routes/info.routes.js       Page 3
+ *   /transparency     routes/info.routes.js       Page 3
  *   /get-involved     routes/involved.routes.js   Page 4
  *   /my-applications  routes/account.routes.js    Page 4 (user role)
  *   /admin/crm        routes/crm.routes.js        Page 5
@@ -47,6 +47,7 @@ app.set('trust proxy', 1);
 
 // Other routers are mounted here as their pages get built (see ROUTE MOUNT MAP above).
 app.use('/', require('./routes/home.routes'));
+app.use('/transparency', require('./routes/info.routes'));
 app.use('/get-involved', require('./routes/involved.routes'));
 
 const PORT = process.env.PORT || 3000;

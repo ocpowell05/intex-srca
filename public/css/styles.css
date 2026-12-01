@@ -535,6 +535,47 @@ textarea.input { resize: vertical; min-height: 6rem; }
   .inquiry__form-card { padding: 1.5rem 1.25rem; }
 }
 
+/* --- Transparency (views/public/info/transparency.ejs) --- */
+.businesses { margin-top: 3rem; }
+.business-card { display: flex; flex-direction: column; }
+.business-card__title { margin-top: 0.75rem; }
+.business-card__place {
+  display: flex; align-items: center; gap: 0.375rem; margin-top: 0.375rem;
+  font-size: 0.875rem; color: var(--muted);
+}
+.business-card__facts {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;
+  margin: 1.5rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--border);
+}
+.business-card__facts dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.business-card__facts dd { margin: 0.25rem 0 0; font-weight: 600; }
+.business-card__progress { margin-top: auto; padding-top: 1.5rem; }
+
+.progress__head, .spend-list__head {
+  display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; font-size: 0.9375rem;
+}
+.progress { height: 0.625rem; border-radius: 999px; background: color-mix(in srgb, var(--pillar, var(--primary)) 14%, white); overflow: hidden; }
+.progress__bar { height: 100%; border-radius: inherit; background: var(--pillar, var(--primary)); }
+
+.accountability { display: grid; gap: 1.5rem; margin-top: 3rem; }
+.accountability__docs { display: grid; gap: 1.5rem; }
+.accountability__card { padding: 1.75rem; }
+.accountability__heading { font-size: 1.25rem; }
+.accountability__note { margin-top: 1.25rem; font-size: 0.8125rem; color: var(--muted); }
+
+.spend-list { margin-top: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem; }
+
+.doc-list { margin-top: 1rem; }
+.doc-list li { display: flex; align-items: center; gap: 0.75rem; padding-block: 0.75rem; border-top: 1px solid var(--border); }
+.doc-list li:first-child { border-top: 0; }
+.doc-list .icon { color: var(--primary); }
+.doc-list__title { flex: 1; font-weight: 500; }
+.doc-list__status { font-size: 0.8125rem; color: var(--muted); white-space: nowrap; }
+
+@media (min-width: 960px) {
+  .accountability { grid-template-columns: 1fr 1fr; align-items: start; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .projects__map.is-loading { animation: none; }
