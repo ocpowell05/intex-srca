@@ -1,0 +1,13 @@
+<%#
+  PARTIAL: pillarCard
+  PURPOSE: One pillar of focus (Education, Basic Human Needs, Job Creation) as a card.
+  Usage:  include('pillarCard', { pillar })   pillar = { key, label, icon, body, href? }
+  Render inside a <ul role="list" class="card-grid">.
+%>
+<li class="card pillar-card pillar-<%= pillar.key %>">
+  <span class="pillar-card__icon"><%- include('icon', { name: pillar.icon }) %></span>
+  <h3 class="card__title">
+    <% if (pillar.href) { %><a href="<%= pillar.href %>" class="card__link"><%= pillar.label %></a><% } else { %><%= pillar.label %><% } %>
+  </h3>
+  <p class="card__body"><%= pillar.body %></p>
+</li>

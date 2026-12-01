@@ -1,0 +1,24 @@
+<%#
+  PARTIAL: adminTopbar
+  PAGE: 5–10
+  PURPOSE: Top bar on staff/admin pages: breadcrumbs, access level, signed-in user.
+  DATA / LINKS:
+    locals.breadcrumbs  [{ label, href? }]; the last item is the current page
+    res.locals.user     { email, role }
+%>
+<% const crumbs = locals.breadcrumbs || []; %>
+<header class="admin-topbar">
+  <nav aria-label="Breadcrumb">
+    <ol class="breadcrumbs">
+      <% crumbs.forEach((c, i) => { const last = i === crumbs.length - 1; %>
+        <li><% if (c.href && !last) { %><a href="<%= c.href %>"><%= c.label %></a><% } else { %><span<% if (last) { %> aria-current="page"<% } %>><%= c.label %></span><% } %></li>
+      <% }) %>
+    </ol>
+  </nav>
+  <% if (locals.user) { %>
+    <div class="admin-topbar__user">
+      <span class="status-pill"><span class="dot"></span><%= user.role === 'admin' ? 'Admin access' : 'Staff access' %></span>
+      <span class="avatar" title="<%= user.email %>"><%= user.email.slice(0, 2).toUpperCase() %></span>
+    </div>
+  <% } %>
+</header>
