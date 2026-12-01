@@ -11,29 +11,7 @@
  * VIEWS: views/public/home/*
  */
 
-const PILLARS = [
-  {
-    key: 'education',
-    label: 'Education',
-    short: 'Education',
-    icon: 'graduation-cap',
-    body: 'Tutoring, school supplies and scholarships so every child can learn and dream bigger.',
-  },
-  {
-    key: 'basic_needs',
-    label: 'Basic Human Needs',
-    short: 'Basic needs',
-    icon: 'heart-handshake',
-    body: 'Clean water, food security and health supplies for families who need them most.',
-  },
-  {
-    key: 'jobs',
-    label: 'Job Creation',
-    short: 'Jobs',
-    icon: 'hammer',
-    body: 'Training, tools and cooperatives that turn local skills into lasting livelihoods.',
-  },
-];
+const { PILLARS } = require('../config/constants');
 
 // TODO: Placeholder projects. Replace with approved projects from the database (Page 9)
 // once the projects/field_entries migrations exist.

@@ -1,6 +1,157 @@
 <%#
   VIEW: views/public/involved/index.ejs
   PAGE: 4 — Get Involved
-  PURPOSE: Choose a path: donors, universities, businesses.
-  DATA / LINKS: Links to the three path pages
+  PURPOSE: Current needs people can help with, plus the inquiry form (name, email and/or phone,
+           who they are, how they want to help). Submits to POST /get-involved/inquiry → CRM (Page 5).
+  DATA / LINKS: controllers/involved.controller.js (needs, option lists, values, errors, submitted)
 %>
+<%
+const pillarByKey = Object.fromEntries(pillars.map((p) => [p.key, p]));
+const errorList = Object.entries(errors);
+// Where each error summary link should jump to.
+const errorTarget = (field) => (field === 'type' ? 'type-' + contactTypes[0].value : field);
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/header') %>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="hero__eyebrow">Get involved</p>
+        <h1 class="page-hero__title">Help meet real needs across the Solomon Islands.</h1>
+        <p class="page-hero__lead">Give, volunteer, partner or sponsor a project. Tell us how you'd like to help and our team will reach out to find the right fit.</p>
+        <div class="hero__actions">
+          <a href="#inquiry" class="btn btn--accent">Tell us how you'd like to help</a>
+          <a href="#needs" class="btn btn--ghost-light">See where help is needed</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="needs" class="section container" aria-labelledby="needs-heading">
+      <p class="eyebrow">Where help is needed</p>
+      <h2 id="needs-heading" class="section-title">Problems your support can solve</h2>
+
+      <ul class="card-grid needs" role="list">
+        <% needs.forEach((need) => { const pillar = pillarByKey[need.pillar]; %>
+          <li class="card pillar-card need-card pillar-<%= need.pillar %>">
+            <span class="pillar-label"><span class="dot"></span><%= pillar.label %></span>
+            <h3 class="card__title need-card__title"><%= need.title %></h3>
+            <p class="card__body"><%= need.body %></p>
+            <p class="need-card__helps-heading">How you can help</p>
+            <ul class="need-card__helps" role="list">
+              <% need.helps.forEach((help) => { %>
+                <li><%- include('../../partials/icon', { name: 'check', cls: 'icon--sm' }) %><%= help %></li>
+              <% }) %>
+            </ul>
+            <a class="need-card__link" href="/get-involved?pillar=<%= need.pillar %>#inquiry">
+              Help with <%= pillar.short.toLowerCase() %><%- include('../../partials/icon', { name: 'arrow-right', cls: 'icon--sm' }) %>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+
+    <section id="inquiry" class="section section--band" aria-labelledby="inquiry-heading">
+      <div class="container inquiry">
+        <div class="inquiry__intro">
+          <p class="eyebrow">Reach out</p>
+          <h2 id="inquiry-heading" class="section-title">Tell us how you'd like to help</h2>
+          <p class="lead">Share a few details and a member of our team will contact you.</p>
+
+          <h3 class="inquiry__steps-heading">What happens next</h3>
+          <ol class="steps" role="list">
+            <li><strong>We read every message.</strong> Your details go straight to our team.</li>
+            <li><strong>We reach out.</strong> Someone from SRCA contacts you by email or phone.</li>
+            <li><strong>We find the right fit.</strong> Together we match your help to a current need.</li>
+          </ol>
+        </div>
+
+        <div class="card inquiry__form-card">
+          <% if (submitted) { %>
+            <div class="form-success" id="inquiry-success" role="status" tabindex="-1" autofocus>
+              <span class="form-success__icon"><%- include('../../partials/icon', { name: 'check-circle' }) %></span>
+              <h3 class="card__title">Thanks for reaching out.</h3>
+              <p class="card__body">We've received your details. A member of our team will contact you soon.</p>
+              <a href="/" class="btn btn--primary">Back to home</a>
+            </div>
+          <% } else { %>
+            <form method="post" action="/get-involved/inquiry#inquiry" class="form-stack">
+              <% if (formError) { %>
+                <div class="flash flash--error" role="alert">
+                  <%- include('../../partials/icon', { name: 'alert-circle' }) %>
+                  <p><%= formError %></p>
+                </div>
+              <% } %>
+
+              <% if (errorList.length) { %>
+                <div class="error-summary" role="alert" tabindex="-1" autofocus>
+                  <p class="error-summary__title">Please fix <%= errorList.length === 1 ? 'this' : 'these' %> before sending:</p>
+                  <ul>
+                    <% errorList.forEach(([field, message]) => { %>
+                      <li><a href="#<%= errorTarget(field) %>"><%= message %></a></li>
+                    <% }) %>
+                  </ul>
+                </div>
+              <% } %>
+
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'first_name', label: 'First name', required: true, autocomplete: 'given-name', maxlength: 100, value: values.first_name, error: errors.first_name } }) %>
+                <%- include('../../partials/formField', { field: { name: 'last_name', label: 'Last name', required: true, autocomplete: 'family-name', maxlength: 100, value: values.last_name, error: errors.last_name } }) %>
+              </div>
+
+              <fieldset class="fieldset">
+                <legend class="field__label">How can we reach you?</legend>
+                <p class="field__hint">Give us an email, a phone number, or both.</p>
+                <div class="form-row">
+                  <%- include('../../partials/formField', { field: { name: 'email', label: 'Email', type: 'email', autocomplete: 'email', maxlength: 254, value: values.email, error: errors.email } }) %>
+                  <%- include('../../partials/formField', { field: { name: 'phone', label: 'Phone', type: 'tel', autocomplete: 'tel', maxlength: 30, value: values.phone, error: errors.phone } }) %>
+                </div>
+              </fieldset>
+
+              <fieldset class="fieldset<%= errors.type ? ' field--error' : '' %>"<% if (errors.type) { %> aria-describedby="type-error"<% } %>>
+                <legend class="field__label">I'm reaching out as<span class="field__required" aria-hidden="true"> *</span></legend>
+                <div class="choice-group">
+                  <% contactTypes.forEach((t, i) => { %>
+                    <label class="choice">
+                      <input type="radio" name="type" id="type-<%= t.value %>" value="<%= t.value %>"<% if (values.type === t.value) { %> checked<% } %><% if (i === 0) { %> required<% } %>>
+                      <span><%= t.label %></span>
+                    </label>
+                  <% }) %>
+                </div>
+                <% if (errors.type) { %>
+                  <p class="field__error" id="type-error"><%- include('../../partials/icon', { name: 'alert-circle', cls: 'icon--xs' }) %><%= errors.type %></p>
+                <% } %>
+              </fieldset>
+
+              <%- include('../../partials/formField', { field: { name: 'organization_name', label: 'Organization name', autocomplete: 'organization', maxlength: 200, hint: "Leave blank if you're reaching out as an individual.", value: values.organization_name, error: errors.organization_name } }) %>
+
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'interest', label: "How you'd like to help", type: 'select', required: true, value: values.interest, error: errors.interest, options: [{ value: '', label: 'Choose one' }].concat(interests) } }) %>
+                <%- include('../../partials/formField', { field: { name: 'pillar', label: 'Area of interest', type: 'select', value: values.pillar, error: errors.pillar, options: [{ value: '', label: 'No preference' }].concat(pillars.map((p) => ({ value: p.key, label: p.label }))) } }) %>
+              </div>
+
+              <%- include('../../partials/formField', { field: { name: 'message', label: 'Anything else we should know?', type: 'textarea', rows: 4, maxlength: 2000, hint: 'Optional. Up to 2,000 characters.', value: values.message, error: errors.message } }) %>
+
+              <%# Spam protection (middleware/spamGuard.js): people never see or fill the "website" field. %>
+              <div class="hp" aria-hidden="true">
+                <label for="website">Website</label>
+                <input type="text" id="website" name="website" tabindex="-1" autocomplete="off">
+              </div>
+              <input type="hidden" name="form_started" value="<%= formStarted %>">
+
+              <button type="submit" class="btn btn--primary">Send my details</button>
+            </form>
+          <% } %>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../../partials/footer') %>
+</body>
+</html>
