@@ -8,3 +8,14 @@
  * All queries use the shared Knex instance from config/db.js.
  * Provide CRUD functions (getAll/filter, getById, create, update, remove) for each table.
  */
+
+const db = require('../config/db');
+
+const TABLE = 'inquiries';
+
+async function create(data, trx = db) {
+  const [row] = await trx(TABLE).insert(data).returning('*');
+  return row;
+}
+
+module.exports = { create };

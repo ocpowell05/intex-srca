@@ -1,6 +1,55 @@
 <%#
   VIEW: views/partials/adminNav.ejs
   PAGE: 5–10
-  PURPOSE: Staff/admin nav. Shows CRM, Site Management, Consent, Field, Review, Results; hides admin-only actions for staff; badges for stale inquiries + pending reviews.
-  DATA / LINKS: Pages 5–10
+  PURPOSE: Staff/admin sidebar. CRM, Site content, Consent, Field, Review, Results, with badges for
+           stale inquiries and pending reviews. Admin-only actions are hidden on each page, not here.
+  DATA / LINKS:
+    locals.activeNav           'crm' | 'content' | 'consent' | 'field' | 'review' | 'results'
+    locals.staleInquiryCount   number (optional badge)
+    locals.pendingReviewCount  number (optional badge)
 %>
+<%
+const navGroups = [
+  { heading: 'Workspace', items: [
+    { key: 'crm', label: 'Inquiries & contacts', href: '/admin/crm', icon: 'inbox', badge: locals.staleInquiryCount },
+    { key: 'content', label: 'Site content', href: '/admin/content', icon: 'file-text' },
+    { key: 'consent', label: 'Consent', href: '/admin/consent', icon: 'shield-check' },
+  ] },
+  { heading: 'Field', items: [
+    { key: 'field', label: 'Field app', href: '/field', icon: 'map-pin' },
+    { key: 'review', label: 'Review queue', href: '/staff/review', icon: 'clipboard-check', badge: locals.pendingReviewCount },
+    { key: 'results', label: 'Results', href: '/staff/results', icon: 'chart' },
+  ] },
+];
+-%>
+<aside class="admin-sidebar">
+  <a href="/admin/crm" class="admin-brand">
+    <img src="/images/srca-mark.png" alt="" width="40" height="40">
+    <span>
+      <span class="admin-brand__name">Solomon Rise &amp; Care</span>
+      <span class="admin-brand__sub">Staff workspace</span>
+    </span>
+  </a>
+  <nav aria-label="Staff">
+    <% navGroups.forEach((group) => { %>
+      <p class="admin-nav__heading"><%= group.heading %></p>
+      <ul class="admin-nav" role="list">
+        <% group.items.forEach((item) => { const active = locals.activeNav === item.key; %>
+          <li>
+            <a href="<%= item.href %>" class="admin-nav__link"<% if (active) { %> aria-current="page"<% } %>>
+              <%- include('icon', { name: item.icon }) %>
+              <span><%= item.label %></span>
+              <% if (item.badge) { %><span class="badge"><%= item.badge %></span><% } %>
+            </a>
+          </li>
+        <% }) %>
+      </ul>
+    <% }) %>
+  </nav>
+  <div class="admin-sidebar__footer">
+    <a href="/" class="admin-nav__link"><%- include('icon', { name: 'house' }) %><span>Public site</span></a>
+    <form method="post" action="/logout">
+      <button type="submit" class="admin-nav__link"><%- include('icon', { name: 'log-out' }) %><span>Log out</span></button>
+    </form>
+  </div>
+</aside>

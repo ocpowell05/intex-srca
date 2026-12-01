@@ -1,0 +1,14 @@
+<%#
+  PARTIAL: statCard
+  PURPOSE: A labelled number, e.g. "Open conversations 6" on the CRM, or a headline result on the public site.
+  Usage:  include('statCard', { stat })
+    stat = { label, value, note?, tone?: 'warning', href?, active? }
+    href makes the whole card a link (e.g. a CRM filter); active marks the current filter.
+    note is small text under the value, e.g. an "as of" date for results.
+%>
+<% const tag = stat.href ? 'a' : 'div'; %>
+<<%= tag %> class="stat-card<%= stat.tone === 'warning' ? ' stat-card--warning' : '' %>"<% if (stat.href) { %> href="<%= stat.href %>"<% if (stat.active) { %> aria-current="true"<% } %><% } %>>
+  <span class="stat-card__label"><%= stat.label %></span>
+  <span class="stat-card__value"><%= stat.value %></span>
+  <% if (stat.note) { %><span class="stat-card__note"><%= stat.note %></span><% } %>
+</<%= tag %>>

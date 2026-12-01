@@ -1,8 +1,8 @@
 <%#
   VIEW: views/partials/publicNav.ejs
   PAGE: 1–4
-  PURPOSE: Public nav: Home, Pillars, Map, About (businesses, accountability), Get Involved, Login/My Applications.
-  DATA / LINKS: Pages 1–4
+  PURPOSE: Public nav. Logged out: Log in. User role: My applications. Staff/admin: Staff workspace.
+  DATA / LINKS: res.locals.user = { id, email, role }
 %>
 <nav class="site-nav" aria-label="Main">
   <a href="/#projects">Projects</a>

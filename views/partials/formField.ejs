@@ -1,0 +1,38 @@
+<%#
+  PARTIAL: formField
+  PURPOSE: Label + input/textarea/select + hint + error, with the accessibility wiring done once.
+  Usage:  include('formField', { field: { name: 'email', label: 'Email', type: 'email', required: true } })
+    field = {
+      name, label,
+      type?: 'text' | 'email' | 'tel' | 'date' | 'time' | 'number' | 'password' | 'textarea' | 'select',
+      value?, placeholder?, hint?, error?, required?, autocomplete?, maxlength?, rows? (textarea),
+      options?: [{ value, label }] (select), id? (defaults to name)
+    }
+%>
+<%
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+const f = field;
+const id = f.id || f.name;
+const type = f.type || 'text';
+const describedBy = [f.hint && id + '-hint', f.error && id + '-error'].filter(Boolean).join(' ');
+const value = f.value == null ? '' : f.value;
+const attrs = { id, name: f.name, placeholder: f.placeholder, autocomplete: f.autocomplete, maxlength: f.maxlength, 'aria-describedby': describedBy || null };
+const attrString = Object.entries(attrs).filter(([, v]) => v).map(([k, v]) => ` ${k}="${esc(v)}"`).join('')
+  + (f.required ? ' required' : '') + (f.error ? ' aria-invalid="true"' : '');
+-%>
+<div class="field<%= f.error ? ' field--error' : '' %>">
+  <label class="field__label" for="<%= id %>"><%= f.label %><% if (f.required) { %><span class="field__required" aria-hidden="true"> *</span><% } %></label>
+  <% if (type === 'textarea') { %>
+    <textarea class="input"<%- attrString %> rows="<%= f.rows || 5 %>"><%= value %></textarea>
+  <% } else if (type === 'select') { %>
+    <select class="input"<%- attrString %>>
+      <% (f.options || []).forEach((o) => { %>
+        <option value="<%= o.value %>"<% if (String(o.value) === String(value)) { %> selected<% } %>><%= o.label %></option>
+      <% }) %>
+    </select>
+  <% } else { %>
+    <input class="input" type="<%= type %>" value="<%= value %>"<%- attrString %>>
+  <% } %>
+  <% if (f.hint) { %><p class="field__hint" id="<%= id %>-hint"><%= f.hint %></p><% } %>
+  <% if (f.error) { %><p class="field__error" id="<%= id %>-error"><%- include('icon', { name: 'alert-circle', cls: 'icon--xs' }) %><%= f.error %></p><% } %>
+</div>

@@ -18,3 +18,15 @@
  * MIDDLEWARE: middleware/spamGuard.js, middleware/rateLimit.js, middleware/auth.js (apply only)
  * SENDS DATA TO: Page 5 (inquiries, contacts, applications)
  */
+
+const express = require('express');
+const involved = require('../controllers/involved.controller');
+const { spamGuard } = require('../middleware/spamGuard');
+const { inquiryLimiter } = require('../middleware/rateLimit');
+
+const router = express.Router();
+
+router.get('/', involved.showInvolved);
+router.post('/inquiry', inquiryLimiter, spamGuard, involved.submitInquiry);
+
+module.exports = router;

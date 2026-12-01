@@ -1,0 +1,17 @@
+<%#
+  PARTIAL: fieldHeader
+  PAGE: 8 — Field app
+  PURPOSE: Compact header for the mobile field app, with an optional back link under it.
+  DATA / LINKS:
+    locals.back  { href, label } (optional), e.g. { href: '/field', label: 'Projects' }
+%>
+<header class="field-header">
+  <a href="/field" class="field-header__title">SRCA Field</a>
+  <span class="status-pill status-pill--on-dark" data-connection-status><span class="dot"></span>Online</span>
+  <form method="post" action="/logout" class="inline-form">
+    <button type="submit" class="link-button link-button--light">Sign out</button>
+  </form>
+</header>
+<% if (locals.back) { %>
+  <a href="<%= back.href %>" class="back-link"><%- include('icon', { name: 'chevron-left', cls: 'icon--sm' }) %><%= back.label %></a>
+<% } %>

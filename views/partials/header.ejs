@@ -1,8 +1,9 @@
 <%#
   VIEW: views/partials/header.ejs
-  PAGE: All
-  PURPOSE: Site header/logo; chooses publicNav or adminNav based on res.locals.user.role.
-  DATA / LINKS: middleware/auth.js sets res.locals.user
+  PAGE: 1–4 (public pages)
+  PURPOSE: Public site header: logo + publicNav. Staff/admin pages use adminNav + adminTopbar instead,
+           and the field app uses fieldHeader.
+  DATA / LINKS: res.locals.user (set by middleware/auth.js attachUser) drives the nav links
 %>
 <header class="site-header">
   <div class="container site-header__inner">

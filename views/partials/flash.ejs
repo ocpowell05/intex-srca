@@ -2,5 +2,13 @@
   VIEW: views/partials/flash.ejs
   PAGE: All
   PURPOSE: Success/error messages after form submits.
-  DATA / LINKS: Every view
+  DATA / LINKS: res.locals.flash = { type: 'success' | 'error', message } or an array of them.
+                Set it from the session in middleware, then clear the session copy.
 %>
+<% const messages = [].concat(locals.flash || []); %>
+<% messages.forEach((m) => { const isError = m.type === 'error'; %>
+  <div class="flash flash--<%= isError ? 'error' : 'success' %>" role="<%= isError ? 'alert' : 'status' %>">
+    <%- include('icon', { name: isError ? 'alert-circle' : 'check-circle' }) %>
+    <p><%= m.message %></p>
+  </div>
+<% }) %>

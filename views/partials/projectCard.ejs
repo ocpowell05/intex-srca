@@ -1,0 +1,24 @@
+<%#
+  PARTIAL: projectCard
+  PURPOSE: A project with its pillar, name, province and summary.
+  Usage:  include('projectCard', { project, pillar, interactive })
+    project     = { id, name, pillar, province, summary }
+    pillar      = { key, label } for project.pillar (optional; falls back to the key)
+    interactive = true renders a <button> that public/js/map.js expands and links to the map pin;
+                  otherwise a static card with the summary visible.
+%>
+<% const pillarLabel = locals.pillar ? pillar.label : project.pillar; %>
+<% if (locals.interactive) { %>
+  <button type="button" class="card project-card pillar-<%= project.pillar %>" data-project-id="<%= project.id %>" aria-expanded="false">
+<% } else { %>
+  <article class="card project-card pillar-<%= project.pillar %>">
+<% } %>
+    <span class="pillar-label"><span class="dot"></span><%= pillarLabel %></span>
+    <span class="project-card__name"><%= project.name %></span>
+    <span class="project-card__place"><%- include('icon', { name: 'map-pin', cls: 'icon--xs' }) %><%= project.province %> Province</span>
+    <span class="project-card__summary"<% if (locals.interactive) { %> hidden<% } %>><%= project.summary %></span>
+<% if (locals.interactive) { %>
+  </button>
+<% } else { %>
+  </article>
+<% } %>
