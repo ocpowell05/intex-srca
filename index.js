@@ -1,0 +1,31 @@
+/**
+ * FILE: index.js — Application entry point
+ *
+ * PURPOSE:
+ *   - Create the Express app, load .env, configure EJS (views/) and static files (public/)
+ *   - Configure express-session (stores req.session.user = { id, email, role })
+ *   - Parse form + JSON bodies (JSON needed for /api/sync from the offline field app)
+ *   - Mount every page router (routes/*.routes.js) and the sync API (routes/api/sync.routes.js)
+ *   - Register services/staleInquiry.job.js to run on a schedule (Page 5)
+ *   - 404 / 500 handlers → views/errors/
+ *
+ * ROLES (enforced by middleware/auth.js):
+ *   public  → Pages 1–4
+ *   user    → Pages 1–4 + /my-applications (university teams)
+ *   staff   → Pages 8, 9, 10 + LIMITED access to 5, 6, 7
+ *   admin   → Everything (admin also acts as "editor" for publishing on Page 6)
+ *
+ * ROUTE MOUNT MAP:
+ *   /                 routes/home.routes.js       Page 2
+ *   /login, /logout   routes/auth.routes.js       Page 1
+ *   /about            routes/info.routes.js       Page 3
+ *   /get-involved     routes/involved.routes.js   Page 4
+ *   /my-applications  routes/account.routes.js    Page 4 (user role)
+ *   /admin/crm        routes/crm.routes.js        Page 5
+ *   /admin/content    routes/cms.routes.js        Page 6
+ *   /admin/consent    routes/consent.routes.js    Page 7
+ *   /field            routes/field.routes.js      Page 8
+ *   /staff/review     routes/review.routes.js     Page 9
+ *   /staff/results    routes/results.routes.js    Page 10
+ *   /api/sync         routes/api/sync.routes.js   Page 8 → 9
+ */

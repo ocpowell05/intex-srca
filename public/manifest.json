@@ -1,0 +1,8 @@
+{
+  "_comment": "Page 8 — PWA manifest so staff can install the field app on their phones. Fill in name, icons, start_url (/field), display: standalone.",
+  "name": "",
+  "short_name": "",
+  "start_url": "/field",
+  "display": "standalone",
+  "icons": []
+}
