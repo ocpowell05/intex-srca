@@ -4,3 +4,11 @@
   PURPOSE: Site header/logo; chooses publicNav or adminNav based on res.locals.user.role.
   DATA / LINKS: middleware/auth.js sets res.locals.user
 %>
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a href="/" class="site-logo">
+      <img src="/images/srca-logo.png" alt="Solomon Rise and Care Association" width="2172" height="724">
+    </a>
+    <%- include('publicNav') %>
+  </div>
+</header>

@@ -4,3 +4,20 @@
   PURPOSE: Footer: contact info, legal status, links.
   DATA / LINKS: Every view
 %>
+<footer class="site-footer">
+  <div class="container site-footer__inner">
+    <div>
+      <p class="site-footer__name">Solomon Rise &amp; Care Association</p>
+      <p class="site-footer__tagline">Education, basic human needs and job creation across the Solomon Islands.</p>
+    </div>
+    <nav class="site-footer__links" aria-label="Footer">
+      <a href="/#projects">Projects</a>
+      <a href="/about">About</a>
+      <a href="/get-involved">Get Involved</a>
+      <a href="/login">Staff login</a>
+    </nav>
+  </div>
+  <div class="container site-footer__legal">
+    &copy; <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association
+  </div>
+</footer>
