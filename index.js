@@ -30,7 +30,7 @@
  *   /api/sync         routes/api/sync.routes.js   Page 8 → 9
  */
 
-require('dotenv').config({ quiet: true });
+require('dotenv').config();
 const path = require('path');
 const express = require('express');
 
@@ -39,18 +39,9 @@ const app = express();
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.use(express.static(path.join(__dirname, 'public')));
-app.use(express.urlencoded({ extended: false, limit: '20kb' }));
-
-// AWS load balancers sit in front of the app; trust one proxy hop so req.ip is the visitor's IP
-// (rate limiting depends on it).
-app.set('trust proxy', 1);
 
 // Other routers are mounted here as their pages get built (see ROUTE MOUNT MAP above).
 app.use('/', require('./routes/home.routes'));
-app.use('/get-involved', require('./routes/involved.routes'));
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, (err) => {
-  if (err) throw err; // e.g. EADDRINUSE: another process already has this port
-  console.log(`SRCA running at http://localhost:${PORT}`);
-});
+app.listen(PORT, () => console.log(`SRCA running at http://localhost:${PORT}`));

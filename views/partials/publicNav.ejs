@@ -7,17 +7,6 @@
 <nav class="site-nav" aria-label="Main">
   <a href="/#projects">Projects</a>
   <a href="/about">About</a>
-  <% if (!locals.user) { %>
-    <a href="/login">Log in</a>
-  <% } else { %>
-    <% if (user.role === 'user') { %>
-      <a href="/my-applications">My applications</a>
-    <% } else { %>
-      <a href="/admin/crm">Staff workspace</a>
-    <% } %>
-    <form method="post" action="/logout" class="inline-form">
-      <button type="submit" class="link-button">Log out</button>
-    </form>
-  <% } %>
+  <a href="/login">Staff login</a>
   <a href="/get-involved" class="btn btn--accent btn--sm">Get Involved</a>
 </nav>
