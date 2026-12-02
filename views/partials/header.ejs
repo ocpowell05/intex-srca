@@ -13,6 +13,13 @@
       <img src="/images/srca-mark.png" alt="" width="44" height="44">
       <span class="site-logo__text"><span>Solomon Rise &amp; Care</span> <span>Association</span></span>
     </a>
+    <%# Phone-width menu button (public/js/nav-menu.js). Hidden until the script runs, so without
+        JavaScript the nav links simply stay visible. %>
+    <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="site-nav" hidden>
+      <span class="menu-toggle__open"><%- include('icon', { name: 'menu', cls: 'icon--sm' }) %>Menu</span>
+      <span class="menu-toggle__close"><%- include('icon', { name: 'x', cls: 'icon--sm' }) %>Close</span>
+    </button>
     <%- include('publicNav') %>
   </div>
 </header>
+<script src="/js/nav-menu.js" defer></script>

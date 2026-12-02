@@ -13,7 +13,7 @@ const current = (href) => {
   return match ? ' aria-current="page"' : '';
 };
 -%>
-<nav class="site-nav" aria-label="Main">
+<nav class="site-nav" id="site-nav" aria-label="Main">
   <a href="/"<%- current('/') %>>Home</a>
   <a href="/about"<%- current('/about') %>>About</a>
   <a href="/transparency"<%- current('/transparency') %>>Transparency</a>
