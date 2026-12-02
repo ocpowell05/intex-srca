@@ -6,7 +6,8 @@
       name, label,
       type?: 'text' | 'email' | 'tel' | 'date' | 'time' | 'number' | 'password' | 'textarea' | 'select',
       value?, placeholder?, hint?, error?, required?, autocomplete?, maxlength?, rows? (textarea),
-      options?: [{ value, label }] (select), id? (defaults to name)
+      options?: [{ value, label }] (select), id? (defaults to name),
+      reveal? (password only: adds a Show/Hide button; the page must load /js/password-toggle.js)
     }
 %>
 <%
@@ -30,6 +31,12 @@ const attrString = Object.entries(attrs).filter(([, v]) => v).map(([k, v]) => ` 
         <option value="<%= o.value %>"<% if (String(o.value) === String(value)) { %> selected<% } %>><%= o.label %></option>
       <% }) %>
     </select>
+  <% } else if (type === 'password' && f.reveal) { %>
+    <%# The button stays hidden until the script runs, since it does nothing without it. %>
+    <div class="input-reveal">
+      <input class="input" type="password" value="<%= value %>"<%- attrString %>>
+      <button type="button" class="input-reveal__btn" data-reveal="<%= id %>" aria-controls="<%= id %>" aria-label="Show password" hidden>Show</button>
+    </div>
   <% } else { %>
     <input class="input" type="<%= type %>" value="<%= value %>"<%- attrString %>>
   <% } %>

@@ -35,7 +35,7 @@
               </div>
             <% } %>
             <%- include('../partials/formField', { field: { name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'username', maxlength: 254, value: email } }) %>
-            <%- include('../partials/formField', { field: { name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password', maxlength: 200 } }) %>
+            <%- include('../partials/formField', { field: { name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password', maxlength: 200, reveal: true } }) %>
             <button type="submit" class="btn btn--primary">Continue</button>
           </form>
           <p class="auth-card__note">Next, you&rsquo;ll enter a code from your authenticator app.</p>
@@ -45,5 +45,6 @@
   </main>
 
   <%- include('../partials/footer') %>
+  <script src="/js/password-toggle.js"></script>
 </body>
 </html>
