@@ -330,7 +330,7 @@ textarea.input { resize: vertical; min-height: 6rem; }
 .site-nav a:not(.btn):hover, .site-nav .link-button:hover {
   background: color-mix(in srgb, var(--primary) 9%, transparent); color: var(--primary); text-decoration: none;
 }
-.site-nav a[aria-current="page"] {
+.site-nav a:not(.btn)[aria-current="page"] {
   background: color-mix(in srgb, var(--primary) 9%, transparent); color: var(--primary); font-weight: 600;
 }
 .site-nav .btn { margin-left: 0.5rem; }
