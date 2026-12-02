@@ -61,4 +61,28 @@ const INTERESTS = [
   { value: 'other', label: 'Something else' },
 ];
 
-module.exports = { PILLARS, CONTACT_TYPES, CONTACT_STATUSES, INTERESTS };
+// Staff login roles (users.role). Enforced by middleware/auth.js; the public never logs in.
+//   viewer  read-only: sees the CRM and records, changes nothing
+//   editor  day-to-day staff: edits contacts, notes, statuses, owners; drafts site content
+//   admin   everything an editor can do, plus deleting records, CSV export and publishing
+const ROLES = [
+  { value: 'admin', label: 'Admin', access: 'Admin access' },
+  { value: 'editor', label: 'Editor', access: 'Editor access' },
+  { value: 'viewer', label: 'Viewer', access: 'View-only access' },
+];
+
+// Pledge vs. received gift on a donor record (contact_donations.kind).
+const DONATION_KINDS = [
+  { value: 'gift', label: 'Gift received' },
+  { value: 'pledge', label: 'Pledge' },
+];
+
+// Business days without a staff response before an inquiry is flagged (Page 5).
+const STALE_AFTER_BUSINESS_DAYS = 5;
+
+// SRCA works on Solomon Islands time; business days and "today" are counted in this zone.
+const TIME_ZONE = 'Pacific/Guadalcanal';
+
+module.exports = {
+  PILLARS, CONTACT_TYPES, CONTACT_STATUSES, INTERESTS, ROLES, DONATION_KINDS, STALE_AFTER_BUSINESS_DAYS, TIME_ZONE,
+};

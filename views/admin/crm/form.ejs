@@ -1,6 +1,94 @@
 <%#
   VIEW: views/admin/crm/form.ejs
   PAGE: 5 — Lite CRM
-  PURPOSE: Create/edit contact.
-  DATA / LINKS: crm.controller.js
+  PURPOSE: Add a contact by hand (POST /admin/crm) or edit one (POST /admin/crm/:id). Editors and admins.
+  DATA / LINKS: controllers/crm.controller.js showNewContact / showEditContact / createContact / updateContact
+    contact  row when editing, null when adding
+    values   { first_name, last_name, email, phone, organization_name, type, status, pillar_key, owner_id } (strings)
+    errors   { field: message }
+    owners, contactTypes, statuses, pillars
 %>
+<%
+const editing = Boolean(contact);
+const action = editing ? `/admin/crm/${contact.id}` : '/admin/crm';
+const errorFields = Object.keys(errors);
+const LABELS = { first_name: 'First name', last_name: 'Last name', email: 'Email', phone: 'Phone', organization_name: 'Organization', type: 'Type', status: 'Status', pillar_key: 'Pillar', owner_id: 'Owner' };
+const withBlank = (blank, list) => [{ value: '', label: blank }, ...list];
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="<%= editing ? `/admin/crm/${contact.id}` : '/admin/crm' %>" class="crm-back"><%- include('../../partials/icon', { name: 'chevron-left', cls: 'icon--sm' }) %><%= editing ? 'Back to contact' : 'All contacts' %></a>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Relationship management</p>
+            <h1 class="page-header__title"><%= editing ? 'Edit contact' : 'Add a contact' %></h1>
+            <p class="page-header__subtitle"><%= editing ? 'Changes are recorded in the contact’s activity history.' : 'For partners, donors and anyone who got in touch outside the website form.' %></p>
+          </div>
+        </header>
+
+        <div class="card crm-form">
+          <% if (errorFields.length) { %>
+            <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+              <p class="error-summary__title">Please fix <%= errorFields.length === 1 ? 'this' : 'these' %> before saving:</p>
+              <ul>
+                <% errorFields.forEach((f) => { %><li><a href="#<%= f %>"><%= LABELS[f] %>: <%= errors[f] %></a></li><% }) %>
+              </ul>
+            </div>
+          <% } %>
+
+          <form method="post" action="<%= action %>" class="form-stack" novalidate>
+            <fieldset class="fieldset">
+              <legend class="crm-section__title">Who</legend>
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'first_name', label: 'First name', value: values.first_name, error: errors.first_name, required: true, maxlength: 100, autocomplete: 'off' } }) %>
+                <%- include('../../partials/formField', { field: { name: 'last_name', label: 'Last name', value: values.last_name, error: errors.last_name, required: true, maxlength: 100, autocomplete: 'off' } }) %>
+              </div>
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'type', label: 'Type', type: 'select', value: values.type, error: errors.type, required: true, options: withBlank('Choose…', contactTypes) } }) %>
+                <%- include('../../partials/formField', { field: { name: 'organization_name', label: 'Organization', value: values.organization_name, error: errors.organization_name, maxlength: 200, hint: 'Leave blank for individuals.' } }) %>
+              </div>
+            </fieldset>
+
+            <fieldset class="fieldset">
+              <legend class="crm-section__title">How to reach them</legend>
+              <p class="field__hint">An email or a phone number is required. The email is how repeat form submissions are matched to this contact.</p>
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'email', label: 'Email', type: 'email', value: values.email, error: errors.email, maxlength: 254, autocomplete: 'off' } }) %>
+                <%- include('../../partials/formField', { field: { name: 'phone', label: 'Phone', type: 'tel', value: values.phone, error: errors.phone, maxlength: 30, autocomplete: 'off' } }) %>
+              </div>
+            </fieldset>
+
+            <fieldset class="fieldset">
+              <legend class="crm-section__title">Relationship</legend>
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'status', label: 'Status', type: 'select', value: values.status, error: errors.status, required: true, options: statuses } }) %>
+                <%- include('../../partials/formField', { field: { name: 'pillar_key', label: 'Pillar', type: 'select', value: values.pillar_key, error: errors.pillar_key, options: withBlank('No preference', pillars.map((p) => ({ value: p.key, label: p.label }))) } }) %>
+                <%- include('../../partials/formField', { field: { name: 'owner_id', label: 'Owner', type: 'select', value: values.owner_id, error: errors.owner_id, options: withBlank('Unassigned', owners.map((o) => ({ value: o.id, label: o.name }))), hint: 'A new owner gets an email.' } }) %>
+              </div>
+            </fieldset>
+
+            <div class="crm-form__actions">
+              <button type="submit" class="btn btn--primary"><%= editing ? 'Save changes' : 'Add contact' %></button>
+              <a href="<%= editing ? `/admin/crm/${contact.id}` : '/admin/crm' %>" class="btn btn--outline">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

@@ -1,8 +1,9 @@
 <%#
   VIEW: views/partials/adminNav.ejs
   PAGE: 5–10
-  PURPOSE: Staff/admin sidebar. CRM, Site content, Consent, Field, Review, Results, with badges for
-           stale inquiries and pending reviews. Admin-only actions are hidden on each page, not here.
+  PURPOSE: Staff sidebar (admin / editor / viewer). CRM, Site content, Consent, Field, Review, Results,
+           with badges for stale inquiries and pending reviews. Role-specific actions are hidden on
+           each page, not here.
   DATA / LINKS:
     locals.activeNav           'crm' | 'content' | 'consent' | 'field' | 'review' | 'results'
     locals.staleInquiryCount   number (optional badge)

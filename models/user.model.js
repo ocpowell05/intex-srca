@@ -1,13 +1,13 @@
 /**
  * FILE: models/user.model.js
  *
- * TABLES: users (id, name, email, password_hash, role: staff|admin, active, mfa_enabled,
+ * TABLES: users (id, name, email, password_hash, role: admin|editor|viewer, active, mfa_enabled,
  *         mfa_secret, mfa_enrolled_at, last_login_at, created_at, updated_at), mfa_recovery_codes
- * PURPOSE: Staff and admin login accounts (the public never logs in). They are also the 'owners' assigned to CRM records.
- * USED BY: Page 1 (login + MFA), Page 5 (owner assignment), middleware/auth.js
+ * PURPOSE: Staff login accounts (the public never logs in). Active admins and editors are also
+ *          the 'owners' that can be assigned to CRM records.
+ * USED BY: Page 1 (login + MFA), Page 5 (owner assignment, email notices), middleware/auth.js
  *
  * All queries use the shared Knex instance from config/db.js.
- * Provide CRUD functions (getAll/filter, getById, create, update, remove) for each table.
  */
 
 const db = require('../config/db');
@@ -21,6 +21,20 @@ function findByEmail(email, trx = db) {
 
 function getById(id, trx = db) {
   return trx(TABLE).where({ id }).first();
+}
+
+// People who can own a CRM record: active admins and editors (viewers can't act on a record).
+function getAssignable(trx = db) {
+  return trx(TABLE)
+    .select('id', 'name', 'email', 'role')
+    .where({ active: true })
+    .whereIn('role', ['admin', 'editor'])
+    .orderBy('name');
+}
+
+// Who hears about a new inquiry that has no owner yet.
+function getAdmins(trx = db) {
+  return trx(TABLE).select('id', 'name', 'email').where({ active: true, role: 'admin' });
 }
 
 async function create(data, trx = db) {
@@ -62,6 +76,8 @@ async function markRecoveryCodeUsed(codeId, trx = db) {
 module.exports = {
   findByEmail,
   getById,
+  getAssignable,
+  getAdmins,
   create,
   update,
   recordLogin,

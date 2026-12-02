@@ -11,10 +11,11 @@
  *   - Register services/staleInquiry.job.js to run on a schedule (Page 5)
  *   - 404 / 500 handlers → views/errors/
  *
- * ROLES (enforced by middleware/auth.js). Only staff and admins have accounts; the public never logs in.
+ * ROLES (enforced by middleware/auth.js). Only SRCA staff have accounts; the public never logs in.
  *   public  → Pages 2–4 (browse, inquiry form, university project board + application form)
- *   staff   → Pages 8, 9, 10 + LIMITED access to 5, 6, 7
- *   admin   → Everything (admin also acts as "editor" for publishing on Page 6)
+ *   viewer  → read-only access to the staff pages
+ *   editor  → create and edit records (CRM, content drafts, consent, field entries)
+ *   admin   → Everything, plus delete, CSV export and publishing
  *
  * ROUTE MOUNT MAP:
  *   /                 routes/home.routes.js       Page 2
@@ -97,6 +98,13 @@ app.use('/transparency', require('./routes/info.routes'));
 app.use('/get-involved', require('./routes/involved.routes'));
 app.use('/', require('./routes/auth.routes'));
 
+// Staff pages hold private contact details: never let the browser or a proxy cache them.
+app.use(['/admin', '/staff', '/field'], (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+app.use('/admin/crm', require('./routes/crm.routes'));
+
 // No route matched.
 app.use((req, res) => {
   res.status(404).render('errors/404', { title: 'Page not found | Solomon Rise & Care Association' });
@@ -115,6 +123,9 @@ app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
   // 4xx from body parsing (e.g. a form over the size limit) shows the generic error page with its status.
   res.status(status).render('errors/500', { title: 'Something went wrong | Solomon Rise & Care Association' });
 });
+
+// Flags inquiries with no staff response after 5 business days and emails a reminder (Page 5).
+require('./services/staleInquiry.job').start();
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, (err) => {
