@@ -45,6 +45,11 @@ app.use(express.urlencoded({ extended: false, limit: '20kb' }));
 // (rate limiting depends on it).
 app.set('trust proxy', 1);
 
+// Cookie banner: expose the visitor's choice to views and save it.
+const { readCookieConsent, saveCookieConsent } = require('./middleware/cookieConsent');
+app.use(readCookieConsent);
+app.post('/cookie-consent', saveCookieConsent);
+
 // Other routers are mounted here as their pages get built (see ROUTE MOUNT MAP above).
 app.use('/', require('./routes/home.routes'));
 app.use('/get-involved', require('./routes/involved.routes'));
