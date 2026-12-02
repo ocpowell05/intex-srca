@@ -45,12 +45,12 @@ const EXPIRED = 'Your sign-in timed out. Please enter your email and password ag
 // Same cost as real password hashes (db/seeds/01_admin_user.js) so timing matches.
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12);
 
-// Where to go after signing in. TODO: send staff to /staff/review and admins to /admin/crm once
-// those routers are mounted in index.js; until then they would 404.
+// Where to go after signing in: the page requireLogin sent them from, or the staff workspace home
+// (the CRM board, Page 5), which every role can open.
 function destinationFor(returnTo) {
   // Only same-site paths (blocks "//evil.com" and absolute URLs).
   if (typeof returnTo === 'string' && /^\/(?!\/)/.test(returnTo)) return returnTo;
-  return '/';
+  return '/admin/crm';
 }
 
 function render(res, view, locals = {}) {

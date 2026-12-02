@@ -7,8 +7,9 @@
  *
  *   submitInquiry:
  *     1. contactMatcher.service → find the contact by email or create one (shows up in Page 5 CRM)
- *     2. Save the inquiry (contacts.status starts as 'new'); Page 5 picks it up from there
- *     3. TODO: email.service → auto-reply to the submitter + notify staff
+ *     2. Save the inquiry (contacts.status starts as 'new'); Page 5 picks it up from there.
+ *        Logs it on the contact's timeline, and a returning 'closed' contact is reopened as 'new'.
+ *     3. email.service → auto-reply to the submitter + alert the owner (or admins if unassigned)
  *
  * WRITES (the Page 4 → Page 5 contract, see docs/CONVENTIONS.md):
  *   contacts  { first_name, last_name, email (lowercased by the model), phone, organization_name, type, pillar_key,
@@ -22,7 +23,10 @@
 
 const db = require('../config/db');
 const Inquiry = require('../models/inquiry.model');
+const Contact = require('../models/contact.model');
+const User = require('../models/user.model');
 const { findOrCreateContact } = require('../services/contactMatcher.service');
+const { sendInquiryAutoReply, sendNewInquiryAlert } = require('../services/email.service');
 const { readValues, isOption, isEmail, isPhone, hasErrors } = require('../services/formHelpers');
 const { PILLARS, CONTACT_TYPES, INTERESTS } = require('../config/constants');
 
@@ -141,9 +145,10 @@ async function submitInquiry(req, res) {
   const errors = validate(values);
   if (hasErrors(errors)) return renderPage(res.status(422), { values, errors });
 
+  let saved;
   try {
-    await db.transaction(async (trx) => {
-      const contact = await findOrCreateContact({
+    saved = await db.transaction(async (trx) => {
+      const { contact: matched, isNew } = await findOrCreateContact({
         first_name: values.first_name,
         last_name: values.last_name,
         email: values.email || null,
@@ -155,13 +160,27 @@ async function submitInquiry(req, res) {
         newsletter_opt_in: values.newsletter === 'yes',
         newsletter_opt_in_at: values.newsletter === 'yes' ? new Date() : null,
       }, trx);
-      await Inquiry.create({
+      let contact = matched;
+      const inquiry = await Inquiry.create({
         contact_id: contact.id,
         type: values.type,
         interest: values.interest,
         pillar_key: values.pillar || null,
         message: values.message || null,
       }, trx);
+
+      if (isNew) {
+        await Contact.logActivity({ contact_id: contact.id, actor_id: null, activity_type: 'created', to_value: 'Get Involved form' }, trx);
+      }
+      await Contact.logActivity({
+        contact_id: contact.id, actor_id: null, activity_type: 'inquiry_received', to_value: values.interest, details: { inquiry_id: inquiry.id },
+      }, trx);
+      // A closed contact writing in again needs attention: put it back at the start of the pipeline.
+      if (contact.status === 'closed') {
+        contact = await Contact.update(contact.id, { status: 'new' }, trx);
+        await Contact.logActivity({ contact_id: contact.id, actor_id: null, activity_type: 'reopened', from_value: 'closed', to_value: 'new' }, trx);
+      }
+      return { contact, inquiry };
     });
   } catch (err) {
     console.error('Failed to save inquiry:', err);
@@ -171,8 +190,19 @@ async function submitInquiry(req, res) {
     });
   }
 
-  // TODO: email.service auto-reply to the submitter + notify staff (needs SMTP settings in .env).
+  // Emails go out after the redirect so a slow mail server never delays the visitor.
   res.redirect(303, '/get-involved?submitted=1#inquiry');
+  notifyAboutInquiry(saved.contact, saved.inquiry).catch((err) => console.error('Inquiry emails failed:', err));
+}
+
+// Auto-reply to the submitter, and alert the contact's owner (or the admins if nobody owns it yet).
+async function notifyAboutInquiry(contact, inquiry) {
+  if (await sendInquiryAutoReply(contact)) {
+    await Contact.logActivity({ contact_id: contact.id, actor_id: null, activity_type: 'email_sent', to_value: 'Auto-reply to submitter' });
+  }
+  const owner = contact.owner_id ? await User.getById(contact.owner_id) : null;
+  const recipients = owner?.active ? [owner] : await User.getAdmins();
+  await sendNewInquiryAlert(recipients, contact, inquiry);
 }
 
 module.exports = { showInvolved, submitInquiry };

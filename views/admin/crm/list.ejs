@@ -1,6 +1,206 @@
 <%#
   VIEW: views/admin/crm/list.ejs
   PAGE: 5 — Lite CRM
-  PURPOSE: Contact table with filters (type, status, pillar, owner), stale flags, CSV export button (admin only).
-  DATA / LINKS: controllers/crm.controller.js, public/js/crm.js
+  PURPOSE: Inquiries & contacts. A compact row of headline counts, one filter bar (search, type,
+           pillar, owner), then the board: one column per status. Editors and admins change a
+           contact's status by dragging its card to another column (public/js/crm.js). ?view=table
+           shows the same contacts as a table.
+           Cards stay minimal on purpose (name, phone, owner, days in this status); details live on
+           the contact page.
+  DATA / LINKS: controllers/crm.controller.js showBoard, public/js/crm.js
+    contacts  rows from Contact.getAll (+ daysWaiting, daysInStatus)   columns  [{ value, label, contacts }]
+    summary   { open_count, new_count, partner_count, stale_count }
+    filters   { type, status (table view only), pillar, owner, q, stale, view }   url(changes, path?) → board URL with those changes
+    owners, pillars, contactTypes, statuses, interests, fmt, hasFilters
 %>
+<%
+const fullName = (c) => `${c.first_name} ${c.last_name}`;
+const titleFor = (c) => (c.type !== 'individual' && c.organization_name) ? c.organization_name : fullName(c);
+const pillarOf = (c) => c.pillar_key || c.latest_pillar_key;
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const kpis = [
+  { key: 'open_count', label: 'Open conversations', value: summary.open_count },
+  { key: 'new_count', label: 'New inquiries', value: summary.new_count },
+  { key: 'partner_count', label: 'Partners & donors', value: summary.partner_count },
+];
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <%- include('../../partials/flash') %>
+        <div class="flash flash--error" role="alert" data-crm-error hidden>
+          <%- icon('alert-circle') %><p></p>
+        </div>
+
+        <header class="page-header crm-header">
+          <div>
+            <p class="eyebrow">Relationship management</p>
+            <h1 class="page-header__title">Inquiries &amp; contacts</h1>
+          </div>
+          <div class="page-header__actions">
+            <% if (can.admin) { %>
+              <a href="<%= url({}, '/admin/crm/export.csv') %>" class="btn btn--outline btn--sm"><%- icon('download') %>Export CSV</a>
+            <% } %>
+            <% if (can.edit) { %>
+              <a href="/admin/crm/new<%= filters.type ? `?type=${filters.type}` : '' %>" class="btn btn--dark btn--sm"><%- icon('plus') %>Add contact</a>
+            <% } %>
+          </div>
+        </header>
+
+        <ul class="crm-kpis" role="list" aria-label="At a glance">
+          <% kpis.forEach((k) => { %>
+            <li class="crm-kpi"><span class="crm-kpi__value" data-kpi="<%= k.key %>"><%= k.value %></span> <%= k.label %></li>
+          <% }) %>
+          <li>
+            <a href="<%= url({ stale: !filters.stale }) %>" class="crm-kpi crm-kpi--link<%= summary.stale_count ? ' crm-kpi--warning' : '' %>"<% if (filters.stale) { %> aria-current="true"<% } %>
+               title="<%= filters.stale ? 'Show all contacts' : 'Show only contacts with no reply after 5 business days' %>">
+              <span class="crm-kpi__value" data-kpi="stale_count"><%= summary.stale_count %></span> Needs a response
+              <% if (filters.stale) { %><%- icon('x', 'icon--xs') %><span class="visually-hidden">(showing only these; select to show all)</span><% } %>
+            </a>
+          </li>
+        </ul>
+
+        <div class="crm-toolbar">
+          <form method="get" action="/admin/crm" class="crm-filters" role="search" data-crm-filters>
+            <% if (filters.view === 'table') { %><input type="hidden" name="view" value="table"><% } %>
+            <% if (filters.stale) { %><input type="hidden" name="stale" value="1"><% } %>
+            <div class="search-input crm-filters__search">
+              <%- icon('search') %>
+              <label for="crm-q" class="visually-hidden">Search contacts</label>
+              <input id="crm-q" type="search" name="q" value="<%= filters.q %>" class="input" placeholder="Search names, emails, messages…" maxlength="100">
+            </div>
+            <label class="visually-hidden" for="crm-type">Contact type</label>
+            <select id="crm-type" name="type" class="input">
+              <option value="">All types</option>
+              <% contactTypes.forEach((t) => { %><option value="<%= t.value %>"<% if (filters.type === t.value) { %> selected<% } %>><%= t.label %></option><% }) %>
+            </select>
+            <% if (filters.view === 'table') { %>
+              <%# Board view has no status filter: every status is already a column there. %>
+              <label class="visually-hidden" for="crm-status">Status</label>
+              <select id="crm-status" name="status" class="input">
+                <option value="">All statuses</option>
+                <% statuses.forEach((s) => { %><option value="<%= s.value %>"<% if (filters.status === s.value) { %> selected<% } %>><%= s.label %></option><% }) %>
+              </select>
+            <% } %>
+            <label class="visually-hidden" for="crm-pillar">Pillar</label>
+            <select id="crm-pillar" name="pillar" class="input">
+              <option value="">All pillars</option>
+              <% pillars.forEach((p) => { %><option value="<%= p.key %>"<% if (filters.pillar === p.key) { %> selected<% } %>><%= p.label %></option><% }) %>
+            </select>
+            <label class="visually-hidden" for="crm-owner">Owner</label>
+            <select id="crm-owner" name="owner" class="input">
+              <option value="">All owners</option>
+              <option value="me"<% if (filters.owner === 'me') { %> selected<% } %>>Mine</option>
+              <option value="none"<% if (filters.owner === 'none') { %> selected<% } %>>Unassigned</option>
+              <% owners.forEach((o) => { %><option value="<%= o.id %>"<% if (filters.owner === String(o.id)) { %> selected<% } %>><%= o.name %></option><% }) %>
+            </select>
+            <button type="submit" class="btn btn--primary btn--sm" data-js-hide>Apply</button>
+            <% if (hasFilters) { %><a href="<%= filters.view === 'table' ? '/admin/crm?view=table' : '/admin/crm' %>" class="link-button crm-filters__clear">Clear</a><% } %>
+          </form>
+
+          <div class="crm-toolbar__end">
+            <p class="muted crm-count"><strong><%= contacts.length %></strong> <%= contacts.length === 1 ? 'contact' : 'contacts' %></p>
+            <div class="segmented" role="group" aria-label="Layout">
+              <a href="<%= url({ view: 'board' }) %>" class="segmented__item"<% if (filters.view === 'board') { %> aria-current="page"<% } %>>Board</a>
+              <a href="<%= url({ view: 'table' }) %>" class="segmented__item"<% if (filters.view === 'table') { %> aria-current="page"<% } %>>Table</a>
+            </div>
+          </div>
+        </div>
+
+        <% if (filters.view === 'board') { %>
+          <% if (can.edit) { %>
+            <p class="crm-hint muted" id="crm-board-hint">Drag a card to another column to change its status (keyboard: Alt + arrow keys). Open a card for the full record.</p>
+          <% } %>
+          <div class="crm-board"<% if (can.edit) { %> data-crm-board aria-describedby="crm-board-hint"<% } %>>
+            <% columns.forEach((col) => { %>
+              <section class="crm-column crm-column--<%= col.value %>" data-status="<%= col.value %>" data-label="<%= col.label %>" aria-labelledby="col-<%= col.value %>">
+                <header class="crm-column__head">
+                  <h2 id="col-<%= col.value %>" class="crm-column__title"><span class="dot"></span><%= col.label %></h2>
+                  <span class="crm-column__count" data-count><%= col.contacts.length %></span>
+                </header>
+                <ul class="crm-column__list" role="list">
+                  <% col.contacts.forEach((c) => { const stale = c.stale_count > 0; %>
+                    <li class="crm-item" data-id="<%= c.id %>">
+                      <article class="crm-card<%= stale ? ' crm-card--stale' : '' %>"<% if (stale) { %> title="Needs a response: no reply after 5 business days"<% } %>>
+                        <h3 class="crm-card__title"><a href="/admin/crm/<%= c.id %>" draggable="false"><%= titleFor(c) %></a></h3>
+                        <% if (c.phone || c.email) { %><p class="crm-card__reach"><%= c.phone || c.email %></p><% } %>
+                        <footer class="crm-card__foot">
+                          <span class="crm-card__owner">
+                            <% if (c.owner_name) { %>
+                              <span class="avatar avatar--sm" aria-hidden="true"><%= fmt.initials(c.owner_name) %></span><span><%= c.owner_name %></span>
+                            <% } else { %>
+                              <span class="muted">Unassigned</span>
+                            <% } %>
+                          </span>
+                          <span class="crm-card__age" data-age title="<%= c.daysInStatus %> day<%= c.daysInStatus === 1 ? '' : 's' %> in <%= col.label %>">
+                            <%- icon('clock', 'icon--xs') %><%= c.daysInStatus %><span class="visually-hidden"> days in this status</span>
+                          </span>
+                        </footer>
+                      </article>
+                    </li>
+                  <% }) %>
+                  <li class="crm-column__empty" aria-hidden="true"><%= can.edit ? 'Drop a card here' : 'No contacts' %></li>
+                </ul>
+              </section>
+            <% }) %>
+          </div>
+          <p class="visually-hidden" aria-live="polite" data-crm-live></p>
+        <% } else { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Contact</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Pillar</th>
+                  <th scope="col">Owner</th>
+                  <th scope="col">Latest inquiry</th>
+                  <th scope="col">Response</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% if (contacts.length === 0) { %>
+                  <tr><td colspan="7" class="empty">No contacts<%= hasFilters ? ' match these filters' : ' yet' %>.</td></tr>
+                <% } %>
+                <% contacts.forEach((c) => { const pillar = pillarOf(c); %>
+                  <tr>
+                    <td>
+                      <a href="/admin/crm/<%= c.id %>" class="data-table__primary"><%= titleFor(c) %></a>
+                      <span class="data-table__secondary"><%= c.type !== 'individual' && c.organization_name ? fullName(c) : (c.email || c.phone || '') %></span>
+                    </td>
+                    <td><%= fmt.label(contactTypes, c.type) %></td>
+                    <td><span class="stage stage--<%= c.status %>"><span class="dot"></span><%= fmt.label(statuses, c.status) %></span></td>
+                    <td><% if (pillar) { %><span class="tag pillar-<%= pillar %>"><%= fmt.shortPillar(pillar) %></span><% } else { %><span class="muted">&mdash;</span><% } %></td>
+                    <td class="data-table__nowrap"><%= c.owner_name || '' %><% if (!c.owner_name) { %><span class="muted">Unassigned</span><% } %></td>
+                    <td>
+                      <% if (c.latest_inquiry_at) { %><%= fmt.shortDate(c.latest_inquiry_at) %><span class="data-table__secondary"><%= fmt.label(interests, c.latest_interest) %></span><% } else { %><span class="muted">&mdash;</span><% } %>
+                    </td>
+                    <td>
+                      <% if (c.stale_count > 0) { %><span class="status-pill status-pill--warning">Overdue &middot; <%= c.daysWaiting %>d</span>
+                      <% } else if (c.awaiting_count > 0) { %><span class="status-pill status-pill--muted">Awaiting &middot; <%= c.daysWaiting %>d</span>
+                      <% } else { %><span class="muted">Up to date</span><% } %>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

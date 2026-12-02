@@ -1,10 +1,11 @@
 <%#
   PARTIAL: adminTopbar
   PAGE: 5–10
-  PURPOSE: Top bar on staff/admin pages: breadcrumbs, access level, signed-in user.
+  PURPOSE: Top bar on staff pages: breadcrumbs, access level, signed-in user.
   DATA / LINKS:
     locals.breadcrumbs  [{ label, href? }]; the last item is the current page
-    res.locals.user     { email, role }
+    res.locals.user     { name, email, role }
+    res.locals.roleInfo { label, access } for the user's role (middleware/auth.js)
 %>
 <% const crumbs = locals.breadcrumbs || []; %>
 <header class="admin-topbar">
@@ -15,10 +16,13 @@
       <% }) %>
     </ol>
   </nav>
-  <% if (locals.user) { %>
+  <% if (locals.user) {
+    const initials = String(user.name || user.email).split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+  %>
     <div class="admin-topbar__user">
-      <span class="status-pill"><span class="dot"></span><%= user.role === 'admin' ? 'Admin access' : 'Staff access' %></span>
-      <span class="avatar" title="<%= user.email %>"><%= user.email.slice(0, 2).toUpperCase() %></span>
+      <span class="status-pill<%= user.role === 'viewer' ? ' status-pill--muted' : '' %>"><span class="dot"></span><%= locals.roleInfo ? roleInfo.access : user.role %></span>
+      <span class="admin-topbar__name"><%= user.name %></span>
+      <span class="avatar" title="<%= user.name %> (<%= user.email %>)"><%= initials %></span>
     </div>
   <% } %>
 </header>

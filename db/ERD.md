@@ -4,7 +4,7 @@ This is the **blueprint for the final database**. Every table the site needs is 
 
 **Database:** Amazon RDS for PostgreSQL (15 or newer; production runs 17) through Knex. It **already exists** (connected in PR #10). To check or change its AWS settings, use the [AWS database brief](#aws-database-brief-paste-into-claude). Never create a new one.
 
-**Who can log in:** only SRCA **staff** and **admins**, and every login needs a password plus a 6-digit code from an authenticator app (MFA). The public, including donors and university teams, never logs in. They use the public forms, and staff handle everything else in the CRM.
+**Who can log in:** only SRCA staff, as **admin**, **editor** or **viewer**, and every login needs a password plus a 6-digit code from an authenticator app (MFA). The public, including donors and university teams, never logs in. They use the public forms, and staff handle everything else in the CRM.
 
 **38 tables** in 6 groups:
 
@@ -54,7 +54,7 @@ erDiagram
         varchar name
         varchar email UK "lowercased"
         varchar password_hash "bcrypt"
-        varchar role "staff | admin"
+        varchar role "admin | editor | viewer"
         boolean active
         boolean mfa_enabled
         text mfa_secret "AES-GCM encrypted"
@@ -629,7 +629,7 @@ Login accounts for **staff and admins only**. There are no public accounts: dono
 | name | varchar(200) | no | |
 | email | varchar(254) | no | **unique**, lowercased |
 | password_hash | varchar(100) | no | bcrypt |
-| role | varchar(20) | no | default `'staff'`; CHECK `staff`, `admin` (admin also acts as editor/publisher) |
+| role | varchar(20) | no | default `'viewer'`; CHECK `admin`, `editor`, `viewer` (migration 20261202000007) |
 | active | boolean | no | default true. Inactive accounts can't log in |
 | mfa_enabled | boolean | no | default false. Flips to true only after the first valid code. MFA is **required**: while it is false, the next login goes straight to MFA setup, and no session is created until a code passes |
 | mfa_secret | text | yes | TOTP (authenticator app) secret encrypted with AES-GCM by `services/secretBox.service.js`, using `MFA_ENCRYPTION_KEY` from AWS Secrets Manager. Never stored as plain text |
@@ -1321,7 +1321,7 @@ user; make the database publicly accessible; create a second database.
   - renames `pillar` to `pillar_key` with FKs
   - adds the CHECKs (built from `config/constants.js`), the indexes and the `lower(email)` index
   - adds the new `contacts`/`inquiries` columns
-  - limits `users.role` to `staff | admin`
+  - limits `users.role` to `staff | admin` (later replaced by `admin | editor | viewer` in `20261202000007_three_staff_roles_and_crm_activity.js`)
   
   `controllers/involved.controller.js` and `services/contactMatcher.service.js` write `pillar_key`.
 - **The `type=donor` comment is gone** from `routes/involved.routes.js`, and so are the empty donor/university/business/inquiry stub views.

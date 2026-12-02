@@ -1,6 +1,320 @@
 <%#
   VIEW: views/admin/crm/detail.ejs
   PAGE: 5 — Lite CRM
-  PURPOSE: Contact record: inquiries, notes, additional contacts, owner, status, activity timeline.
-  DATA / LINKS: crm.controller.js
+  PURPOSE: One contact: pipeline stage + owner, details, additional people, inquiries (with response
+           tracking), notes, giving (gifts/pledges) and the activity timeline.
+           Viewers see everything read-only; editors can change it; admins can also delete.
+  DATA / LINKS: controllers/crm.controller.js showContact, public/js/crm.js (confirm dialogs, auto-submit)
+    contact (+ owner_name, owner_email), inquiries (+ responded_by_name, daysWaiting), notes (+ author_name),
+    people, activity (+ actor_name), donations (+ recorded_by_name), donationTotals { gift, pledge },
+    owners, userNames (Map id → name), fmt, today ('YYYY-MM-DD'), option lists
 %>
+<%
+const fullName = `${contact.first_name} ${contact.last_name}`;
+const isOrg = contact.type !== 'individual' && contact.organization_name;
+const heading = isOrg ? contact.organization_name : fullName;
+const stageIndex = statuses.findIndex((s) => s.value === contact.status);
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const ownerName = (id) => (id ? (userNames.get(String(id)) || 'a former staff member') : null);
+
+function describe(a) {
+  switch (a.activity_type) {
+    case 'created': return `Contact created${a.to_value ? ` (${a.to_value})` : ''}`;
+    case 'inquiry_received': return `New inquiry: ${fmt.label(interests, a.to_value)}`;
+    case 'status_changed': return `Moved from ${fmt.label(statuses, a.from_value)} to ${fmt.label(statuses, a.to_value)}`;
+    case 'owner_assigned': return a.to_value ? `Owner set to ${ownerName(a.to_value)}` : 'Owner removed';
+    case 'note_added': return 'Added a note';
+    case 'note_deleted': return 'Deleted a note';
+    case 'email_sent': return `Email sent: ${a.to_value || ''}`;
+    case 'inquiry_responded': return 'Inquiry marked as responded';
+    case 'person_added': return `Added ${a.to_value} as a contact person`;
+    case 'person_removed': return `Removed ${a.from_value} as a contact person`;
+    case 'donation_recorded': return `Recorded ${a.to_value}`;
+    case 'stale_flagged': return 'Flagged: no response after 5 business days';
+    case 'reopened': return 'Reopened by a new inquiry';
+    case 'merged': return 'Merged with a duplicate record';
+    default: return a.to_value ? `Updated: ${a.to_value}` : 'Updated';
+  }
+}
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/admin/crm" class="crm-back"><%- icon('chevron-left') %>All contacts</a>
+        <%- include('../../partials/flash') %>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow"><%= fmt.label(contactTypes, contact.type) %></p>
+            <h1 class="page-header__title"><%= heading %></h1>
+            <p class="page-header__subtitle">
+              <% if (isOrg) { %><%= fullName %> &middot; <% } %>
+              <span class="stage stage--<%= contact.status %>"><span class="dot"></span><%= fmt.label(statuses, contact.status) %></span>
+              <% if (inquiries.some((i) => i.stale_flag && !i.first_response_at)) { %><span class="status-pill status-pill--warning">Needs a response</span><% } %>
+            </p>
+          </div>
+          <div class="page-header__actions">
+            <% if (contact.email) { %><a href="mailto:<%= contact.email %>" class="btn btn--outline"><%- icon('mail') %>Email</a><% } %>
+            <% if (can.edit) { %><a href="/admin/crm/<%= contact.id %>/edit" class="btn btn--dark">Edit details</a><% } %>
+          </div>
+        </header>
+
+        <ol class="stepper" role="list" aria-label="Relationship stage">
+          <% statuses.forEach((s, i) => { %>
+            <li class="stepper__step<%= i < stageIndex ? ' is-done' : '' %><%= i === stageIndex ? ' is-current' : '' %>"<% if (i === stageIndex) { %> aria-current="step"<% } %>><%= s.label %></li>
+          <% }) %>
+        </ol>
+
+        <div class="crm-detail">
+          <div class="crm-detail__main">
+
+            <%# ---------- Inquiries ---------- %>
+            <section id="inquiries" class="card crm-section" aria-labelledby="inquiries-heading">
+              <header class="crm-section__head">
+                <h2 id="inquiries-heading" class="crm-section__title">Inquiries <span class="crm-section__count"><%= inquiries.length %></span></h2>
+              </header>
+              <% if (inquiries.length === 0) { %>
+                <p class="empty">No form submissions. This contact was added by staff.</p>
+              <% } %>
+              <ul class="crm-list" role="list">
+                <% inquiries.forEach((i) => { const stale = i.stale_flag && !i.first_response_at; %>
+                  <li class="inquiry-item<%= stale ? ' inquiry-item--stale' : '' %>">
+                    <div class="inquiry-item__meta">
+                      <span class="tag tag--accent"><%= fmt.label(interests, i.interest) %></span>
+                      <% if (i.pillar_key) { %><span class="tag pillar-<%= i.pillar_key %>"><%= fmt.label(pillars, i.pillar_key) %></span><% } %>
+                      <span class="muted">as <%= fmt.label(contactTypes, i.type).toLowerCase() %> &middot; <%= fmt.dateTime(i.submitted_at) %></span>
+                    </div>
+                    <p class="inquiry-item__message"><%= i.message || 'No message.' %></p>
+                    <div class="inquiry-item__foot">
+                      <% if (i.first_response_at) { %>
+                        <span class="status-pill"><%- icon('check', 'icon--xs') %>Responded <%= fmt.shortDate(i.first_response_at) %><%= i.responded_by_name ? ` by ${i.responded_by_name}` : '' %></span>
+                      <% } else { %>
+                        <span class="status-pill <%= stale ? 'status-pill--warning' : 'status-pill--muted' %>">
+                          <%= stale ? 'Overdue' : 'Awaiting reply' %> &middot; <%= i.daysWaiting %> business day<%= i.daysWaiting === 1 ? '' : 's' %>
+                        </span>
+                        <% if (can.edit) { %>
+                          <form method="post" action="/admin/crm/<%= contact.id %>/inquiries/<%= i.id %>/responded" class="inline-form">
+                            <button type="submit" class="btn btn--outline btn--sm"><%- icon('check', 'icon--xs') %>Mark as responded</button>
+                          </form>
+                        <% } %>
+                      <% } %>
+                      <% if (can.admin) { %>
+                        <form method="post" action="/admin/crm/<%= contact.id %>/inquiries/<%= i.id %>/delete" class="inline-form inquiry-item__delete" data-confirm="Delete this inquiry? This can't be undone.">
+                          <button type="submit" class="link-button link-button--danger">Delete</button>
+                        </form>
+                      <% } %>
+                    </div>
+                  </li>
+                <% }) %>
+              </ul>
+            </section>
+
+            <%# ---------- Notes ---------- %>
+            <section id="notes" class="card crm-section" aria-labelledby="notes-heading">
+              <header class="crm-section__head">
+                <h2 id="notes-heading" class="crm-section__title">Notes <span class="crm-section__count"><%= notes.length %></span></h2>
+              </header>
+              <% if (can.edit) { %>
+                <form method="post" action="/admin/crm/<%= contact.id %>/notes" class="note-form">
+                  <label for="note-body" class="visually-hidden">New note</label>
+                  <textarea id="note-body" name="body" class="input" rows="3" maxlength="5000" placeholder="Call summary, next steps, anything the team should know…" required></textarea>
+                  <div class="note-form__actions">
+                    <% if (inquiries.some((i) => !i.first_response_at)) { %>
+                      <label class="choice"><input type="checkbox" name="replied" value="1"> I&rsquo;ve replied to them (marks open inquiries as responded)</label>
+                    <% } %>
+                    <button type="submit" class="btn btn--primary btn--sm">Add note</button>
+                  </div>
+                </form>
+              <% } %>
+              <% if (notes.length === 0) { %><p class="empty">No notes yet.</p><% } %>
+              <ul class="crm-list" role="list">
+                <% notes.forEach((n) => { %>
+                  <li class="note">
+                    <div class="note__meta">
+                      <span class="avatar avatar--sm" aria-hidden="true"><%= fmt.initials(n.author_name || '?') %></span>
+                      <strong><%= n.author_name || 'Former staff member' %></strong>
+                      <span class="muted"><%= fmt.dateTime(n.created_at) %></span>
+                      <% if (can.admin || (can.edit && n.author_id === user.id)) { %>
+                        <form method="post" action="/admin/crm/<%= contact.id %>/notes/<%= n.id %>/delete" class="inline-form note__delete" data-confirm="Delete this note?">
+                          <button type="submit" class="link-button link-button--danger">Delete</button>
+                        </form>
+                      <% } %>
+                    </div>
+                    <p class="note__body"><%= n.body %></p>
+                  </li>
+                <% }) %>
+              </ul>
+            </section>
+
+            <%# ---------- Giving ---------- %>
+            <section id="giving" class="card crm-section" aria-labelledby="giving-heading">
+              <header class="crm-section__head">
+                <h2 id="giving-heading" class="crm-section__title">Giving</h2>
+              </header>
+              <dl class="crm-totals">
+                <div><dt>Gifts received</dt><dd><%= fmt.money(donationTotals.gift) %></dd></div>
+                <div><dt>Pledged</dt><dd><%= fmt.money(donationTotals.pledge) %></dd></div>
+              </dl>
+              <% if (donations.length) { %>
+                <ul class="crm-list" role="list">
+                  <% donations.forEach((d) => { %>
+                    <li class="giving-item">
+                      <div>
+                        <strong><%= fmt.money(d.amount, d.currency) %></strong>
+                        <span class="tag<%= d.kind === 'pledge' ? ' tag--accent' : '' %>"><%= fmt.label(donationKinds, d.kind) %></span>
+                        <span class="muted"><%= fmt.calendarDate(d.occurred_on) %></span>
+                        <% if (d.note) { %><p class="muted giving-item__note"><%= d.note %></p><% } %>
+                      </div>
+                      <% if (can.admin) { %>
+                        <form method="post" action="/admin/crm/<%= contact.id %>/donations/<%= d.id %>/delete" class="inline-form" data-confirm="Delete this giving record?">
+                          <button type="submit" class="link-button link-button--danger">Delete</button>
+                        </form>
+                      <% } %>
+                    </li>
+                  <% }) %>
+                </ul>
+              <% } %>
+              <% if (can.edit) { %>
+                <details class="crm-add">
+                  <summary class="link-button"><%- icon('plus', 'icon--xs') %>Record a gift or pledge</summary>
+                  <form method="post" action="/admin/crm/<%= contact.id %>/donations" class="form-stack crm-add__form">
+                    <div class="form-row">
+                      <%- include('../../partials/formField', { field: { name: 'kind', id: 'donation-kind', label: 'Type', type: 'select', value: 'gift', options: donationKinds, required: true } }) %>
+                      <%- include('../../partials/formField', { field: { name: 'amount', id: 'donation-amount', label: 'Amount (SBD)', type: 'text', placeholder: '250.00', required: true } }) %>
+                      <%- include('../../partials/formField', { field: { name: 'occurred_on', id: 'donation-date', label: 'Date', type: 'date', value: today, required: true } }) %>
+                    </div>
+                    <%- include('../../partials/formField', { field: { name: 'note', id: 'donation-note', label: 'Note', type: 'text', maxlength: 1000, hint: 'Optional, e.g. "for the Honiara water tank".' } }) %>
+                    <button type="submit" class="btn btn--primary btn--sm">Save</button>
+                  </form>
+                </details>
+              <% } %>
+            </section>
+
+            <%# ---------- Timeline ---------- %>
+            <section id="timeline" class="card crm-section" aria-labelledby="timeline-heading">
+              <header class="crm-section__head">
+                <h2 id="timeline-heading" class="crm-section__title">Activity</h2>
+              </header>
+              <% if (activity.length === 0) { %><p class="empty">No activity yet.</p><% } %>
+              <ol class="timeline" role="list">
+                <% activity.forEach((a) => { %>
+                  <li class="timeline__item timeline__item--<%= a.activity_type %>">
+                    <p class="timeline__what"><%= describe(a) %></p>
+                    <p class="timeline__when"><%= a.actor_name || 'System' %> &middot; <%= fmt.dateTime(a.created_at) %></p>
+                  </li>
+                <% }) %>
+              </ol>
+            </section>
+          </div>
+
+          <aside class="crm-detail__side">
+            <%# ---------- Stage + owner ---------- %>
+            <section class="card crm-section" aria-labelledby="manage-heading">
+              <h2 id="manage-heading" class="crm-section__title">Pipeline</h2>
+              <% if (can.edit) { %>
+                <form method="post" action="/admin/crm/<%= contact.id %>/status" class="crm-inline-field" data-autosubmit>
+                  <label for="detail-status" class="field__label">Status</label>
+                  <div class="crm-inline-field__row">
+                    <select id="detail-status" name="status" class="input">
+                      <% statuses.forEach((s) => { %><option value="<%= s.value %>"<% if (contact.status === s.value) { %> selected<% } %>><%= s.label %></option><% }) %>
+                    </select>
+                    <button type="submit" class="btn btn--outline btn--sm" data-js-hide>Save</button>
+                  </div>
+                </form>
+                <form method="post" action="/admin/crm/<%= contact.id %>/owner" class="crm-inline-field" data-autosubmit>
+                  <label for="detail-owner" class="field__label">Owner</label>
+                  <div class="crm-inline-field__row">
+                    <select id="detail-owner" name="owner_id" class="input">
+                      <option value="">Unassigned</option>
+                      <% owners.forEach((o) => { %><option value="<%= o.id %>"<% if (contact.owner_id === o.id) { %> selected<% } %>><%= o.name %><%= o.id === user.id ? ' (me)' : '' %></option><% }) %>
+                    </select>
+                    <button type="submit" class="btn btn--outline btn--sm" data-js-hide>Save</button>
+                  </div>
+                  <p class="field__hint">The new owner gets an email.</p>
+                </form>
+              <% } else { %>
+                <dl class="crm-facts">
+                  <div><dt>Status</dt><dd><%= fmt.label(statuses, contact.status) %></dd></div>
+                  <div><dt>Owner</dt><dd><%= contact.owner_name || 'Unassigned' %></dd></div>
+                </dl>
+              <% } %>
+            </section>
+
+            <%# ---------- Details ---------- %>
+            <section class="card crm-section" aria-labelledby="details-heading">
+              <h2 id="details-heading" class="crm-section__title">Details</h2>
+              <dl class="crm-facts">
+                <div><dt>Name</dt><dd><%= fullName %></dd></div>
+                <% if (contact.organization_name) { %><div><dt>Organization</dt><dd><%= contact.organization_name %></dd></div><% } %>
+                <div><dt>Email</dt><dd><% if (contact.email) { %><a href="mailto:<%= contact.email %>"><%= contact.email %></a><% } else { %><span class="muted">None</span><% } %></dd></div>
+                <div><dt>Phone</dt><dd><% if (contact.phone) { %><a href="tel:<%= contact.phone.replace(/[^\d+]/g, '') %>"><%= contact.phone %></a><% } else { %><span class="muted">None</span><% } %></dd></div>
+                <div><dt>Pillar</dt><dd><% if (contact.pillar_key) { %><span class="tag pillar-<%= contact.pillar_key %>"><%= fmt.label(pillars, contact.pillar_key) %></span><% } else { %><span class="muted">No preference</span><% } %></dd></div>
+                <div><dt>Last contacted</dt><dd><%= contact.last_contacted_at ? fmt.date(contact.last_contacted_at) : 'Not yet' %></dd></div>
+                <div><dt>In the CRM since</dt><dd><%= fmt.date(contact.created_at) %></dd></div>
+              </dl>
+            </section>
+
+            <%# ---------- Additional people ---------- %>
+            <section id="people" class="card crm-section" aria-labelledby="people-heading">
+              <h2 id="people-heading" class="crm-section__title">Other contacts <span class="crm-section__count"><%= people.length %></span></h2>
+              <% if (people.length === 0) { %><p class="empty">No one else recorded yet.</p><% } %>
+              <ul class="crm-list" role="list">
+                <% people.forEach((p) => { %>
+                  <li class="person">
+                    <div>
+                      <strong><%= p.name %></strong><% if (p.is_primary) { %> <span class="tag">Main contact</span><% } %>
+                      <% if (p.title) { %><span class="person__title"><%= p.title %></span><% } %>
+                      <% if (p.email) { %><a href="mailto:<%= p.email %>" class="person__line"><%= p.email %></a><% } %>
+                      <% if (p.phone) { %><span class="person__line"><%= p.phone %></span><% } %>
+                    </div>
+                    <% if (can.edit) { %>
+                      <form method="post" action="/admin/crm/<%= contact.id %>/people/<%= p.id %>/delete" class="inline-form" data-confirm="Remove <%= p.name %> from this contact?">
+                        <button type="submit" class="link-button link-button--danger" aria-label="Remove <%= p.name %>">Remove</button>
+                      </form>
+                    <% } %>
+                  </li>
+                <% }) %>
+              </ul>
+              <% if (can.edit) { %>
+                <details class="crm-add">
+                  <summary class="link-button"><%- icon('plus', 'icon--xs') %>Add a person</summary>
+                  <form method="post" action="/admin/crm/<%= contact.id %>/people" class="form-stack crm-add__form">
+                    <%- include('../../partials/formField', { field: { name: 'name', id: 'person-name', label: 'Name', required: true, maxlength: 200 } }) %>
+                    <%- include('../../partials/formField', { field: { name: 'title', id: 'person-title', label: 'Role or title', maxlength: 100, placeholder: 'e.g. Grants manager' } }) %>
+                    <%- include('../../partials/formField', { field: { name: 'email', id: 'person-email', label: 'Email', type: 'email', maxlength: 254 } }) %>
+                    <%- include('../../partials/formField', { field: { name: 'phone', id: 'person-phone', label: 'Phone', type: 'tel', maxlength: 30 } }) %>
+                    <label class="choice"><input type="checkbox" name="is_primary" value="1"> Main contact for this organization</label>
+                    <button type="submit" class="btn btn--primary btn--sm">Add person</button>
+                  </form>
+                </details>
+              <% } %>
+            </section>
+
+            <% if (can.admin) { %>
+              <section class="card crm-section crm-danger" aria-labelledby="danger-heading">
+                <h2 id="danger-heading" class="crm-section__title">Delete contact</h2>
+                <p class="muted">Removes this contact with all of its inquiries, notes, people, giving records and history. This can&rsquo;t be undone.</p>
+                <form method="post" action="/admin/crm/<%= contact.id %>/delete" data-confirm="Delete <%= heading %> and everything attached to it? This can't be undone.">
+                  <button type="submit" class="btn btn--danger btn--sm">Delete contact</button>
+                </form>
+              </section>
+            <% } %>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

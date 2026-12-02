@@ -55,17 +55,20 @@ Every form works the same way:
 
 ## 5. Logins and roles
 
-- Only `staff` and `admin` accounts exist, and there is no public sign-up. MFA is required for every account.
+- Only staff accounts exist, in three roles: `admin`, `editor`, `viewer` (`ROLES` in config/constants.js). There is no public sign-up. MFA is required for every account.
+  - **viewer**: read-only. **editor**: create and change records. **admin**: everything, plus delete, CSV export and publishing.
 - **Session shape** (set only after the password *and* the MFA code pass):
   - `req.session.user = { id, name, email, role }`, available in every view as `user`
   - `req.session.mfaPending = { userId, expiresAt }`, set between the password step and the code step
   - `req.session.returnTo`, the page `requireLogin` sent someone away from
 - **Protecting routes** ([middleware/auth.js](../middleware/auth.js)):
   ```js
-  router.use(requireRole('staff', 'admin'));            // the whole staff router
-  router.post('/:id/delete', requireRole('admin'), c.remove); // admin-only action
+  const { ANY_STAFF, CAN_EDIT, ADMIN } = require('../middleware/auth');
+  router.use(ANY_STAFF);                         // the whole staff router
+  router.post('/:id/notes', CAN_EDIT, c.addNote); // editors and admins
+  router.post('/:id/delete', ADMIN, c.remove);    // admin-only action
   ```
-  Also hide admin-only buttons in the view with `user.role === 'admin'`. The route check is what actually enforces it.
+  Also hide buttons in the view with `can.edit` / `can.admin` (set for every view by `attachUser`). The route check is what actually enforces it.
 
 ## 6. Errors
 
@@ -105,7 +108,7 @@ Every full page has the same skeleton:
 | Page 4 inquiry form | Page 5 CRM | `contacts` (`first_name, last_name, email, phone, organization_name, type, pillar_key, newsletter_opt_in, newsletter_opt_in_at`, `status = 'new'`) and `inquiries` (`contact_id, type, interest, pillar_key, message, submitted_at`). The CRM lists contacts and their inquiries, and sets `first_response_at` / `responded_by` on the first staff action. |
 | Page 4 links | Page 4 form | `/get-involved?type=…&interest=…&pillar=…#inquiry` pre-fills the form. Only values from `constants.js` are accepted. |
 | Page 4 application form (planned) | Page 5 applications | `university_applications` linked to a contact (found or created by email, the same as inquiries). Teams don't log in. |
-| Page 1 login | Pages 5–10 | `req.session.user`. Redirect after login: admin → `/admin/crm`, staff → `/field` (or `returnTo`). |
+| Page 1 login | Pages 5–10 | `req.session.user`. Redirect after login: `/admin/crm` (or `returnTo`). |
 | Pages 5–10 | Public pages | Only published rows (`published_at IS NOT NULL`), and photos and stories only with valid consent (see the rules in db/ERD.md). |
 
 ## 9. Names
