@@ -3,8 +3,9 @@
  *
  * PURPOSE:
  *   - Create the Express app, load .env, configure EJS (views/) and static files (public/)
- *   - Configure express-session (stores req.session.user = { id, email, role })
- *   - Parse form + JSON bodies (JSON needed for /api/sync from the offline field app)
+ *   - Configure express-session (config/session.js; Postgres-backed) and expose the logged-in
+ *     user to views (middleware/auth.js attachUser)
+ *   - Parse form bodies. JSON parsing (express.json) gets added with /api/sync for the offline field app
  *   - Mount every page router (routes/*.routes.js) and the sync API (routes/api/sync.routes.js)
  *   - Register services/staleInquiry.job.js to run on a schedule (Page 5)
  *   - 404 / 500 handlers → views/errors/
@@ -18,7 +19,7 @@
  * ROUTE MOUNT MAP:
  *   /                 routes/home.routes.js       Page 2
  *   /login, /logout   routes/auth.routes.js       Page 1
- *   /about            routes/info.routes.js       Page 3
+ *   /transparency     routes/info.routes.js       Page 3
  *   /get-involved     routes/involved.routes.js   Page 4
  *   /my-applications  routes/account.routes.js    Page 4 (user role)
  *   /admin/crm        routes/crm.routes.js        Page 5
@@ -42,8 +43,11 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.urlencoded({ extended: false, limit: '20kb' }));
 
 // AWS load balancers sit in front of the app; trust one proxy hop so req.ip is the visitor's IP
-// (rate limiting depends on it).
+// (rate limiting depends on it) and secure session cookies work over the ALB's HTTPS.
 app.set('trust proxy', 1);
+
+app.use(require('./config/session'));
+app.use(require('./middleware/auth').attachUser);
 
 // Cookie banner: expose the visitor's choice to views and save it.
 const { readCookieConsent, saveCookieConsent } = require('./middleware/cookieConsent');
@@ -52,6 +56,7 @@ app.post('/cookie-consent', saveCookieConsent);
 
 // Other routers are mounted here as their pages get built (see ROUTE MOUNT MAP above).
 app.use('/', require('./routes/home.routes'));
+app.use('/transparency', require('./routes/info.routes'));
 app.use('/get-involved', require('./routes/involved.routes'));
 
 const PORT = process.env.PORT || 3000;

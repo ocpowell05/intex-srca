@@ -1,0 +1,127 @@
+<%#
+  VIEW: views/public/info/transparency.ejs
+  PAGE: 3 — Transparency
+  PURPOSE: Our businesses (what each does, people employed, start date, progress toward self-sustaining)
+           and accountability (where the money goes, annual reports, governance documents).
+  DATA / LINKS: controllers/info.controller.js (sample data for now; later Page 6 content + Page 10 metrics)
+%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/header') %>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="hero__eyebrow">Transparency</p>
+        <h1 class="page-hero__title">See what your support builds, and where every dollar goes.</h1>
+        <p class="page-hero__lead">We share how our businesses are growing, how we spend what we receive, and the documents that govern how we work.</p>
+        <div class="hero__actions">
+          <a href="#businesses" class="btn btn--accent">Our businesses</a>
+          <a href="#accountability" class="btn btn--ghost-light">Accountability</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="businesses" class="section container" aria-labelledby="businesses-heading">
+      <p class="eyebrow">Our businesses</p>
+      <h2 id="businesses-heading" class="section-title">Local businesses built to last</h2>
+      <p class="lead">Each business starts with SRCA support and works toward covering its own costs, so jobs stay in the community.</p>
+
+      <ul class="card-grid businesses" role="list">
+        <% businesses.forEach((b) => { %>
+          <li class="card pillar-card business-card<% if (b.pillarInfo) { %> pillar-<%= b.pillarInfo.key %><% } %>">
+            <% if (b.pillarInfo) { %>
+              <span class="pillar-label"><span class="dot"></span><%= b.pillarInfo.label %></span>
+            <% } %>
+            <h3 class="card__title business-card__title"><%= b.name %></h3>
+            <p class="business-card__place"><%- include('../../partials/icon', { name: 'map-pin', cls: 'icon--xs' }) %><%= b.province %> Province</p>
+            <p class="card__body"><%= b.summary %></p>
+
+            <dl class="business-card__facts">
+              <div>
+                <dt>People employed</dt>
+                <dd><%= b.employees %></dd>
+              </div>
+              <div>
+                <dt>Started</dt>
+                <dd><%= b.startLabel %></dd>
+              </div>
+            </dl>
+
+            <div class="business-card__progress">
+              <div class="progress__head">
+                <span id="progress-<%= b.name.replace(/\W+/g, '-').toLowerCase() %>">Progress toward self-sustaining</span>
+                <strong><%= b.selfSustainingPct %>%</strong>
+              </div>
+              <div class="progress" role="progressbar" aria-labelledby="progress-<%= b.name.replace(/\W+/g, '-').toLowerCase() %>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= b.selfSustainingPct %>">
+                <div class="progress__bar" style="width: <%= b.selfSustainingPct %>%"></div>
+              </div>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    </section>
+
+    <section id="accountability" class="section section--band" aria-labelledby="accountability-heading">
+      <div class="container">
+        <p class="eyebrow">Accountability</p>
+        <h2 id="accountability-heading" class="section-title">How we use what we receive</h2>
+
+        <div class="accountability">
+          <div class="card accountability__card">
+            <h3 class="accountability__heading">Where the money goes</h3>
+            <ul class="spend-list" role="list">
+              <% spending.rows.forEach((row) => { %>
+                <li>
+                  <div class="spend-list__head">
+                    <span><%= row.label %></span>
+                    <strong><%= row.pct %>%</strong>
+                  </div>
+                  <div class="progress" aria-hidden="true">
+                    <div class="progress__bar" style="width: <%= row.pct %>%"></div>
+                  </div>
+                </li>
+              <% }) %>
+            </ul>
+            <p class="accountability__note">Share of total spending, as of <%= spending.asOf %>.</p>
+          </div>
+
+          <div class="accountability__docs">
+            <div class="card accountability__card">
+              <h3 class="accountability__heading">Annual reports</h3>
+              <ul class="doc-list" role="list">
+                <% reports.forEach((doc) => { %>
+                  <li>
+                    <%- include('../../partials/icon', { name: 'file-text', cls: 'icon--sm' }) %>
+                    <span class="doc-list__title"><%= doc.title %></span>
+                    <span class="doc-list__status">Coming soon</span>
+                  </li>
+                <% }) %>
+              </ul>
+            </div>
+
+            <div class="card accountability__card">
+              <h3 class="accountability__heading">Governance documents</h3>
+              <ul class="doc-list" role="list">
+                <% governanceDocs.forEach((doc) => { %>
+                  <li>
+                    <%- include('../../partials/icon', { name: 'shield-check', cls: 'icon--sm' }) %>
+                    <span class="doc-list__title"><%= doc.title %></span>
+                    <span class="doc-list__status">Coming soon</span>
+                  </li>
+                <% }) %>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../../partials/footer') %>
+</body>
+</html>
