@@ -2,14 +2,18 @@
 
 This is the **blueprint for the final database**. Every table the site needs is shown in its finished form, so it's the design to write migrations against (`db/migrations/`). Where today's code differs from this design, see the [appendix](#appendix-where-current-code-must-change-to-match-this-erd).
 
-**Database:** PostgreSQL (AWS RDS) through Knex. **38 tables** in 6 groups:
+**Database:** Amazon RDS for PostgreSQL (15 or newer; production runs 17) through Knex. To check or set it up in AWS, use the [AWS build brief](#aws-build-brief-paste-into-claude).
+
+**Who can log in:** only SRCA **staff** and **admins**, and every login needs a password plus a 6-digit code from an authenticator app (MFA). The public, including donors and university teams, never logs in. They use the public forms, and staff handle everything else in the CRM.
+
+**38 tables** in 6 groups:
 
 | Group | Tables | Pages |
 |---|---|---|
 | Accounts | users, mfa_recovery_codes, user_sessions | 1 |
 | Reference data | pillars, pillar_goals, public_holidays | all |
 | CRM | contacts, inquiries, contact_people, contact_notes, contact_activity, contact_donations | 4, 5 |
-| University board | university_problems, university_applications, application_team_members, rubric_criteria, application_scores, milestones, progress_reports | 4, /my-applications, 5 |
+| University board | university_problems, university_applications, application_team_members, rubric_criteria, application_scores, milestones, progress_reports | 4, 5 |
 | Site content & CMS | organization_info, board_members, partners, projects, businesses, stories, content_items, content_versions, documents, spending_breakdowns, spending_breakdown_lines | 2, 3, 6 |
 | Consent & media | consents, consent_audit, photos | 2, 3, 6, 7, 8, 9 |
 | Field data & results | field_entries, field_entry_revisions, entry_conflicts, headline_results, result_sources | 8, 9, 10, 2, 3 |
@@ -50,7 +54,7 @@ erDiagram
         varchar name
         varchar email UK "lowercased"
         varchar password_hash "bcrypt"
-        varchar role "user | staff | admin"
+        varchar role "staff | admin"
         boolean active
         boolean mfa_enabled
         text mfa_secret "AES-GCM encrypted"
@@ -165,8 +169,7 @@ erDiagram
     pillars |o--o{ university_problems : "falls under"
     projects |o--o{ university_problems : "tied to"
     university_problems ||--o{ university_applications : receives
-    users ||--o{ university_applications : "applies (team account)"
-    contacts |o--o{ university_applications : "CRM record"
+    contacts ||--o{ university_applications : "applies (team's CRM record)"
     university_applications ||--o{ application_team_members : "has members"
     university_applications ||--o{ application_scores : "is scored"
     rubric_criteria ||--o{ application_scores : "scored on"
@@ -191,8 +194,8 @@ erDiagram
     university_applications {
         int id PK
         int problem_id FK
-        int applicant_user_id FK
-        int contact_id FK
+        int contact_id FK "the applying team"
+        varchar contact_email "status updates go here"
         varchar university_name
         varchar team_name
         varchar faculty_advisor_name
@@ -252,7 +255,8 @@ erDiagram
     progress_reports {
         int id PK
         int milestone_id FK
-        int submitted_by FK
+        int recorded_by FK "staff who entered it"
+        timestamptz received_at "when the team emailed it"
         text body
         varchar attachment_path
         varchar status "submitted | accepted | needs_changes"
@@ -615,7 +619,7 @@ Column lists below give type, whether `NULL` is allowed, and defaults. `→` mar
 ### Accounts (Page 1)
 
 #### `users`
-Login accounts for every role. Staff and admins are also the CRM "owners". Used by Page 1 login + MFA, `/my-applications`, CRM owner assignment, and `middleware/auth.js`.
+Login accounts for **staff and admins only**. There are no public accounts: donors, partners and university teams are `contacts`, not `users`. Staff and admins are also the CRM "owners". Used by Page 1 login + MFA, CRM owner assignment, and `middleware/auth.js`. New accounts are created by an admin (the first one by `db/seeds/01_admin_user.js`), so there is no public sign-up.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -623,10 +627,10 @@ Login accounts for every role. Staff and admins are also the CRM "owners". Used 
 | name | varchar(200) | no | |
 | email | varchar(254) | no | **unique**, lowercased |
 | password_hash | varchar(100) | no | bcrypt |
-| role | varchar(20) | no | default `'user'`; CHECK `user`, `staff`, `admin` (admin also acts as editor/publisher) |
+| role | varchar(20) | no | default `'staff'`; CHECK `staff`, `admin` (admin also acts as editor/publisher) |
 | active | boolean | no | default true. Inactive accounts can't log in |
-| mfa_enabled | boolean | no | default false. Flips to true only after the first valid code |
-| mfa_secret | text | yes | TOTP secret encrypted by `services/secretBox.service.js`. Never stored as plain text |
+| mfa_enabled | boolean | no | default false. Flips to true only after the first valid code. MFA is **required**: while it is false, the next login goes straight to MFA setup, and no session is created until a code passes |
+| mfa_secret | text | yes | TOTP (authenticator app) secret encrypted with AES-GCM by `services/secretBox.service.js`, using `MFA_ENCRYPTION_KEY` from AWS Secrets Manager. Never stored as plain text |
 | mfa_enrolled_at | timestamptz | yes | |
 | last_login_at | timestamptz | yes | |
 | created_at / updated_at | timestamptz | no | |
@@ -768,7 +772,9 @@ Donation and pledge amounts on donor records.
 | recorded_by | int | yes | → users, SET NULL |
 | created_at | timestamptz | no | |
 
-### University project board (Page 4, `/my-applications`, Page 5)
+### University project board (Pages 4, 5)
+
+Teams never log in. They apply through the public form on Page 4, and everything after that happens by email, with staff recording it in the CRM (Page 5).
 
 #### `university_problems`
 Open problems posted for university student teams.
@@ -789,13 +795,13 @@ Open problems posted for university student teams.
 | created_at / updated_at | timestamptz | no | |
 
 #### `university_applications`
-A team's application to a problem. It is owned by the team's `user` account, and `/my-applications` filters on `applicant_user_id`.
+A team's application to a problem, sent from the public form. The team is identified by its CRM contact, not a login.
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | id | serial PK | | |
 | problem_id | int | no | → university_problems, RESTRICT |
-| applicant_user_id | int | no | → users, RESTRICT |
-| contact_id | int | yes | → contacts, SET NULL. Matched or created with `contactMatcher` so the team shows up in the CRM |
+| contact_id | int | no | → contacts, RESTRICT. The applying team, matched or created by email with `contactMatcher` so it shows up in the CRM |
+| contact_email | varchar(254) | no | lowercased. The address the form was sent from; status updates and milestone requests go here |
 | university_name | varchar(200) | no | |
 | team_name | varchar(200) | yes | |
 | faculty_advisor_name | varchar(200) | yes | |
@@ -811,7 +817,7 @@ A team's application to a problem. It is owned by the team's `user` account, and
 | decision_note | text | yes | |
 | submitted_at / updated_at | timestamptz | no | |
 
-Unique: `(problem_id, applicant_user_id)`, so a team applies once per problem.
+Unique: `(problem_id, contact_id)`, so a team applies once per problem.
 
 #### `application_team_members`
 | Column | Type | Null | Notes |
@@ -866,14 +872,15 @@ Set when an admin approves an application. Funding is released one milestone at 
 | funding_released_by | int | yes | → users, SET NULL (admin only) |
 
 #### `progress_reports`
-Submitted by the team from `/my-applications`. A milestone can have several if staff ask for changes.
+The team emails its report, and a staff member enters it in the CRM. A milestone can have several if staff ask for changes.
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | id | serial PK | | |
 | milestone_id | int | no | → milestones, **CASCADE** |
-| submitted_by | int | yes | → users, SET NULL |
+| recorded_by | int | yes | → users, SET NULL. The staff member who entered it |
+| received_at | timestamptz | yes | when the team's email arrived |
 | body | text | no | |
-| attachment_path | varchar(500) | yes | uploaded file |
+| attachment_path | varchar(500) | yes | file from the team's email, uploaded by staff |
 | status | varchar(20) | no | default `'submitted'`; CHECK `submitted`, `accepted`, `needs_changes` |
 | reviewed_by / reviewed_at / review_note | | yes | |
 | submitted_at | timestamptz | no | |
@@ -1202,6 +1209,7 @@ Which approved entries make up each number. Powers the Page 10 drill-down.
 - **Results:** only `field_entries.status = 'approved'`. `as_of_date` = latest `recorded_at` among the contributing entries.
 - **Stale inquiry:** `first_response_at IS NULL` and 5 business days (skipping weekends and `public_holidays`) since `submitted_at` → set `stale_flag` and `stale_flagged_at`, email once, then set `stale_notified_at`.
 - **Contact matching:** lowercase and trim the email, then find or create the contact. Without an email, always create a new contact.
+- **Who can log in:** `users.active = true` and the password and MFA code both pass. Only `staff` and `admin` exist (CHECK), so a public account can't be created even by mistake.
 - **Role-limited actions** (delete, CSV export, publish, approve, release funding, rubric) are enforced by `middleware/auth.js`, not the database.
 
 ## Not stored in the database
@@ -1213,11 +1221,107 @@ Which approved entries make up each number. Powers the Page 10 drill-down.
 
 ---
 
+## AWS build brief (paste into Claude)
+
+Hand this section to a Claude session that has access to the SRCA AWS account. **A production database already exists** (RDS for PostgreSQL 17 in Sydney, connected since PR #10, and the migrations have run on it), so the brief's first job is to check that database against this list and fix only what differs. Building a new one is the fallback if none is found. It covers the **database infrastructure only**. The tables come from the app's own migrations (step 6), so building tables by hand would break deploys.
+
+**Why these choices, in short:**
+
+- **RDS for PostgreSQL, not Aurora.** The app is small. RDS costs a few dollars a month, while Aurora costs more even when the site is idle, and the code is identical either way.
+- **MFA lives in the app, not Cognito.** Staff use an authenticator app (Google Authenticator, Authy). The app checks the code, and the secret is stored encrypted in `users.mfa_secret`. The encryption key sits in AWS Secrets Manager. This keeps logins, roles and sessions in one place (this database), and there's no extra AWS service to pay for or configure.
+- **No public logins.** Only staff and admins have accounts, so there is no sign-up flow and the `users` table stays tiny.
+
+````text
+Set up the production database for the SRCA web app in AWS. Work in region ap-southeast-2 (Sydney).
+
+CONTEXT
+- The app is a Node.js/Express site on Elastic Beanstalk: application "srca", environment "srca-prod"
+  (behind an Application Load Balancer, 1-2 EC2 instances). It deploys from GitHub Actions on every push to main.
+- It uses PostgreSQL through Knex. It reads DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME from its
+  environment, and in production it ALWAYS connects with TLS and verifies the server certificate against
+  Amazon's RDS global CA bundle (already in the repo).
+- Every deploy runs `npx knex migrate:latest --env production` on one instance (leader_only). The migrations
+  create all tables. DO NOT create tables, schemas or users inside the database yourself, or the migrations
+  will fail.
+- Only SRCA staff and admins log in (password + authenticator-app MFA checked by the app). Do NOT set up
+  Cognito. Sessions are stored in the database too (table user_sessions), so both instances share logins.
+
+BEFORE CREATING ANYTHING
+1. An RDS for PostgreSQL 17 instance for srca should ALREADY exist (srca-prod has been deploying to it and
+   its migrations have run). Find it and its Secrets Manager secret, show me their settings, and compare
+   them with the list below. Propose changes for anything that differs; do NOT create a second database or
+   replace this one, because it holds live data.
+2. Find the VPC, private subnets and instance security group that srca-prod uses.
+
+WHAT TO BUILD
+3. Amazon RDS for PostgreSQL (not Aurora), engine version 15 or newer (needed for UNIQUE NULLS NOT DISTINCT);
+   the existing instance runs 17, which is fine.
+   - Instance db.t4g.micro, 20 GB gp3 storage with storage autoscaling up to 100 GB, Single-AZ.
+   - Identifier "srca-db", initial database name "intex_srca", master user "srca_admin" with the password
+     managed by RDS in Secrets Manager.
+   - Same VPC as srca-prod, a DB subnet group of PRIVATE subnets in at least 2 AZs, Publicly accessible = No.
+   - New security group "srca-db-sg": inbound TCP 5432 ONLY from srca-prod's instance security group.
+     No 0.0.0.0/0 rules.
+   - Custom parameter group for the engine's family (e.g. postgres17) with rds.force_ssl = 1.
+   - Encryption at rest on (default aws/rds KMS key), automated backups 7 days, deletion protection on,
+     final snapshot on delete, auto minor version upgrade on, Performance Insights free tier is fine.
+4. Secrets Manager: one secret "srca/app" (JSON) holding
+     DB_HOST (the RDS endpoint), DB_PORT=5432, DB_USER, DB_PASSWORD, DB_NAME=intex_srca,
+     SESSION_SECRET  = 96 random hex chars,
+     MFA_ENCRYPTION_KEY = exactly 64 random hex chars (32 bytes). Never rotate or regenerate it once staff
+                          have enrolled in MFA, or every staff member's MFA stops working,
+     ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD = ask me for these values; do not invent them.
+5. Give srca-prod the values: add them as Elastic Beanstalk environment secrets
+   (namespace aws:elasticbeanstalk:application:environmentsecrets, each pointing at a key of the srca/app
+   secret ARN), set NODE_ENV=production as a plain environment property, and give the Beanstalk instance
+   profile secretsmanager:GetSecretValue on that secret only.
+
+AFTER IT IS BUILT
+6. Redeploy srca-prod (or tell me to push to main). The deploy runs the migrations and creates the tables.
+7. Create the first admin once by running `npx knex seed:run --env production` on an srca-prod instance
+   (SSM Session Manager, in /var/app/current) with the app's environment variables loaded. If the secrets
+   aren't visible in that shell, tell me, and we'll run it as a leader_only container command instead. The
+   seed is safe to re-run: it skips an existing email. That admin enrolls in MFA on first login and then
+   creates the other staff accounts.
+8. Verify and report back: the deploy is green, the table knex_migrations exists with rows, the site
+   https://srca.2-02.is404.net/ loads, and the RDS instance is NOT publicly accessible. Also report the
+   monthly cost estimate.
+
+OUT OF SCOPE: Aurora, RDS Proxy, Cognito, read replicas, and moving file uploads to S3 (separate task).
+````
+
+---
+
 ## Appendix: where current code must change to match this ERD
 
-Gaps between this design and today's code, to close when migrations are written:
+**Done (2026-12-02):**
 
-1. **Existing migrations** (`20261201000000_…`, `20261201000001_…`): create `pillars` before `contacts`; rename `pillar` → `pillar_key` with an FK on `contacts` and `inquiries`; add the CHECKs on `contacts.type`, `contacts.status` and `inquiries.interest`; add the indexes on contacts and the `lower(email)` unique index; add `contacts.last_contacted_at` and the new `inquiries` columns (`responded_by`, `stale_flagged_at`, `stale_notified_at`). Then update `controllers/involved.controller.js` and `services/contactMatcher.service.js` to write `pillar_key`.
-2. **`routes/involved.routes.js`** says `type=donor`, but there is no `donor` contact type (`funder` and `individual` cover donors). Fix the comment.
-3. **Model header comments** that differ from this design: `photo.model.js` (`subject_is_minor` moves to `consents`), `document.model.js` (`spending_breakdown` splits into `spending_breakdowns` + `spending_breakdown_lines`), `fieldEntry.model.js` (adds `field_entry_revisions`), `pillar.model.js` (pillars keyed by `key`).
-4. **Sample data to replace with queries:** `SAMPLE_PROJECTS` (home controller) → `projects`; `SAMPLE_BUSINESSES`, `SPENDING`, `SAMPLE_REPORTS`, `SAMPLE_GOVERNANCE_DOCS` (info controller) → `businesses` + `headline_results`, `spending_breakdowns`, `documents`; `NEEDS` (involved controller) → `content_items` page `involved.needs`; `PILLARS` → `pillars`. `CONTACT_TYPES` and `INTERESTS` stay in `config/constants.js` and must match the CHECK constraints.
+- **The tables match this design.** The first two migrations already ran in production, so they stay as they are, and `20261202000000_align_accounts_and_crm_with_erd.js` updates the live tables:
+  - creates and seeds `pillars`
+  - renames `pillar` to `pillar_key` with FKs
+  - adds the CHECKs (built from `config/constants.js`), the indexes and the `lower(email)` index
+  - adds the new `contacts`/`inquiries` columns
+  - limits `users.role` to `staff | admin`
+  
+  `controllers/involved.controller.js` and `services/contactMatcher.service.js` write `pillar_key`.
+- **The `type=donor` comment is gone** from `routes/involved.routes.js`, and so are the empty donor/university/business/inquiry stub views.
+- **The public `user` role and `/my-applications` are removed from code and comments.** Login is documented as staff/admin only, with MFA required.
+
+**Still to do:**
+
+1. **Model header comments** that differ from this design:
+   - `photo.model.js`: `subject_is_minor` moves to `consents`
+   - `document.model.js`: `spending_breakdown` splits into `spending_breakdowns` + `spending_breakdown_lines`
+   - `fieldEntry.model.js`: adds `field_entry_revisions`
+   - `pillar.model.js`: pillars keyed by `key`
+2. **Sample data to replace with queries.** Field names already match the columns, so only the controllers change:
+   - `SAMPLE_PROJECTS` (home controller) → `projects`
+   - From the info controller:
+     - `SAMPLE_BUSINESSES` → `businesses` + `headline_results`
+     - `SPENDING` → `spending_breakdowns`
+     - `SAMPLE_REPORTS` and `SAMPLE_GOVERNANCE_DOCS` → `documents`
+   - `NEEDS` (involved controller) → `content_items` page `involved.needs`
+   - `PILLARS` → `pillars`. The table is already seeded from it.
+   - `CONTACT_TYPES`, `CONTACT_STATUSES` and `INTERESTS` stay in `config/constants.js`, because the CHECK constraints are built from them.
+3. **University application form (Page 4):** no login. Match or create the contact with `contactMatcher`, then save `contact_id` + `contact_email`.
+4. **Once a migration has run in production, never edit it again.** Every later change to the schema goes in a new migration file.

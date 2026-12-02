@@ -1,10 +1,10 @@
 /**
  * FILE: models/user.model.js
  *
- * TABLES: users (id, name, email, password_hash, role: user|staff|admin, active, mfa_enabled,
+ * TABLES: users (id, name, email, password_hash, role: staff|admin, active, mfa_enabled,
  *         mfa_secret, mfa_enrolled_at, last_login_at, created_at, updated_at), mfa_recovery_codes
- * PURPOSE: Accounts and roles. Staff/admin accounts are also the 'owners' assigned to CRM records.
- * USED BY: Page 1 (login + MFA), Page 4 (/my-applications), Page 5 (owner assignment), middleware/auth.js
+ * PURPOSE: Staff and admin login accounts (the public never logs in). They are also the 'owners' assigned to CRM records.
+ * USED BY: Page 1 (login + MFA), Page 5 (owner assignment), middleware/auth.js
  *
  * All queries use the shared Knex instance from config/db.js.
  * Provide CRUD functions (getAll/filter, getById, create, update, remove) for each table.

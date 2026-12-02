@@ -25,7 +25,9 @@
  *
  *   logout → signOut(req, res) → redirect('/')
  *
- *   Login is optional: the public can browse Pages 2–4 without logging in.
+ *   Only staff and admin accounts exist (role CHECK in the users table); there is no public sign-up.
+ *   The public browses Pages 2–4 without logging in. MFA is required: an account with
+ *   mfa_enabled = false goes to /login/mfa/setup after the password step, every time, until enrolled.
  *
  * MODELS: user.model.js
  * SERVICES: secretBox.service.js

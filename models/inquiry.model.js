@@ -1,7 +1,8 @@
 /**
  * FILE: models/inquiry.model.js
  *
- * TABLES: inquiries (contact_id, type, message, pillar, submitted_at, first_response_at, stale_flag)
+ * TABLES: inquiries (contact_id, type, interest, pillar_key, message, submitted_at, first_response_at,
+ *         responded_by, stale_flag, stale_flagged_at, stale_notified_at)
  * PURPOSE: Every inquiry form submission. first_response_at drives the 5-business-day stale flag.
  * USED BY: Page 4 (submit), Page 5 (CRM), services/staleInquiry.job
  *

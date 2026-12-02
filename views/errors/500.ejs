@@ -1,6 +1,33 @@
 <%#
   VIEW: views/errors/500.ejs
   PAGE: —
-  PURPOSE: Server error.
-  DATA / LINKS: index.js
+  PURPOSE: Server error (also used for other unexpected errors, with their own status code).
+           Uses the public layout so it works whether or not anyone is logged in.
+  DATA / LINKS: index.js error handler. Optional locals: title.
 %>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body>
+  <%- include('../partials/header') %>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="hero__eyebrow">Error 500</p>
+        <h1 class="page-hero__title">Sorry, something went wrong on our end.</h1>
+        <p class="page-hero__lead">Please try again in a few minutes. If it keeps happening, contact us at solomonriseandcare@gmail.com.</p>
+        <div class="hero__actions">
+          <a href="/" class="btn btn--accent">Go to the home page</a>
+          <a href="/get-involved" class="btn btn--ghost-light">Get Involved</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../partials/footer') %>
+</body>
+</html>
