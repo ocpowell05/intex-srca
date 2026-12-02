@@ -1,6 +1,49 @@
 <%#
   VIEW: views/public/login.ejs
-  PAGE: 1 — Login
-  PURPOSE: Login form for SRCA staff and admin accounts (no public accounts). Followed by the MFA code step.
-  DATA / LINKS: POST /login → controllers/auth.controller.js
+  PAGE: 1 — Admin and Staff sign-in (step 1 of 2: email + password)
+  PURPOSE: Sign-in for SRCA staff and admin accounts only; the public never needs an account.
+           Followed by the MFA code step (login-mfa.ejs) or first-time setup (login-mfa-setup.ejs).
+  DATA / LINKS: POST /login → controllers/auth.controller.js. Locals: email, error.
 %>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body>
+  <%- include('../partials/header') %>
+
+  <main id="main">
+    <section class="page-hero page-hero--compact">
+      <div class="container">
+        <p class="hero__eyebrow">Admin and Staff</p>
+        <h1 class="page-hero__title">Admin and Staff sign-in</h1>
+        <p class="page-hero__lead">This page is only for SRCA team members. You don&rsquo;t need an account to browse the site or <a href="/get-involved" class="link-light">get involved</a>.</p>
+      </div>
+    </section>
+
+    <section class="section section--band">
+      <div class="container">
+        <div class="card auth-card">
+          <%- include('../partials/flash') %>
+          <form method="post" action="/login" class="form-stack">
+            <% if (error) { %>
+              <div class="flash flash--error" role="alert">
+                <%- include('../partials/icon', { name: 'alert-circle' }) %>
+                <p><%= error %></p>
+              </div>
+            <% } %>
+            <%- include('../partials/formField', { field: { name: 'email', label: 'Email', type: 'email', required: true, autocomplete: 'username', maxlength: 254, value: email } }) %>
+            <%- include('../partials/formField', { field: { name: 'password', label: 'Password', type: 'password', required: true, autocomplete: 'current-password', maxlength: 200 } }) %>
+            <button type="submit" class="btn btn--primary">Continue</button>
+          </form>
+          <p class="auth-card__note">Next, you&rsquo;ll enter a code from your authenticator app.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../partials/footer') %>
+</body>
+</html>

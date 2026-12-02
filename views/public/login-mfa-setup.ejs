@@ -1,0 +1,60 @@
+<%#
+  VIEW: views/public/login-mfa-setup.ejs
+  PAGE: 1 — Admin and Staff sign-in (first sign-in: set up the authenticator app)
+  PURPOSE: Scan the QR code (or type the key), then enter the first code to turn MFA on.
+  DATA / LINKS: POST /login/mfa/setup → controllers/auth.controller.js. Locals: qrDataUrl, manualKey, error.
+%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body>
+  <%- include('../partials/header') %>
+
+  <main id="main">
+    <section class="page-hero page-hero--compact">
+      <div class="container">
+        <p class="hero__eyebrow">Admin and Staff &middot; One-time setup</p>
+        <h1 class="page-hero__title">Set up two-step sign-in</h1>
+        <p class="page-hero__lead">Every SRCA account needs a code from a phone app to sign in. This takes about a minute and you only do it once.</p>
+      </div>
+    </section>
+
+    <section class="section section--band">
+      <div class="container">
+        <div class="card auth-card">
+          <ol class="auth-steps">
+            <li>Install an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or Authy.</li>
+            <li>In the app, add an account and scan this QR code.</li>
+          </ol>
+          <img class="auth-qr" src="<%= qrDataUrl %>" width="220" height="220" alt="QR code to add SRCA to your authenticator app">
+          <details class="auth-manual">
+            <summary>Can&rsquo;t scan it? Enter this key instead</summary>
+            <p><code class="auth-manual__key"><%= manualKey %></code></p>
+            <p class="field__hint">Choose &ldquo;time-based&rdquo; if the app asks.</p>
+          </details>
+
+          <form method="post" action="/login/mfa/setup" class="form-stack">
+            <% if (error) { %>
+              <div class="flash flash--error" role="alert">
+                <%- include('../partials/icon', { name: 'alert-circle' }) %>
+                <p><%= error %></p>
+              </div>
+            <% } %>
+            <div class="field">
+              <label class="field__label" for="code">3. Enter the 6-digit code the app shows</label>
+              <input class="input input--code" type="text" id="code" name="code" required
+                     autocomplete="one-time-code" inputmode="numeric" pattern="[0-9 ]{6,7}" maxlength="7">
+            </div>
+            <button type="submit" class="btn btn--primary">Turn on and sign in</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../partials/footer') %>
+</body>
+</html>

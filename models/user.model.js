@@ -39,4 +39,33 @@ function recordLogin(id, trx = db) {
   return trx(TABLE).where({ id }).update({ last_login_at: trx.fn.now() });
 }
 
-module.exports = { findByEmail, getById, create, update, recordLogin };
+// --- MFA recovery codes (stored as bcrypt hashes; each one works once) ---
+
+const CODES = 'mfa_recovery_codes';
+
+// Replaces any old codes, so a user only ever has one valid set.
+async function replaceRecoveryCodes(userId, codeHashes, trx = db) {
+  await trx(CODES).where({ user_id: userId }).del();
+  await trx(CODES).insert(codeHashes.map((code_hash) => ({ user_id: userId, code_hash })));
+}
+
+function getUnusedRecoveryCodes(userId, trx = db) {
+  return trx(CODES).where({ user_id: userId }).whereNull('used_at').select('id', 'code_hash');
+}
+
+// Returns true only if this call is the one that used the code (guards against two requests racing).
+async function markRecoveryCodeUsed(codeId, trx = db) {
+  const count = await trx(CODES).where({ id: codeId }).whereNull('used_at').update({ used_at: trx.fn.now() });
+  return count === 1;
+}
+
+module.exports = {
+  findByEmail,
+  getById,
+  create,
+  update,
+  recordLogin,
+  replaceRecoveryCodes,
+  getUnusedRecoveryCodes,
+  markRecoveryCodeUsed,
+};

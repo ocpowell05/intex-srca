@@ -1,0 +1,52 @@
+<%#
+  VIEW: views/public/login-mfa.ejs
+  PAGE: 1 — Admin and Staff sign-in (step 2 of 2: authenticator code)
+  PURPOSE: Enter the 6-digit code from the authenticator app, or a one-time recovery code.
+  DATA / LINKS: POST /login/mfa → controllers/auth.controller.js. Locals: error.
+%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body>
+  <%- include('../partials/header') %>
+
+  <main id="main">
+    <section class="page-hero page-hero--compact">
+      <div class="container">
+        <p class="hero__eyebrow">Admin and Staff &middot; Step 2 of 2</p>
+        <h1 class="page-hero__title">Enter your verification code</h1>
+        <p class="page-hero__lead">Open your authenticator app and enter the 6-digit code for SRCA.</p>
+      </div>
+    </section>
+
+    <section class="section section--band">
+      <div class="container">
+        <div class="card auth-card">
+          <form method="post" action="/login/mfa" class="form-stack">
+            <% if (error) { %>
+              <div class="flash flash--error" role="alert">
+                <%- include('../partials/icon', { name: 'alert-circle' }) %>
+                <p><%= error %></p>
+              </div>
+            <% } %>
+            <div class="field">
+              <label class="field__label" for="code">Verification code</label>
+              <input class="input input--code" type="text" id="code" name="code" required autofocus
+                     autocomplete="one-time-code" inputmode="text" maxlength="40" spellcheck="false"
+                     aria-describedby="code-hint">
+              <p class="field__hint" id="code-hint">Lost your phone? Enter one of your recovery codes (like <code>k7m2p-x9q4r</code>) instead.</p>
+            </div>
+            <button type="submit" class="btn btn--primary">Sign in</button>
+          </form>
+          <p class="auth-card__note">Codes refresh every 30 seconds. Wrong account? <a href="/login">Start over</a>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../partials/footer') %>
+</body>
+</html>
