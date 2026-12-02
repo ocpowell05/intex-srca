@@ -11,7 +11,8 @@
  *     3. TODO: email.service → auto-reply to the submitter + notify staff
  *
  * WRITES (the Page 4 → Page 5 contract, see docs/CONVENTIONS.md):
- *   contacts  { first_name, last_name, email (lowercased by the model), phone, organization_name, type, pillar_key }
+ *   contacts  { first_name, last_name, email (lowercased by the model), phone, organization_name, type, pillar_key,
+ *               newsletter_opt_in, newsletter_opt_in_at }
  *   inquiries { contact_id, type, interest, pillar_key, message }
  *
  * MODELS: contact (via contactMatcher), inquiry, university, content
@@ -47,9 +48,16 @@ const NEEDS = [
   },
 ];
 
-const FIELDS = ['first_name', 'last_name', 'email', 'phone', 'organization_name', 'type', 'interest', 'pillar', 'message'];
+// newsletter is the optional checkbox: 'yes' when ticked, '' otherwise.
+const FIELDS = ['first_name', 'last_name', 'email', 'phone', 'organization_name', 'type', 'interest', 'pillar', 'message', 'newsletter'];
 // Column lengths from db/ERD.md.
 const MAX = { first_name: 100, last_name: 100, email: 254, phone: 30, organization_name: 200, message: 2000 };
+
+// Label for the organization field. Universities name their school; every other non-individual
+// type names an organization. Keep in sync with public/js/involved.js, which switches it live.
+function orgLabelFor(type) {
+  return type === 'university' ? 'University name' : 'Organization name';
+}
 
 function validate(values) {
   const errors = {};
@@ -73,10 +81,15 @@ function validate(values) {
 
   if (!isOption(CONTACT_TYPES, values.type)) errors.type = 'Choose who you are reaching out as.';
 
-  if (values.type && values.type !== 'individual' && !values.organization_name) {
-    errors.organization_name = 'Enter the name of your organization.';
-  } else if (tooLong('organization_name')) {
-    errors.organization_name = 'Organization name must be 200 characters or fewer.';
+  // Individuals don't see the organization field (it's ignored for them on save), so skip it.
+  if (values.type !== 'individual') {
+    if (values.type && !values.organization_name) {
+      errors.organization_name = values.type === 'university'
+        ? 'Enter the name of your university or school.'
+        : 'Enter the name of your organization.';
+    } else if (tooLong('organization_name')) {
+      errors.organization_name = `${orgLabelFor(values.type)} must be 200 characters or fewer.`;
+    }
   }
 
   if (!isOption(INTERESTS, values.interest)) errors.interest = "Choose how you'd like to help.";
@@ -94,6 +107,7 @@ function renderPage(res, { values = readValues({}, FIELDS), errors = {}, formErr
     needs: NEEDS,
     contactTypes: CONTACT_TYPES,
     interests: INTERESTS,
+    orgLabel: orgLabelFor(values.type),
     values,
     errors,
     formError,
@@ -134,9 +148,12 @@ async function submitInquiry(req, res) {
         last_name: values.last_name,
         email: values.email || null,
         phone: values.phone || null,
-        organization_name: values.organization_name || null,
+        organization_name: (values.type !== 'individual' && values.organization_name) || null,
         type: values.type,
         pillar_key: values.pillar || null,
+        // Only an explicit tick opts in. An unticked box never unsubscribes an existing contact.
+        newsletter_opt_in: values.newsletter === 'yes',
+        newsletter_opt_in_at: values.newsletter === 'yes' ? new Date() : null,
       }, trx);
       await Inquiry.create({
         contact_id: contact.id,

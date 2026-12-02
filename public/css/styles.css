@@ -266,6 +266,11 @@ textarea.input { resize: vertical; min-height: 6rem; }
 .choice:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .field--error .choice { border-color: var(--danger); }
 
+/* Single opt-in checkbox with its text beside it (e.g. the newsletter box on Page 4) */
+.checkbox { display: flex; align-items: flex-start; gap: 0.75rem; cursor: pointer; font-size: 0.9375rem; }
+.checkbox input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0.2rem 0 0; accent-color: var(--primary); }
+.checkbox__hint { display: block; font-size: 0.8125rem; color: var(--muted); }
+
 /* Error summary at the top of a form that failed validation */
 .error-summary {
   padding: 1rem 1.125rem; border: 2px solid var(--danger); border-radius: var(--radius-sm);
