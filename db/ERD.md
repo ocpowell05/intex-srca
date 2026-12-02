@@ -1,0 +1,1223 @@
+# SRCA Database ERD
+
+This is the **blueprint for the final database**. Every table the site needs is shown in its finished form, so it's the design to write migrations against (`db/migrations/`). Where today's code differs from this design, see the [appendix](#appendix-where-current-code-must-change-to-match-this-erd).
+
+**Database:** PostgreSQL (AWS RDS) through Knex. **38 tables** in 6 groups:
+
+| Group | Tables | Pages |
+|---|---|---|
+| Accounts | users, mfa_recovery_codes, user_sessions | 1 |
+| Reference data | pillars, pillar_goals, public_holidays | all |
+| CRM | contacts, inquiries, contact_people, contact_notes, contact_activity, contact_donations | 4, 5 |
+| University board | university_problems, university_applications, application_team_members, rubric_criteria, application_scores, milestones, progress_reports | 4, /my-applications, 5 |
+| Site content & CMS | organization_info, board_members, partners, projects, businesses, stories, content_items, content_versions, documents, spending_breakdowns, spending_breakdown_lines | 2, 3, 6 |
+| Consent & media | consents, consent_audit, photos | 2, 3, 6, 7, 8, 9 |
+| Field data & results | field_entries, field_entry_revisions, entry_conflicts, headline_results, result_sources | 8, 9, 10, 2, 3 |
+
+## Conventions
+
+- **Primary keys:** `id serial` (Knex `t.increments('id')`). The exceptions are `pillars.key`, `public_holidays.holiday_date`, `user_sessions.sid` and `result_sources` (composite).
+- **Timestamps:** always `timestamptz`. Editable tables get `created_at` / `updated_at` (Knex `t.timestamps(true, true)`).
+- **Fixed option lists:** `varchar` + a `CHECK (col IN (...))` constraint, the same style as `users_role_check`. The values match `config/constants.js`.
+- **Money:** `numeric(12,2)` in Solomon Islands dollars (SBD). **GPS:** `numeric(9,6)` for lat/lng.
+- **Emails:** stored trimmed and lowercased.
+- **Who-did-it columns** (`*_by`, `author_id`, `owner_id`, `actor_id`, `scorer_id`) → `users.id` with `ON DELETE SET NULL`, so history survives a deleted account. To keep the diagrams readable they are mostly left off them.
+- **Pillars** are referenced by their text key (`pillar_key` → `pillars.key`, e.g. `'education'`), not a numeric id.
+- **Files** (photos, documents, consent forms, report attachments) are stored outside the database. Each table keeps a `file_path` (or `*_path`) that points at the file.
+
+---
+
+## Diagrams
+
+### 1. Accounts, reference data & CRM
+
+```mermaid
+erDiagram
+    users ||--o{ mfa_recovery_codes : "has backup codes"
+    users |o--o{ contacts : "owns (CRM owner)"
+    users |o--o{ contact_notes : writes
+    pillars ||--o{ pillar_goals : "has goals"
+    pillars |o--o{ contacts : "interested in"
+    pillars |o--o{ inquiries : "about"
+    contacts ||--o{ inquiries : submits
+    contacts ||--o{ contact_people : "has extra people"
+    contacts ||--o{ contact_notes : "has notes"
+    contacts ||--o{ contact_activity : "has timeline"
+    contacts ||--o{ contact_donations : "gives / pledges"
+
+    users {
+        int id PK
+        varchar name
+        varchar email UK "lowercased"
+        varchar password_hash "bcrypt"
+        varchar role "user | staff | admin"
+        boolean active
+        boolean mfa_enabled
+        text mfa_secret "AES-GCM encrypted"
+        timestamptz mfa_enrolled_at
+        timestamptz last_login_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    mfa_recovery_codes {
+        int id PK
+        int user_id FK
+        varchar code_hash "bcrypt"
+        timestamptz used_at
+        timestamptz created_at
+    }
+    user_sessions {
+        varchar sid PK
+        json sess "session data"
+        timestamp expire
+    }
+    pillars {
+        varchar key PK "education | basic_needs | jobs"
+        varchar label
+        varchar short_label
+        varchar icon
+        text body
+        int sort_order
+    }
+    pillar_goals {
+        int id PK
+        varchar pillar_key FK
+        varchar title
+        text description
+        numeric target_value
+        varchar unit
+        int sort_order
+    }
+    public_holidays {
+        date holiday_date PK
+        varchar name
+    }
+    contacts {
+        int id PK
+        varchar first_name
+        varchar last_name
+        varchar email UK "match key"
+        varchar phone
+        varchar organization_name
+        varchar type "CONTACT_TYPES"
+        varchar status "new ... closed"
+        varchar pillar_key FK
+        int owner_id FK
+        timestamptz last_contacted_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+    inquiries {
+        int id PK
+        int contact_id FK
+        varchar type "type when submitted"
+        varchar interest "INTERESTS"
+        varchar pillar_key FK
+        text message
+        timestamptz submitted_at
+        timestamptz first_response_at
+        int responded_by FK
+        boolean stale_flag
+        timestamptz stale_flagged_at
+        timestamptz stale_notified_at
+    }
+    contact_people {
+        int id PK
+        int contact_id FK
+        varchar name
+        varchar title
+        varchar email
+        varchar phone
+        boolean is_primary
+    }
+    contact_notes {
+        int id PK
+        int contact_id FK
+        int author_id FK
+        text body
+        timestamptz created_at
+    }
+    contact_activity {
+        int id PK
+        int contact_id FK
+        int actor_id FK "null = system"
+        varchar activity_type
+        varchar from_value
+        varchar to_value
+        jsonb details
+        timestamptz created_at
+    }
+    contact_donations {
+        int id PK
+        int contact_id FK
+        varchar kind "pledge | gift"
+        numeric amount
+        varchar currency
+        date occurred_on
+        int recorded_by FK
+    }
+```
+
+### 2. University project board
+
+```mermaid
+erDiagram
+    pillars |o--o{ university_problems : "falls under"
+    projects |o--o{ university_problems : "tied to"
+    university_problems ||--o{ university_applications : receives
+    users ||--o{ university_applications : "applies (team account)"
+    contacts |o--o{ university_applications : "CRM record"
+    university_applications ||--o{ application_team_members : "has members"
+    university_applications ||--o{ application_scores : "is scored"
+    rubric_criteria ||--o{ application_scores : "scored on"
+    users |o--o{ application_scores : scores
+    university_applications ||--o{ milestones : "funded in"
+    milestones ||--o{ progress_reports : "reported by"
+
+    university_problems {
+        int id PK
+        varchar title
+        varchar slug UK
+        text summary
+        text description
+        varchar pillar_key FK
+        int project_id FK
+        text skills_needed
+        numeric max_funding
+        date application_deadline
+        varchar status "draft | open | closed | filled"
+        int created_by FK
+    }
+    university_applications {
+        int id PK
+        int problem_id FK
+        int applicant_user_id FK
+        int contact_id FK
+        varchar university_name
+        varchar team_name
+        varchar faculty_advisor_name
+        varchar faculty_advisor_email
+        text proposal
+        text timeline
+        numeric requested_amount
+        varchar status "submitted ... completed"
+        numeric total_score "cached"
+        numeric approved_amount
+        int approved_by FK
+        timestamptz approved_at
+        text decision_note
+        timestamptz submitted_at
+    }
+    application_team_members {
+        int id PK
+        int application_id FK
+        varchar name
+        varchar email
+        varchar role
+        varchar major
+    }
+    rubric_criteria {
+        int id PK
+        varchar name
+        text description
+        numeric weight
+        int max_points
+        int sort_order
+        boolean active
+    }
+    application_scores {
+        int id PK
+        int application_id FK
+        int criterion_id FK
+        int scorer_id FK
+        numeric points
+        text comment
+        timestamptz scored_at
+    }
+    milestones {
+        int id PK
+        int application_id FK
+        varchar title
+        text description
+        date due_date
+        numeric funding_amount
+        int sort_order
+        varchar status "pending ... funded"
+        int reviewed_by FK
+        timestamptz reviewed_at
+        text review_note
+        timestamptz funding_released_at
+        int funding_released_by FK
+    }
+    progress_reports {
+        int id PK
+        int milestone_id FK
+        int submitted_by FK
+        text body
+        varchar attachment_path
+        varchar status "submitted | accepted | needs_changes"
+        int reviewed_by FK
+        timestamptz reviewed_at
+        text review_note
+        timestamptz submitted_at
+    }
+    users {
+        int id PK
+    }
+    contacts {
+        int id PK
+    }
+    pillars {
+        varchar key PK
+    }
+    projects {
+        int id PK
+    }
+```
+
+### 3. Site content & CMS
+
+```mermaid
+erDiagram
+    pillars ||--o{ projects : "groups"
+    pillars |o--o{ businesses : "groups"
+    pillars |o--o{ stories : "groups"
+    projects |o--o{ businesses : "started from"
+    projects |o--o{ stories : "about"
+    consents |o--o{ stories : "covers"
+    photos |o--o{ board_members : "portrait"
+    photos |o--o{ partners : "logo"
+    contacts |o--o{ partners : "CRM record"
+    content_items ||--o{ content_versions : "has versions"
+    content_items |o--o| content_versions : "current / published version"
+    users |o--o{ content_versions : "authors / publishes"
+    documents |o--o{ spending_breakdowns : "source for"
+    spending_breakdowns ||--o{ spending_breakdown_lines : "has lines"
+
+    organization_info {
+        int id PK "always 1"
+        text mission
+        text history
+        varchar legal_status
+        varchar registration_number
+        int founded_year
+        text address
+        varchar email
+        varchar phone
+        timestamptz published_at
+    }
+    board_members {
+        int id PK
+        varchar name
+        varchar role_title
+        text bio
+        int photo_id FK
+        int sort_order
+        boolean active
+        timestamptz published_at
+    }
+    partners {
+        int id PK
+        varchar name
+        text description
+        varchar website_url
+        int logo_photo_id FK
+        int contact_id FK
+        int sort_order
+        boolean active
+        timestamptz published_at
+    }
+    projects {
+        int id PK
+        varchar pillar_key FK
+        varchar name
+        varchar slug UK
+        varchar province
+        text summary
+        numeric lat
+        numeric lng
+        varchar status "active | completed"
+        date start_date
+        date end_date
+        timestamptz published_at
+    }
+    businesses {
+        int id PK
+        varchar pillar_key FK
+        int project_id FK
+        varchar name
+        varchar slug UK
+        varchar province
+        text summary
+        date start_date
+        numeric self_sustain_target "monthly revenue goal"
+        numeric lat
+        numeric lng
+        boolean active
+        timestamptz published_at
+    }
+    stories {
+        int id PK
+        varchar title
+        varchar slug UK
+        text body
+        varchar pillar_key FK
+        int project_id FK
+        varchar person_name
+        int consent_id FK
+        timestamptz published_at
+    }
+    content_items {
+        int id PK
+        varchar entity_type "page | business | story ..."
+        int entity_id "row in that table; null for pages"
+        varchar slug UK "pages only"
+        varchar status "draft | ready | published"
+        int current_version_id FK
+        int published_version_id FK
+        int created_by FK
+    }
+    content_versions {
+        int id PK
+        int content_item_id FK
+        int version_number
+        jsonb body
+        int author_id FK
+        timestamptz created_at
+        timestamptz published_at
+        int published_by FK
+        int restored_from_version_id FK
+    }
+    documents {
+        int id PK
+        varchar title
+        varchar type "annual_report | governance | financial"
+        int year
+        text description
+        varchar file_path
+        varchar mime_type
+        int size_bytes
+        int uploaded_by FK
+        int sort_order
+        timestamptz published_at
+    }
+    spending_breakdowns {
+        int id PK
+        date as_of_date
+        varchar period_label
+        numeric total_amount
+        int source_document_id FK
+        timestamptz published_at
+    }
+    spending_breakdown_lines {
+        int id PK
+        int breakdown_id FK
+        varchar label
+        numeric amount
+        numeric pct
+        int sort_order
+    }
+    pillars {
+        varchar key PK
+    }
+    consents {
+        int id PK
+    }
+    photos {
+        int id PK
+    }
+    contacts {
+        int id PK
+    }
+    users {
+        int id PK
+    }
+```
+
+### 4. Consent & media
+
+```mermaid
+erDiagram
+    consents |o--o{ photos : "covers"
+    consents |o--o{ stories : "covers"
+    consents |o--o{ consent_audit : "change log"
+    users |o--o{ consents : "records / withdraws"
+    field_entries |o--o{ photos : "taken during"
+    stories |o--o{ photos : "illustrates"
+    businesses |o--o{ photos : "shows"
+    projects |o--o{ photos : "shows"
+    users |o--o{ photos : uploads
+
+    consents {
+        int id PK
+        varchar subject_name "person pictured / featured"
+        boolean subject_is_minor
+        varchar given_by_name
+        varchar relationship "self | parent | guardian | other"
+        varchar method "written_form | verbal | digital"
+        varchar scope "website | social | print | all"
+        timestamptz given_at
+        varchar guardian_name
+        timestamptz guardian_consent_at
+        varchar form_file_path "signed form"
+        text notes
+        int recorded_by FK
+        timestamptz withdrawn_at
+        int withdrawn_by FK
+        text withdrawal_reason
+    }
+    consent_audit {
+        int id PK
+        int consent_id FK
+        varchar item_type "photo | story"
+        int item_id
+        varchar action "created ... deleted"
+        int changed_by FK
+        timestamptz changed_at
+        jsonb before
+        jsonb after
+        text reason
+    }
+    photos {
+        int id PK
+        varchar file_path
+        varchar original_filename
+        varchar mime_type
+        int size_bytes
+        text caption
+        text alt_text
+        boolean shows_people
+        int consent_id FK
+        int field_entry_id FK
+        int story_id FK
+        int business_id FK
+        int project_id FK
+        int uploaded_by FK
+        uuid upload_id UK "resumable upload key"
+        int bytes_expected
+        int bytes_received
+        varchar upload_status "uploading | complete | failed"
+        timestamptz taken_at
+    }
+    users {
+        int id PK
+    }
+    stories {
+        int id PK
+    }
+    field_entries {
+        int id PK
+    }
+    businesses {
+        int id PK
+    }
+    projects {
+        int id PK
+    }
+```
+
+### 5. Field data & results
+
+```mermaid
+erDiagram
+    projects |o--o{ field_entries : "visited in"
+    businesses |o--o{ field_entries : "measured in"
+    users |o--o{ field_entries : "records / reviews"
+    field_entries ||--o{ field_entry_revisions : "history"
+    field_entries ||--o{ entry_conflicts : "conflicts"
+    pillars |o--o{ headline_results : "scoped to"
+    businesses |o--o{ headline_results : "scoped to"
+    headline_results ||--o{ result_sources : "built from"
+    field_entries ||--o{ result_sources : "counted in"
+
+    field_entries {
+        int id PK
+        uuid client_uuid UK "made on the phone"
+        varchar entry_type "visit | people_served | business_metrics"
+        int project_id FK
+        int business_id FK
+        date period_month
+        int people_served
+        int employees
+        numeric hours
+        numeric monthly_revenue
+        numeric lat
+        numeric lng
+        numeric gps_accuracy_m
+        varchar gps_source "device | manual"
+        text note
+        int recorded_by FK
+        timestamptz recorded_at "time on the phone"
+        timestamptz received_at
+        int version
+        varchar status "pending_review | approved | rejected | conflict"
+        int reviewed_by FK
+        timestamptz reviewed_at
+        text rejection_reason
+    }
+    field_entry_revisions {
+        int id PK
+        int entry_id FK
+        int version
+        jsonb data
+        varchar source "sync | staff_edit | conflict_resolution"
+        int changed_by FK
+        timestamptz changed_at
+    }
+    entry_conflicts {
+        int id PK
+        int entry_id FK
+        int base_version
+        jsonb version_a "server copy"
+        jsonb version_b "incoming copy"
+        timestamptz detected_at
+        int resolved_by FK
+        timestamptz resolved_at
+        varchar resolution "keep_a | keep_b | merge"
+        jsonb merged_result
+    }
+    headline_results {
+        int id PK
+        varchar metric_key
+        varchar label
+        numeric value
+        varchar unit
+        varchar pillar_key FK "null = whole org"
+        int business_id FK "null = not per-business"
+        date as_of_date
+        timestamptz calculated_at
+        int calculated_by FK "null = automatic"
+    }
+    result_sources {
+        int result_id PK, FK
+        int field_entry_id PK, FK
+    }
+    projects {
+        int id PK
+    }
+    businesses {
+        int id PK
+    }
+    pillars {
+        varchar key PK
+    }
+    users {
+        int id PK
+    }
+```
+
+---
+
+## Table notes
+
+Column lists below give type, whether `NULL` is allowed, and defaults. `→` marks a foreign key and its delete behavior.
+
+### Accounts (Page 1)
+
+#### `users`
+Login accounts for every role. Staff and admins are also the CRM "owners". Used by Page 1 login + MFA, `/my-applications`, CRM owner assignment, and `middleware/auth.js`.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| name | varchar(200) | no | |
+| email | varchar(254) | no | **unique**, lowercased |
+| password_hash | varchar(100) | no | bcrypt |
+| role | varchar(20) | no | default `'user'`; CHECK `user`, `staff`, `admin` (admin also acts as editor/publisher) |
+| active | boolean | no | default true. Inactive accounts can't log in |
+| mfa_enabled | boolean | no | default false. Flips to true only after the first valid code |
+| mfa_secret | text | yes | TOTP secret encrypted by `services/secretBox.service.js`. Never stored as plain text |
+| mfa_enrolled_at | timestamptz | yes | |
+| last_login_at | timestamptz | yes | |
+| created_at / updated_at | timestamptz | no | |
+
+#### `mfa_recovery_codes`
+One-time backup codes (about 10 per user), bcrypt-hashed.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| user_id | int | no | → users, **CASCADE**. Indexed |
+| code_hash | varchar(100) | no | |
+| used_at | timestamptz | yes | set when the code is used; never reused |
+| created_at | timestamptz | no | |
+
+#### `user_sessions`
+The express-session store (`config/session.js`). Its shape is set by `connect-pg-simple`, so don't add columns. It has no FK to users because the user lives inside the `sess` JSON.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| sid | varchar PK | | |
+| sess | json | no | `{ user, mfaPending, returnTo }` |
+| expire | timestamp(6) | no | index `IDX_user_sessions_expire` |
+
+### Reference data
+
+#### `pillars`
+The three pillars of focus. Seeded from `config/constants.js` `PILLARS`, and editable in the CMS (entity_type `pillar`).
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| key | varchar(30) PK | | `education`, `basic_needs`, `jobs`. Used in URLs (`/pillars/:slug`) and CSS classes |
+| label | varchar(100) | no | "Basic Human Needs" |
+| short_label | varchar(50) | no | "Basic needs" |
+| icon | varchar(50) | no | icon name for `partials/icon.ejs` |
+| body | text | no | card description |
+| sort_order | int | no | default 0 |
+| published_at, created_at, updated_at | timestamptz | | |
+
+#### `pillar_goals`
+The goals shown on each pillar page.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| pillar_key | varchar(30) | no | → pillars, **CASCADE** |
+| title | varchar(200) | no | |
+| description | text | yes | |
+| target_value | numeric | yes | e.g. 200 |
+| unit | varchar(50) | yes | e.g. "students sponsored" |
+| sort_order | int | no | default 0 |
+
+#### `public_holidays` (optional)
+Lets `services/staleInquiry.job.js` skip Solomon Islands public holidays when it counts 5 business days.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| holiday_date | date PK | | |
+| name | varchar(100) | no | |
+
+### CRM (Pages 4 → 5)
+
+#### `contacts`
+One CRM record per person or organization. A contact is created by the Page 4 inquiry form, a university application, or staff by hand. Repeat submitters are matched by email (`services/contactMatcher.service.js`).
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| first_name | varchar(100) | no | |
+| last_name | varchar(100) | no | |
+| email | varchar(254) | yes | **unique**, lowercased. Also a unique index on `lower(email)` so manual CRM entry can't create a case-variant duplicate |
+| phone | varchar(30) | yes | |
+| organization_name | varchar(200) | yes | required by the form when type ≠ individual |
+| type | varchar(30) | no | CHECK `individual`, `business`, `university`, `funder`, `organization` |
+| status | varchar(30) | no | default `'new'`; CHECK `new`, `contacted`, `in_conversation`, `partner` (shown as "Partner/Donor"), `closed` |
+| pillar_key | varchar(30) | yes | → pillars, SET NULL |
+| owner_id | int | yes | → users, SET NULL. The assigned staff member |
+| last_contacted_at | timestamptz | yes | |
+| created_at / updated_at | timestamptz | no | |
+
+Constraints: `CHECK (email IS NOT NULL OR phone IS NOT NULL)`. Indexes: `status`, `type`, `owner_id` (the CRM list filters).
+
+#### `inquiries`
+Every Get Involved form submission, attached to a contact.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| contact_id | int | no | → contacts, **CASCADE**. Indexed |
+| type | varchar(30) | no | submitter type at the time of the inquiry (same CHECK as `contacts.type`) |
+| interest | varchar(30) | no | CHECK `donate`, `volunteer`, `partner`, `sponsor`, `university_project`, `other` |
+| pillar_key | varchar(30) | yes | → pillars, SET NULL. Null means no preference |
+| message | text | yes | up to 2,000 characters (enforced by the app) |
+| submitted_at | timestamptz | no | default now(). Indexed |
+| first_response_at | timestamptz | yes | set by the first staff note, status change or email after submission |
+| responded_by | int | yes | → users, SET NULL |
+| stale_flag | boolean | no | default false |
+| stale_flagged_at | timestamptz | yes | when the job flagged it |
+| stale_notified_at | timestamptz | yes | when the reminder email went out, so it isn't sent twice |
+
+#### `contact_people`
+"Additional contacts" at an organization.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| contact_id | int | no | → contacts, **CASCADE** |
+| name | varchar(200) | no | |
+| title | varchar(100) | yes | |
+| email | varchar(254) | yes | |
+| phone | varchar(30) | yes | |
+| is_primary | boolean | no | default false |
+| created_at | timestamptz | no | |
+
+#### `contact_notes`
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| contact_id | int | no | → contacts, **CASCADE** |
+| author_id | int | yes | → users, SET NULL |
+| body | text | no | |
+| created_at / updated_at | timestamptz | no | |
+
+#### `contact_activity`
+An append-only timeline for each contact: status changes, owner assignments, notes, emails sent, new inquiries and merges.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| contact_id | int | no | → contacts, **CASCADE** |
+| actor_id | int | yes | → users, SET NULL. Null means the system (e.g. the form or the stale job) |
+| activity_type | varchar(30) | no | CHECK `created`, `updated`, `status_changed`, `owner_assigned`, `note_added`, `email_sent`, `inquiry_received`, `merged` |
+| from_value / to_value | varchar(200) | yes | e.g. `new` → `contacted` |
+| details | jsonb | yes | e.g. the merged contact's id, the email subject |
+| created_at | timestamptz | no | indexed with contact_id |
+
+#### `contact_donations`
+Donation and pledge amounts on donor records.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| contact_id | int | no | → contacts, **CASCADE** |
+| kind | varchar(10) | no | CHECK `pledge`, `gift` |
+| amount | numeric(12,2) | no | CHECK > 0 |
+| currency | char(3) | no | default `'SBD'` |
+| occurred_on | date | no | |
+| note | text | yes | |
+| recorded_by | int | yes | → users, SET NULL |
+| created_at | timestamptz | no | |
+
+### University project board (Page 4, `/my-applications`, Page 5)
+
+#### `university_problems`
+Open problems posted for university student teams.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| title | varchar(200) | no | |
+| slug | varchar(200) | no | **unique** |
+| summary | text | no | shown on the board |
+| description | text | no | shown on the detail page |
+| pillar_key | varchar(30) | yes | → pillars, SET NULL |
+| project_id | int | yes | → projects, SET NULL |
+| skills_needed | text | yes | |
+| max_funding | numeric(12,2) | yes | |
+| application_deadline | date | yes | |
+| status | varchar(20) | no | default `'draft'`; CHECK `draft`, `open`, `closed`, `filled`. Only `open` problems show on the public board |
+| created_by | int | yes | → users, SET NULL |
+| created_at / updated_at | timestamptz | no | |
+
+#### `university_applications`
+A team's application to a problem. It is owned by the team's `user` account, and `/my-applications` filters on `applicant_user_id`.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| problem_id | int | no | → university_problems, RESTRICT |
+| applicant_user_id | int | no | → users, RESTRICT |
+| contact_id | int | yes | → contacts, SET NULL. Matched or created with `contactMatcher` so the team shows up in the CRM |
+| university_name | varchar(200) | no | |
+| team_name | varchar(200) | yes | |
+| faculty_advisor_name | varchar(200) | yes | |
+| faculty_advisor_email | varchar(254) | yes | |
+| proposal | text | no | |
+| timeline | text | yes | |
+| requested_amount | numeric(12,2) | yes | |
+| status | varchar(20) | no | default `'submitted'`; CHECK `submitted`, `under_review`, `approved`, `rejected`, `withdrawn`, `completed` |
+| total_score | numeric(6,2) | yes | cached weighted total from `application_scores`, so the list can sort by it |
+| approved_amount | numeric(12,2) | yes | |
+| approved_by | int | yes | → users, SET NULL (admin only) |
+| approved_at | timestamptz | yes | |
+| decision_note | text | yes | |
+| submitted_at / updated_at | timestamptz | no | |
+
+Unique: `(problem_id, applicant_user_id)`, so a team applies once per problem.
+
+#### `application_team_members`
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| application_id | int | no | → university_applications, **CASCADE** |
+| name | varchar(200) | no | |
+| email | varchar(254) | yes | |
+| role | varchar(100) | yes | e.g. "Team lead" |
+| major | varchar(100) | yes | |
+
+#### `rubric_criteria`
+Managed by admins (`/admin/crm/rubric`). Deactivate a criterion instead of deleting it, because existing scores point at it.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| name | varchar(100) | no | |
+| description | text | yes | |
+| weight | numeric(5,2) | no | default 1 |
+| max_points | int | no | default 5 |
+| sort_order | int | no | default 0 |
+| active | boolean | no | default true |
+
+#### `application_scores`
+One row per application × criterion × scorer.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| application_id | int | no | → university_applications, **CASCADE** |
+| criterion_id | int | no | → rubric_criteria, **RESTRICT** |
+| scorer_id | int | yes | → users, SET NULL |
+| points | numeric(5,2) | no | 0 to `max_points` (checked by the app) |
+| comment | text | yes | |
+| scored_at | timestamptz | no | |
+
+Unique: `(application_id, criterion_id, scorer_id)`.
+
+#### `milestones`
+Set when an admin approves an application. Funding is released one milestone at a time.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| application_id | int | no | → university_applications, **CASCADE** |
+| title | varchar(200) | no | |
+| description | text | yes | |
+| due_date | date | yes | |
+| funding_amount | numeric(12,2) | no | default 0 |
+| sort_order | int | no | |
+| status | varchar(20) | no | default `'pending'`; CHECK `pending`, `report_submitted`, `accepted`, `needs_changes`, `funded` |
+| reviewed_by / reviewed_at / review_note | | yes | the staff review of the latest report |
+| funding_released_at | timestamptz | yes | |
+| funding_released_by | int | yes | → users, SET NULL (admin only) |
+
+#### `progress_reports`
+Submitted by the team from `/my-applications`. A milestone can have several if staff ask for changes.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| milestone_id | int | no | → milestones, **CASCADE** |
+| submitted_by | int | yes | → users, SET NULL |
+| body | text | no | |
+| attachment_path | varchar(500) | yes | uploaded file |
+| status | varchar(20) | no | default `'submitted'`; CHECK `submitted`, `accepted`, `needs_changes` |
+| reviewed_by / reviewed_at / review_note | | yes | |
+| submitted_at | timestamptz | no | |
+
+### Site content (Pages 2, 3, edited on Page 6)
+
+**How CMS editing works (hybrid model).** Each table in this section holds the **live, published** values that public pages query, plus `published_at`. Edits never touch the live row directly:
+
+1. A save writes a new `content_versions` row (JSON of the whole record) under the record's `content_items` row. A new record also creates its live row with `published_at = NULL`, so it stays hidden but photos and consent can attach to it.
+2. "Submit for review" sets `content_items.status = 'ready'`.
+3. "Publish" (admin only) checks consent on attached photos and stories, copies the version's JSON into the live row, sets `published_at`, and points `published_version_id` at that version.
+4. "Restore" creates a new version copied from an old one (`restored_from_version_id`), so history is never rewritten.
+
+Public queries always filter `published_at IS NOT NULL`.
+
+#### `organization_info`
+A single row (`CHECK (id = 1)`) holding the home page "about" content.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | int PK | | always 1 |
+| mission | text | no | |
+| history | text | yes | |
+| legal_status | varchar(200) | yes | e.g. "Registered charitable trust" |
+| registration_number | varchar(100) | yes | |
+| founded_year | int | yes | |
+| address, email, phone | | yes | footer contact details |
+| published_at / updated_at | timestamptz | | |
+
+#### `board_members`
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| name | varchar(200) | no | |
+| role_title | varchar(100) | no | e.g. "Chair" |
+| bio | text | yes | |
+| photo_id | int | yes | → photos, SET NULL |
+| sort_order | int | no | default 0 |
+| active | boolean | no | default true |
+| published_at, created_at, updated_at | timestamptz | | |
+
+#### `partners`
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| name | varchar(200) | no | |
+| description | text | yes | |
+| website_url | varchar(500) | yes | |
+| logo_photo_id | int | yes | → photos, SET NULL |
+| contact_id | int | yes | → contacts, SET NULL. Links the public partner to its CRM record |
+| sort_order | int | no | default 0 |
+| active | boolean | no | default true |
+| published_at, created_at, updated_at | timestamptz | | |
+
+#### `projects`
+SRCA projects under each pillar. These are the pins on the impact map and the options in the field app's dropdown.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| pillar_key | varchar(30) | no | → pillars, RESTRICT |
+| name | varchar(200) | no | |
+| slug | varchar(200) | no | **unique** |
+| province | varchar(50) | no | CHECK on the Solomon Islands provinces (Central, Choiseul, Guadalcanal, Isabel, Makira-Ulawa, Malaita, Rennell and Bellona, Temotu, Western) plus Honiara |
+| summary | text | no | |
+| lat / lng | numeric(9,6) | yes | map pin |
+| status | varchar(20) | no | default `'active'`; CHECK `active`, `completed` |
+| start_date / end_date | date | yes | |
+| published_at, created_at, updated_at | timestamptz | | |
+
+#### `businesses`
+SRCA business profiles (Page 3). Employee, hours and revenue figures shown publicly come from approved `field_entries` through `headline_results`. They are not typed in here.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| pillar_key | varchar(30) | yes | → pillars, SET NULL |
+| project_id | int | yes | → projects, SET NULL. The project it grew out of |
+| name | varchar(200) | no | |
+| slug | varchar(200) | no | **unique** |
+| province | varchar(50) | no | same CHECK as projects |
+| summary | text | no | |
+| start_date | date | no | shown as "Started March 2022" |
+| self_sustain_target | numeric(12,2) | yes | monthly revenue at which the business covers its own costs. Progress % = latest approved monthly revenue ÷ this target |
+| lat / lng | numeric(9,6) | yes | map pin |
+| active | boolean | no | default true |
+| published_at, created_at, updated_at | timestamptz | | |
+
+#### `stories`
+Success stories. Shown publicly only when published **and** their consent is valid.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| title | varchar(200) | no | |
+| slug | varchar(200) | no | **unique** |
+| body | text | no | |
+| pillar_key | varchar(30) | yes | → pillars, SET NULL |
+| project_id | int | yes | → projects, SET NULL |
+| person_name | varchar(200) | yes | |
+| consent_id | int | yes | → consents, SET NULL |
+| published_at, created_at, updated_at | timestamptz | | |
+
+### CMS versioning (Page 6, `services/versioning.service.js`)
+
+#### `content_items`
+One row per editable thing. For records in the live tables above, `(entity_type, entity_id)` points at the row. For free-standing page copy that has no table (home hero text, the "needs" cards on Get Involved), `entity_id` is null and `slug` names the block, and public pages read the published version's JSON directly.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| entity_type | varchar(30) | no | CHECK `page`, `organization_info`, `pillar`, `project`, `business`, `story`, `partner`, `board_member`, `document`, `result_text` |
+| entity_id | int | yes | id in the matching table. This is a polymorphic link with **no database FK**, so `versioning.service.js` must check that the row exists |
+| slug | varchar(100) | yes | **unique**. Pages only, e.g. `home.hero`, `involved.needs` |
+| status | varchar(20) | no | default `'draft'`; CHECK `draft`, `ready`, `published` |
+| current_version_id | int | yes | → content_versions. The latest saved version |
+| published_version_id | int | yes | → content_versions. The version that is live |
+| created_by | int | yes | → users, SET NULL |
+| created_at / updated_at | timestamptz | no | |
+
+Unique: `(entity_type, entity_id)`. CHECK: `entity_type = 'page'` requires `slug`; any other type requires `entity_id`.
+
+#### `content_versions`
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| content_item_id | int | no | → content_items, **CASCADE** |
+| version_number | int | no | 1, 2, 3 … per item |
+| body | jsonb | no | the full record as edited |
+| author_id | int | yes | → users, SET NULL |
+| created_at | timestamptz | no | |
+| published_at | timestamptz | yes | set if this version was ever published |
+| published_by | int | yes | → users, SET NULL |
+| restored_from_version_id | int | yes | → content_versions |
+
+Unique: `(content_item_id, version_number)`.
+
+### Accountability (Page 3)
+
+#### `documents`
+Annual reports, governance documents and financial statements, downloadable from `/transparency/documents/:id`.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| title | varchar(200) | no | |
+| type | varchar(20) | no | CHECK `annual_report`, `governance`, `financial` |
+| year | int | yes | required for annual reports |
+| description | text | yes | |
+| file_path | varchar(500) | no | |
+| mime_type | varchar(100) | no | PDF |
+| size_bytes | int | no | |
+| uploaded_by | int | yes | → users, SET NULL |
+| sort_order | int | no | default 0 |
+| published_at, created_at, updated_at | timestamptz | | |
+
+#### `spending_breakdowns`
+One row per reporting period of "where the money goes". Past periods are kept.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| as_of_date | date | no | "as of June 30, 2026" |
+| period_label | varchar(100) | yes | e.g. "FY 2025–26" |
+| total_amount | numeric(14,2) | yes | |
+| source_document_id | int | yes | → documents, SET NULL. The audited statement |
+| published_at, created_at | timestamptz | | |
+
+#### `spending_breakdown_lines`
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| breakdown_id | int | no | → spending_breakdowns, **CASCADE** |
+| label | varchar(100) | no | "Programs and projects" |
+| amount | numeric(14,2) | yes | |
+| pct | numeric(5,2) | no | 0–100 |
+| sort_order | int | no | |
+
+### Consent & media (Page 7)
+
+#### `consents`
+Who gave consent, when, how, and for what. One consent can cover a story and its photos. Withdrawing it hides everything linked to it right away.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| subject_name | varchar(200) | no | the person featured |
+| subject_is_minor | boolean | no | default false |
+| given_by_name | varchar(200) | no | |
+| relationship | varchar(20) | no | CHECK `self`, `parent`, `guardian`, `other` |
+| method | varchar(20) | no | CHECK `written_form`, `verbal`, `digital` |
+| scope | varchar(20) | no | CHECK `website`, `social`, `print`, `all` |
+| given_at | timestamptz | no | |
+| guardian_name | varchar(200) | yes | required for a minor to be public |
+| guardian_consent_at | timestamptz | yes | required for a minor to be public |
+| form_file_path | varchar(500) | yes | signed form upload |
+| notes | text | yes | |
+| recorded_by | int | yes | → users, SET NULL |
+| withdrawn_at | timestamptz | yes | non-null = withdrawn |
+| withdrawn_by | int | yes | → users, SET NULL |
+| withdrawal_reason | text | yes | |
+| created_at / updated_at | timestamptz | no | |
+
+#### `consent_audit`
+An append-only log of every consent change. `consent_id` is SET NULL on delete, and `item_type`/`item_id` are copied in, so the log survives an admin deleting the consent.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| consent_id | int | yes | → consents, SET NULL |
+| item_type | varchar(10) | yes | `photo`, `story` |
+| item_id | int | yes | |
+| action | varchar(20) | no | CHECK `created`, `updated`, `withdrawn`, `reinstated`, `deleted` |
+| changed_by | int | yes | → users, SET NULL |
+| changed_at | timestamptz | no | |
+| before / after | jsonb | yes | snapshots of the consent row |
+| reason | text | yes | |
+
+#### `photos`
+Photos from CMS uploads and the field app. Each photo can belong to one field entry, story, business or project. Board portraits and partner logos are referenced the other way (`board_members.photo_id`, `partners.logo_photo_id`).
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| file_path | varchar(500) | no | |
+| original_filename | varchar(255) | yes | |
+| mime_type | varchar(100) | no | |
+| size_bytes | int | yes | known once the upload completes |
+| caption | text | yes | |
+| alt_text | text | yes | accessibility |
+| shows_people | boolean | no | default true. False for logos and buildings, which need no consent |
+| consent_id | int | yes | → consents, SET NULL |
+| field_entry_id | int | yes | → field_entries, SET NULL |
+| story_id | int | yes | → stories, SET NULL |
+| business_id | int | yes | → businesses, SET NULL |
+| project_id | int | yes | → projects, SET NULL |
+| uploaded_by | int | yes | → users, SET NULL |
+| upload_id | uuid | no | **unique**. The key for resumable uploads (`HEAD /api/sync/photos/:uploadId`) |
+| bytes_expected | int | yes | |
+| bytes_received | int | no | default 0. Where a resumed upload continues from |
+| upload_status | varchar(20) | no | default `'uploading'`; CHECK `uploading`, `complete`, `failed` |
+| taken_at | timestamptz | yes | |
+| created_at | timestamptz | no | |
+
+### Field data & results (Pages 8 → 9 → 10)
+
+#### `field_entries`
+Records sent from the offline field app. Only `approved` entries feed results, pillar pages and the map.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| client_uuid | uuid | no | **unique**. Created on the phone, so resending the same entry is harmless |
+| entry_type | varchar(20) | no | CHECK `visit`, `people_served`, `business_metrics` |
+| project_id | int | yes | → projects, RESTRICT |
+| business_id | int | yes | → businesses, RESTRICT |
+| period_month | date | yes | the month the metrics cover (first of the month). Used for business metrics |
+| people_served | int | yes | CHECK ≥ 0 |
+| employees | int | yes | CHECK ≥ 0 |
+| hours | numeric(8,2) | yes | |
+| monthly_revenue | numeric(12,2) | yes | |
+| lat / lng | numeric(9,6) | yes | |
+| gps_accuracy_m | numeric(8,2) | yes | |
+| gps_source | varchar(10) | yes | CHECK `device`, `manual` |
+| note | text | yes | |
+| recorded_by | int | yes | → users, SET NULL |
+| recorded_at | timestamptz | no | the time on the phone |
+| received_at | timestamptz | no | default now() |
+| version | int | no | default 1. Goes up on every accepted change and is used to detect conflicts |
+| status | varchar(20) | no | default `'pending_review'`; CHECK `pending_review`, `approved`, `rejected`, `conflict` |
+| reviewed_by | int | yes | → users, SET NULL |
+| reviewed_at | timestamptz | yes | |
+| rejection_reason | text | yes | |
+| updated_at | timestamptz | no | |
+
+Constraints: `CHECK (project_id IS NOT NULL OR business_id IS NOT NULL)`; `CHECK (entry_type <> 'business_metrics' OR business_id IS NOT NULL)`. Indexes: `status`, `(business_id, period_month)`, `project_id`.
+
+#### `field_entry_revisions`
+A copy of each prior version of an entry: superseded synced edits, staff corrections, and losing conflict versions. Nothing is deleted.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| entry_id | int | no | → field_entries, **CASCADE** |
+| version | int | no | |
+| data | jsonb | no | snapshot of the entry |
+| source | varchar(30) | no | CHECK `sync`, `staff_edit`, `conflict_resolution` |
+| changed_by | int | yes | → users, SET NULL |
+| changed_at | timestamptz | no | |
+
+#### `entry_conflicts`
+Created when an incoming edit's base version doesn't match the server version. Both copies are kept and the entry's status becomes `conflict`.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| entry_id | int | no | → field_entries, **CASCADE** |
+| base_version | int | no | the version the phone started from |
+| version_a | jsonb | no | the server's copy |
+| version_b | jsonb | no | the incoming copy |
+| detected_at | timestamptz | no | |
+| resolved_by | int | yes | → users, SET NULL |
+| resolved_at | timestamptz | yes | null = still open (shown in the review queue) |
+| resolution | varchar(10) | yes | CHECK `keep_a`, `keep_b`, `merge` |
+| merged_result | jsonb | yes | the final values |
+
+#### `headline_results`
+Calculated numbers (people served, businesses supported, jobs created, revenue generated…), recalculated by `services/resultsCalculator.service.js` from approved entries only.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| metric_key | varchar(50) | no | e.g. `people_served`, `jobs_created`, `revenue_generated`, `businesses_supported` |
+| label | varchar(100) | no | |
+| value | numeric(14,2) | no | |
+| unit | varchar(30) | yes | e.g. `people`, `SBD` |
+| pillar_key | varchar(30) | yes | → pillars, CASCADE. Null = organization-wide |
+| business_id | int | yes | → businesses, CASCADE. Set for Page 3 per-business metrics (employees, latest revenue, self-sustaining %) |
+| as_of_date | date | no | date of the latest approved entry included |
+| calculated_at | timestamptz | no | |
+| calculated_by | int | yes | → users, SET NULL. Null = automatic recalculation |
+
+Unique: one row per `(metric_key, pillar_key, business_id)`. Because the last two can be null, use `UNIQUE NULLS NOT DISTINCT` on Postgres 15+, or otherwise a unique index on `(metric_key, COALESCE(pillar_key, ''), COALESCE(business_id, 0))`. The public description text for each metric is CMS content (`content_items.entity_type = 'result_text'`).
+
+#### `result_sources`
+Which approved entries make up each number. Powers the Page 10 drill-down.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| result_id | int | PK | → headline_results, **CASCADE** |
+| field_entry_id | int | PK | → field_entries, **CASCADE** |
+
+---
+
+## Rules enforced in queries, not in the schema
+
+- **Publicly visible content:** `published_at IS NOT NULL`.
+- **Publicly visible photo or story:** published, and either `shows_people = false` (photos only), or it has a consent with `withdrawn_at IS NULL` and (`subject_is_minor = false` OR `guardian_consent_at IS NOT NULL`). Put this in one reusable filter in `models/consent.model.js` and use it on Pages 2 and 3.
+- **Publishing (Page 6):** blocked if any attached photo or story fails the consent rule above.
+- **Approving a field entry (Page 9):** blocked if any of its photos with `shows_people` lack valid consent. Approval triggers a recalculation.
+- **Results:** only `field_entries.status = 'approved'`. `as_of_date` = latest `recorded_at` among the contributing entries.
+- **Stale inquiry:** `first_response_at IS NULL` and 5 business days (skipping weekends and `public_holidays`) since `submitted_at` → set `stale_flag` and `stale_flagged_at`, email once, then set `stale_notified_at`.
+- **Contact matching:** lowercase and trim the email, then find or create the contact. Without an email, always create a new contact.
+- **Role-limited actions** (delete, CSV export, publish, approve, release funding, rubric) are enforced by `middleware/auth.js`, not the database.
+
+## Not stored in the database
+
+- **Cookie-banner choice:** a `cookie_consent` browser cookie only (`middleware/cookieConsent.js`).
+- **Rate limits:** express-rate-limit's in-memory store. Each AWS instance counts separately, so a shared store would be needed if that becomes a problem.
+- **Unsynced field entries:** stay in the phone's IndexedDB (`public/js/field/offline-db.js`) until they reach `/api/sync`.
+- **Uploaded files** live outside the database. Today they go to `uploads/` on the Beanstalk instance's disk, which is lost on redeploy and not shared between instances. Moving to S3 later only changes what goes in the `file_path` columns, not the schema.
+
+---
+
+## Appendix: where current code must change to match this ERD
+
+Gaps between this design and today's code, to close when migrations are written:
+
+1. **Existing migrations** (`20261201000000_…`, `20261201000001_…`): create `pillars` before `contacts`; rename `pillar` → `pillar_key` with an FK on `contacts` and `inquiries`; add the CHECKs on `contacts.type`, `contacts.status` and `inquiries.interest`; add the indexes on contacts and the `lower(email)` unique index; add `contacts.last_contacted_at` and the new `inquiries` columns (`responded_by`, `stale_flagged_at`, `stale_notified_at`). Then update `controllers/involved.controller.js` and `services/contactMatcher.service.js` to write `pillar_key`.
+2. **`routes/involved.routes.js`** says `type=donor`, but there is no `donor` contact type (`funder` and `individual` cover donors). Fix the comment.
+3. **Model header comments** that differ from this design: `photo.model.js` (`subject_is_minor` moves to `consents`), `document.model.js` (`spending_breakdown` splits into `spending_breakdowns` + `spending_breakdown_lines`), `fieldEntry.model.js` (adds `field_entry_revisions`), `pillar.model.js` (pillars keyed by `key`).
+4. **Sample data to replace with queries:** `SAMPLE_PROJECTS` (home controller) → `projects`; `SAMPLE_BUSINESSES`, `SPENDING`, `SAMPLE_REPORTS`, `SAMPLE_GOVERNANCE_DOCS` (info controller) → `businesses` + `headline_results`, `spending_breakdowns`, `documents`; `NEEDS` (involved controller) → `content_items` page `involved.needs`; `PILLARS` → `pillars`. `CONTACT_TYPES` and `INTERESTS` stay in `config/constants.js` and must match the CHECK constraints.
