@@ -20,8 +20,60 @@
   var map = null;
   var markers = {};
 
+  // Phone-width paging: when the list stacks under the map (matches the 1024px breakpoint in
+  // styles.css), show PAGE_SIZE projects at a time so the rest of the page stays reachable.
+  var PAGE_SIZE = 5;
+  var stacked = window.matchMedia('(max-width: 1023.98px)');
+  var visibleCount = PAGE_SIZE;
+  var items = Array.prototype.slice.call(listEl.querySelectorAll('li[data-pillar]'));
+  var moreEl = document.getElementById('project-more');
+  var moreStatus = moreEl.querySelector('.project-more__status');
+  var morePageBtn = moreEl.querySelector('[data-more="page"]');
+  var moreAllBtn = moreEl.querySelector('[data-more="all"]');
+
   function buttonFor(id) {
     return listEl.querySelector('[data-project-id="' + id + '"]');
+  }
+
+  function matchingItems() {
+    return items.filter(function (li) { return filter === 'all' || li.dataset.pillar === filter; });
+  }
+
+  // Single place that decides which list items are shown (filter + paging).
+  function renderList() {
+    var matching = matchingItems();
+    var limit = stacked.matches ? visibleCount : Infinity;
+    items.forEach(function (li) { li.hidden = true; });
+    matching.forEach(function (li, i) { li.hidden = i >= limit; });
+    emptyEl.hidden = matching.length > 0;
+
+    var shown = Math.min(limit, matching.length);
+    var remaining = matching.length - shown;
+    moreEl.hidden = remaining <= 0;
+    if (remaining > 0) {
+      moreStatus.textContent = 'Showing ' + shown + ' of ' + matching.length + ' projects';
+      morePageBtn.textContent = 'Show ' + Math.min(PAGE_SIZE, remaining) + ' more';
+      moreAllBtn.textContent = 'Show all ' + matching.length;
+      moreAllBtn.hidden = remaining <= PAGE_SIZE; // "Show N more" already covers the rest
+    }
+  }
+
+  function showMore(all) {
+    var firstNew = Math.min(visibleCount, matchingItems().length);
+    visibleCount = all ? Infinity : visibleCount + PAGE_SIZE;
+    renderList();
+    // Keep keyboard and screen reader users in place: focus the first newly shown project.
+    var target = matchingItems()[firstNew];
+    if (target) target.querySelector('[data-project-id]').focus();
+  }
+
+  // Make sure a project chosen on the map is shown in the list, even if it was past the current page.
+  function reveal(id) {
+    var index = matchingItems().indexOf(buttonFor(id).parentElement);
+    if (index >= visibleCount) {
+      visibleCount = Math.ceil((index + 1) / PAGE_SIZE) * PAGE_SIZE;
+      renderList();
+    }
   }
 
   function markerStyle(id, active) {
@@ -66,13 +118,8 @@
     filtersEl.querySelectorAll('[data-filter]').forEach(function (btn) {
       btn.setAttribute('aria-pressed', String(btn.dataset.filter === key));
     });
-    var shown = 0;
-    listEl.querySelectorAll('li[data-pillar]').forEach(function (li) {
-      var show = key === 'all' || li.dataset.pillar === key;
-      li.hidden = !show;
-      if (show) shown++;
-    });
-    emptyEl.hidden = shown > 0;
+    visibleCount = PAGE_SIZE;
+    renderList();
     if (map) {
       projects.forEach(function (p) {
         var show = key === 'all' || p.pillar === key;
@@ -86,6 +133,11 @@
   buttons.forEach(function (btn) {
     btn.addEventListener('click', function () { select(Number(btn.dataset.projectId)); });
   });
+
+  morePageBtn.addEventListener('click', function () { showMore(false); });
+  moreAllBtn.addEventListener('click', function () { showMore(true); });
+  stacked.addEventListener('change', renderList); // e.g. rotating a tablet across the breakpoint
+  renderList();
 
   if (filtersEl) {
     filtersEl.hidden = false;
@@ -114,6 +166,7 @@
     var m = L.circleMarker([p.lat, p.lng], markerStyle(p.id, false)).addTo(map);
     m.bindTooltip(p.name);
     m.on('click', function () {
+      reveal(p.id);
       select(p.id);
       buttonFor(p.id).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
