@@ -2,10 +2,12 @@
   VIEW: views/partials/adminNav.ejs
   PAGE: 5–10
   PURPOSE: Staff sidebar (admin / editor / viewer). CRM, Site content, Consent, Field, Review, Results,
+           Team access (admins only), Change password,
            with badges for stale inquiries and pending reviews. Role-specific actions are hidden on
            each page, not here.
   DATA / LINKS:
-    locals.activeNav           'crm' | 'content' | 'consent' | 'field' | 'review' | 'results'
+    locals.activeNav           'crm' | 'content' | 'consent' | 'field' | 'review' | 'results' | 'team'
+    can.admin                  shows the Manage group (Team access); the routes enforce it too
     locals.staleInquiryCount   number (optional badge)
     locals.pendingReviewCount  number (optional badge)
 %>
@@ -22,6 +24,11 @@ const navGroups = [
     { key: 'results', label: 'Results', href: '/staff/results', icon: 'chart' },
   ] },
 ];
+if (locals.can && can.admin) {
+  navGroups.push({ heading: 'Manage', items: [
+    { key: 'team', label: 'Team access', href: '/admin/team', icon: 'users' },
+  ] });
+}
 -%>
 <aside class="admin-sidebar">
   <a href="/admin/crm" class="admin-brand">
@@ -48,6 +55,7 @@ const navGroups = [
     <% }) %>
   </nav>
   <div class="admin-sidebar__footer">
+    <a href="/account/password" class="admin-nav__link"><%- include('icon', { name: 'key-round' }) %><span>Change password</span></a>
     <a href="/" class="admin-nav__link"><%- include('icon', { name: 'house' }) %><span>Public site</span></a>
     <form method="post" action="/logout">
       <button type="submit" class="admin-nav__link"><%- include('icon', { name: 'log-out' }) %><span>Log out</span></button>

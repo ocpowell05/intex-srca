@@ -66,9 +66,9 @@ const INTERESTS = [
 //   editor  day-to-day staff: edits contacts, notes, statuses, owners; drafts site content
 //   admin   everything an editor can do, plus deleting records, CSV export and publishing
 const ROLES = [
-  { value: 'admin', label: 'Admin', access: 'Admin access' },
-  { value: 'editor', label: 'Editor', access: 'Editor access' },
-  { value: 'viewer', label: 'Viewer', access: 'View-only access' },
+  { value: 'admin', label: 'Admin', access: 'Admin access', description: 'Everything an editor can do, plus deleting records, CSV export and managing team accounts.' },
+  { value: 'editor', label: 'Editor', access: 'Editor access', description: 'Adds and updates contacts, notes, statuses and owners. Can’t delete or export.' },
+  { value: 'viewer', label: 'Viewer', access: 'View-only access', description: 'Can look at everything in the workspace but can’t change anything.' },
 ];
 
 // Pledge vs. received gift on a donor record (contact_donations.kind).

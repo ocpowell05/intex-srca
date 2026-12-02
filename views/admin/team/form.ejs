@@ -1,0 +1,79 @@
+<%#
+  VIEW: views/admin/team/form.ejs
+  PAGE: Team access (admin only)
+  PURPOSE: Add a person. Saving shows their temporary password once (views/admin/team/credentials.ejs).
+  DATA / LINKS: controllers/team.controller.js showNewPerson / addPerson
+    values { name, email, role } (strings), errors { field: message }, roles
+%>
+<%
+const errorFields = Object.keys(errors);
+const LABELS = { name: 'Name', email: 'Email', role: 'Role' };
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/admin/team" class="crm-back"><%- include('../../partials/icon', { name: 'chevron-left', cls: 'icon--sm' }) %>Team access</a>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Manage</p>
+            <h1 class="page-header__title">Add a person</h1>
+            <p class="page-header__subtitle">You&rsquo;ll get a temporary password to give them. They choose their own and set up two-step verification the first time they sign in.</p>
+          </div>
+        </header>
+
+        <div class="card crm-form">
+          <% if (errorFields.length) { %>
+            <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+              <p class="error-summary__title">Please fix <%= errorFields.length === 1 ? 'this' : 'these' %> before saving:</p>
+              <ul>
+                <% errorFields.forEach((f) => { %><li><a href="#<%= f === 'role' ? `role-${values.role || 'viewer'}` : f %>"><%= LABELS[f] %>: <%= errors[f] %></a></li><% }) %>
+              </ul>
+            </div>
+          <% } %>
+
+          <form method="post" action="/admin/team" class="form-stack" novalidate>
+            <div class="form-row">
+              <%- include('../../partials/formField', { field: { name: 'name', label: 'Full name', value: values.name, error: errors.name, required: true, maxlength: 100, autocomplete: 'off' } }) %>
+              <%- include('../../partials/formField', { field: { name: 'email', label: 'Email', type: 'email', value: values.email, error: errors.email, required: true, maxlength: 255, autocomplete: 'off', hint: 'They sign in with this.' } }) %>
+            </div>
+
+            <fieldset class="fieldset<%= errors.role ? ' field--error' : '' %>">
+              <legend class="field__label">Role<span class="field__required" aria-hidden="true"> *</span></legend>
+              <% if (errors.role) { %><p class="field__error" id="role-error"><%= errors.role %></p><% } %>
+              <div class="team-role-options">
+                <% roles.forEach((r) => { %>
+                  <label class="team-role-option">
+                    <input type="radio" name="role" id="role-<%= r.value %>" value="<%= r.value %>"<%= values.role === r.value ? ' checked' : '' %>>
+                    <span>
+                      <span class="team-role-option__label"><%= r.label %></span>
+                      <span class="team-role-option__body"><%= r.description %></span>
+                    </span>
+                  </label>
+                <% }) %>
+              </div>
+            </fieldset>
+
+            <div class="crm-form__actions">
+              <button type="submit" class="btn btn--primary">Create account</button>
+              <a href="/admin/team" class="btn btn--outline">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

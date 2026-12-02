@@ -1,0 +1,172 @@
+<%#
+  VIEW: views/admin/team/list.ejs
+  PAGE: Team access (admin only)
+  PURPOSE: Every staff account, with role changes, password / two-step resets and deactivation,
+           what each role can do, and a history of account changes.
+  DATA / LINKS: controllers/team.controller.js showTeam; public/js/crm.js (confirm dialogs, auto-submit role)
+    people   [{ id, name, email, role, active, mfa_enabled, must_change_password, last_login_at, created_at }]
+    changes  [{ action, from_value, to_value, created_at, user_name, actor_name }]
+    roles, actionText { action: 'verb phrase' }, activeAdmins (number), fmt
+%>
+<%
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const me = user.id;
+const roleLabel = (value) => fmt.label(roles, value);
+const describeChange = (c) => {
+  const who = c.user_name || 'a deleted account';
+  if (c.action === 'password_changed') return `${c.actor_name || who} changed their password`;
+  const base = `${c.actor_name || 'Someone'} ${actionText[c.action]} ${who}`;
+  if (c.action === 'role_changed') return `${base}: ${roleLabel(c.from_value)} → ${roleLabel(c.to_value)}`;
+  if (c.action === 'created') return `${base} as ${roleLabel(c.to_value).toLowerCase()}`;
+  return base;
+};
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Manage</p>
+            <h1 class="page-header__title">Team access</h1>
+            <p class="page-header__subtitle">Who can sign in to the staff workspace, and what they can do there.</p>
+          </div>
+          <div class="page-header__actions">
+            <a href="/admin/team/new" class="btn btn--dark btn--sm"><%- icon('user-plus') %>Add a person</a>
+          </div>
+        </header>
+
+        <%- include('../../partials/flash') %>
+
+        <div class="table-wrap team-table">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Person</th>
+                <th scope="col">Role</th>
+                <th scope="col">Sign-in</th>
+                <th scope="col">Last signed in</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% people.forEach((p) => { const self = p.id === me; const lastAdmin = p.role === 'admin' && p.active && activeAdmins === 1; %>
+                <tr class="<%= p.active ? '' : 'team-row--inactive' %>">
+                  <td>
+                    <div class="team-person">
+                      <span class="avatar<%= p.active ? '' : ' avatar--empty' %>" aria-hidden="true"><%= fmt.initials(p.name) %></span>
+                      <span>
+                        <span class="data-table__primary"><%= p.name %><% if (self) { %> <span class="team-you">(you)</span><% } %></span>
+                        <span class="data-table__secondary"><%= p.email %></span>
+                      </span>
+                    </div>
+                  </td>
+                  <td class="data-table__nowrap">
+                    <% if (self || !p.active) { %>
+                      <%= roleLabel(p.role) %>
+                    <% } else { %>
+                      <form method="post" action="/admin/team/<%= p.id %>/role" class="team-role" data-autosubmit>
+                        <label class="visually-hidden" for="role-<%= p.id %>">Role for <%= p.name %></label>
+                        <select id="role-<%= p.id %>" name="role" class="input input--sm">
+                          <% roles.forEach((r) => { %><option value="<%= r.value %>"<%= r.value === p.role ? ' selected' : '' %><%= lastAdmin && r.value !== 'admin' ? ' disabled' : '' %>><%= r.label %></option><% }) %>
+                        </select>
+                        <button type="submit" class="btn btn--outline btn--sm" data-js-hide>Save</button>
+                      </form>
+                    <% } %>
+                  </td>
+                  <td>
+                    <div class="team-pills">
+                      <% if (!p.active) { %>
+                        <span class="status-pill status-pill--danger">Deactivated</span>
+                      <% } else { %>
+                        <% if (p.mfa_enabled) { %><span class="status-pill"><%- icon('shield-check', 'icon--xs') %>Two-step on</span>
+                        <% } else { %><span class="status-pill status-pill--muted">Two-step set up at next sign-in</span><% } %>
+                        <% if (p.must_change_password) { %><span class="status-pill status-pill--warning"><%- icon('key-round', 'icon--xs') %>Temporary password</span><% } %>
+                      <% } %>
+                    </div>
+                  </td>
+                  <td class="data-table__nowrap">
+                    <% if (p.last_login_at) { %><%= fmt.dateTime(p.last_login_at) %><% } else { %><span class="muted">Never</span><% } %>
+                  </td>
+                  <td class="team-actions">
+                    <% if (!self) { %>
+                      <details class="team-menu">
+                        <summary class="btn btn--outline btn--sm">Manage<span class="visually-hidden"> <%= p.name %></span></summary>
+                        <div class="team-menu__panel">
+                          <% if (p.active) { %>
+                            <form method="post" action="/admin/team/<%= p.id %>/reset-password" data-confirm="Give <%= p.name %> a new temporary password? Their current password stops working and they'll be signed out.">
+                              <button type="submit" class="team-menu__item"><%- icon('key-round') %><span>Reset password<span class="team-menu__hint">New temporary password, shown once</span></span></button>
+                            </form>
+                            <% if (p.mfa_enabled) { %>
+                              <form method="post" action="/admin/team/<%= p.id %>/reset-mfa" data-confirm="Reset two-step verification for <%= p.name %>? They'll scan a new QR code at their next sign-in.">
+                                <button type="submit" class="team-menu__item"><%- icon('shield-check') %><span>Reset two-step verification<span class="team-menu__hint">For a lost or replaced phone</span></span></button>
+                              </form>
+                            <% } %>
+                            <% if (!lastAdmin) { %>
+                              <form method="post" action="/admin/team/<%= p.id %>/deactivate" data-confirm="Deactivate <%= p.name %>? They'll be signed out and won't be able to sign in. Their CRM history is kept.">
+                                <button type="submit" class="team-menu__item team-menu__item--danger"><%- icon('x') %><span>Deactivate<span class="team-menu__hint">Blocks sign-in; nothing is deleted</span></span></button>
+                              </form>
+                            <% } %>
+                          <% } else { %>
+                            <form method="post" action="/admin/team/<%= p.id %>/reactivate">
+                              <button type="submit" class="team-menu__item"><%- icon('check') %><span>Reactivate<span class="team-menu__hint">They can sign in again</span></span></button>
+                            </form>
+                            <form method="post" action="/admin/team/<%= p.id %>/reset-password" data-confirm="Give <%= p.name %> a new temporary password?">
+                              <button type="submit" class="team-menu__item"><%- icon('key-round') %><span>Reset password<span class="team-menu__hint">New temporary password, shown once</span></span></button>
+                            </form>
+                          <% } %>
+                        </div>
+                      </details>
+                    <% } else { %>
+                      <a href="/account/password" class="btn btn--outline btn--sm">Change password</a>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="team-lower">
+          <section class="card crm-section" aria-labelledby="roles-heading">
+            <h2 id="roles-heading" class="crm-section__title">What each role can do</h2>
+            <dl class="team-roles">
+              <% roles.slice().reverse().forEach((r) => { %>
+                <div>
+                  <dt><%= r.label %></dt>
+                  <dd><%= r.description %></dd>
+                </div>
+              <% }) %>
+            </dl>
+            <p class="muted team-note">Everyone signs in with a password and a code from an authenticator app. New people get a temporary password from you, then choose their own and set up the app the first time they sign in.</p>
+          </section>
+
+          <section class="card crm-section" aria-labelledby="changes-heading">
+            <h2 id="changes-heading" class="crm-section__title">Recent changes</h2>
+            <% if (changes.length === 0) { %><p class="empty">No account changes yet.</p><% } %>
+            <ol class="timeline" role="list">
+              <% changes.forEach((c) => { %>
+                <li class="timeline__item">
+                  <p class="timeline__what"><%= describeChange(c) %></p>
+                  <p class="timeline__when"><%= fmt.dateTime(c.created_at) %></p>
+                </li>
+              <% }) %>
+            </ol>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

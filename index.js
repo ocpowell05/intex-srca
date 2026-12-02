@@ -25,6 +25,8 @@
  *   /transparency     routes/info.routes.js       Page 3
  *   /get-involved     routes/involved.routes.js   Page 4
  *   /admin/crm        routes/crm.routes.js        Page 5
+ *   /admin/team       routes/team.routes.js       Team access (admin)
+ *   /account          routes/account.routes.js    Own password (any staff)
  *   /admin/content    routes/cms.routes.js        Page 6
  *   /admin/consent    routes/consent.routes.js    Page 7
  *   /field            routes/field.routes.js      Page 8
@@ -99,11 +101,13 @@ app.use('/get-involved', require('./routes/involved.routes'));
 app.use('/', require('./routes/auth.routes'));
 
 // Staff pages hold private contact details: never let the browser or a proxy cache them.
-app.use(['/admin', '/staff', '/field'], (req, res, next) => {
+app.use(['/admin', '/staff', '/field', '/account'], (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
 });
 app.use('/admin/crm', require('./routes/crm.routes'));
+app.use('/admin/team', require('./routes/team.routes'));
+app.use('/account', require('./routes/account.routes'));
 
 // No route matched.
 app.use((req, res) => {
