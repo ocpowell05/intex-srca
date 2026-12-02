@@ -73,6 +73,14 @@
                 <% }) %>
               </ul>
               <p id="project-empty" class="empty" hidden>No projects in this pillar yet.</p>
+              <%# Phone-width paging for the list; public/js/map.js shows and fills this in. %>
+              <div id="project-more" class="project-more" hidden>
+                <p class="project-more__status" aria-live="polite"></p>
+                <div class="project-more__actions">
+                  <button type="button" class="btn btn--outline btn--sm" data-more="page">Show more</button>
+                  <button type="button" class="link-button" data-more="all">Show all</button>
+                </div>
+              </div>
             </div>
           </div>
 
