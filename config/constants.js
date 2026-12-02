@@ -11,21 +11,21 @@ const PILLARS = [
     label: 'Education',
     short: 'Education',
     icon: 'graduation-cap',
-    body: 'Tutoring, school supplies and scholarships so every child can learn and dream bigger.',
+    body: 'Tuition, uniforms, books and mentoring for children and youth from nursery to Form 7.',
   },
   {
     key: 'basic_needs',
     label: 'Basic Human Needs',
     short: 'Basic needs',
     icon: 'heart-handshake',
-    body: 'Clean water, food security and health supplies for families who need them most.',
+    body: 'Home repairs, water tanks and sanitation, and emergency relief for widows, the elderly and families in need.',
   },
   {
     key: 'jobs',
     label: 'Job Creation',
     short: 'Jobs',
     icon: 'hammer',
-    body: 'Training, tools and cooperatives that turn local skills into lasting livelihoods.',
+    body: 'Paid work on SRCA projects and support that helps families build lasting self-reliance.',
   },
 ];
 
