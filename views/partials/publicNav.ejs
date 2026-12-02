@@ -1,7 +1,7 @@
 <%#
   VIEW: views/partials/publicNav.ejs
   PAGE: 1–4
-  PURPOSE: Public nav. Logged out: Log in. User role: My applications. Staff/admin: Staff workspace.
+  PURPOSE: Public nav. Logged out: Log in. Logged in (staff or admin): Staff workspace + Log out.
   DATA / LINKS: res.locals.user = { id, email, role }
 %>
 <nav class="site-nav" aria-label="Main">
@@ -10,11 +10,7 @@
   <% if (!locals.user) { %>
     <a href="/login">Log in</a>
   <% } else { %>
-    <% if (user.role === 'user') { %>
-      <a href="/my-applications">My applications</a>
-    <% } else { %>
-      <a href="/admin/crm">Staff workspace</a>
-    <% } %>
+    <a href="/admin/crm">Staff workspace</a>
     <form method="post" action="/logout" class="inline-form">
       <button type="submit" class="link-button">Log out</button>
     </form>

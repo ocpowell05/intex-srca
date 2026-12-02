@@ -1,6 +1,33 @@
 <%#
   VIEW: views/errors/403.ejs
   PAGE: —
-  PURPOSE: Forbidden (wrong role).
-  DATA / LINKS: middleware/auth.js
+  PURPOSE: Forbidden (wrong role, not logged in to the right account, or a blocked cross-site request).
+           Uses the public layout so it works whether or not anyone is logged in.
+  DATA / LINKS: middleware/auth.js requireRole, middleware/sameOrigin.js, index.js error handler. Optional locals: title.
 %>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body>
+  <%- include('../partials/header') %>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="hero__eyebrow">Error 403</p>
+        <h1 class="page-hero__title">You don&rsquo;t have access to this page.</h1>
+        <p class="page-hero__lead">This page is for SRCA staff with a different access level, or the request came from outside this site. If you think you should have access, ask an SRCA admin.</p>
+        <div class="hero__actions">
+          <a href="/" class="btn btn--accent">Go to the home page</a>
+          <a href="/get-involved" class="btn btn--ghost-light">Get Involved</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../partials/footer') %>
+</body>
+</html>

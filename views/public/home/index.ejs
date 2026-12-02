@@ -67,8 +67,8 @@
             <div class="projects__list">
               <ul id="project-list" role="list">
                 <% projects.forEach((project) => { %>
-                  <li data-pillar="<%= project.pillar %>">
-                    <%- include('../../partials/projectCard', { project, pillar: pillarByKey[project.pillar], interactive: true }) %>
+                  <li data-pillar="<%= project.pillar_key %>">
+                    <%- include('../../partials/projectCard', { project, pillar: pillarByKey[project.pillar_key], interactive: true }) %>
                   </li>
                 <% }) %>
               </ul>
@@ -84,7 +84,7 @@
             </div>
           </div>
 
-          <script id="project-data" type="application/json"><%- JSON.stringify(projects.map((proj) => ({ id: proj.id, name: proj.name, pillar: proj.pillar, lat: proj.lat, lng: proj.lng }))).replace(/</g, '\\u003c') %></script>
+          <script id="project-data" type="application/json"><%- JSON.stringify(projects.map((proj) => ({ id: proj.id, name: proj.name, pillar: proj.pillar_key, lat: Number(proj.lat), lng: Number(proj.lng) }))).replace(/</g, '\\u003c') %></script>
         <% } %>
       </div>
     </section>

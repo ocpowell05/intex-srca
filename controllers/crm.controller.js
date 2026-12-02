@@ -17,5 +17,6 @@
  * MODELS: contact, inquiry, university, user, pillar
  * SERVICES: email (owner assignment notice), csvExport, staleInquiry (flags)
  * VIEWS: views/admin/crm/*
- * DATA FROM: Page 4 + /my-applications
+ * DATA FROM: Page 4 (contacts + inquiries written by controllers/involved.controller.js; see docs/CONVENTIONS.md)
+ *            Progress reports arrive by email and staff enter them here (teams don't log in)
  */

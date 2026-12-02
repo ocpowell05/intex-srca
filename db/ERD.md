@@ -1291,15 +1291,27 @@ OUT OF SCOPE: Aurora, RDS Proxy, Cognito, read replicas, and moving file uploads
 
 ## Appendix: where current code must change to match this ERD
 
-Gaps between this design and today's code, to close when migrations are written:
+**Done (2026-12-02):**
 
-1. **Existing migrations** (`20261201000000_…`, `20261201000001_…`): create `pillars` before `contacts`; rename `pillar` → `pillar_key` with an FK on `contacts` and `inquiries`; add the CHECKs on `contacts.type`, `contacts.status` and `inquiries.interest`; add the indexes on contacts and the `lower(email)` unique index; add `contacts.last_contacted_at` and the new `inquiries` columns (`responded_by`, `stale_flagged_at`, `stale_notified_at`). Then update `controllers/involved.controller.js` and `services/contactMatcher.service.js` to write `pillar_key`.
-2. **`routes/involved.routes.js`** says `type=donor`, but there is no `donor` contact type (`funder` and `individual` cover donors). Fix the comment.
-3. **Model header comments** that differ from this design: `photo.model.js` (`subject_is_minor` moves to `consents`), `document.model.js` (`spending_breakdown` splits into `spending_breakdowns` + `spending_breakdown_lines`), `fieldEntry.model.js` (adds `field_entry_revisions`), `pillar.model.js` (pillars keyed by `key`).
-4. **Sample data to replace with queries:** `SAMPLE_PROJECTS` (home controller) → `projects`; `SAMPLE_BUSINESSES`, `SPENDING`, `SAMPLE_REPORTS`, `SAMPLE_GOVERNANCE_DOCS` (info controller) → `businesses` + `headline_results`, `spending_breakdowns`, `documents`; `NEEDS` (involved controller) → `content_items` page `involved.needs`; `PILLARS` → `pillars`. `CONTACT_TYPES` and `INTERESTS` stay in `config/constants.js` and must match the CHECK constraints.
-5. **Staff/admin-only logins** (no public `user` role):
-   - **Migration `20261201000001`:** `role` default `'staff'`, and the CHECK becomes `('staff', 'admin')`. The users table is still empty in production, so edit the migration before the first deploy to the new database. Once it has run anywhere you care about, add a new migration instead.
-   - **Remove `/my-applications`:** `routes/account.routes.js`, its controller functions and `views/public/account/`. Drop its mount in `index.js` and the `user.role === 'user'` link in `views/partials/publicNav.ejs`. Staff record progress reports in the CRM (Page 5) instead.
-   - **Comments that still mention the `user` role:** `middleware/auth.js` (ROLES + access rules), `index.js`, `routes/auth.routes.js` (redirect by role: staff → `/field` or `/staff/review`, admin → `/admin/crm`), `routes/involved.routes.js` ("applying requires a 'user' account"), `models/user.model.js`, `models/university.model.js`, `views/admin/crm/application-score.ejs`.
-   - **`controllers/auth.controller.js`:** replace "Login is optional" with "staff and admins only". MFA setup is forced for any account where `mfa_enabled = false`.
-   - **University application form (Page 4):** no login. Match or create the contact with `contactMatcher`, then save `contact_id` + `contact_email`.
+- **The two existing migrations match this design.** `pillars` is created and seeded first; `pillar_key` FKs, CHECKs (built from `config/constants.js`), indexes and the `lower(email)` index are in; the new `contacts`/`inquiries` columns are added; and `users.role` is `staff | admin`. `controllers/involved.controller.js` and `services/contactMatcher.service.js` write `pillar_key`.
+- **The `type=donor` comment is gone** from `routes/involved.routes.js`, and so are the empty donor/university/business/inquiry stub views.
+- **The public `user` role and `/my-applications` are removed from code and comments.** Login is documented as staff/admin only, with MFA required.
+
+**Still to do:**
+
+1. **Model header comments** that differ from this design:
+   - `photo.model.js`: `subject_is_minor` moves to `consents`
+   - `document.model.js`: `spending_breakdown` splits into `spending_breakdowns` + `spending_breakdown_lines`
+   - `fieldEntry.model.js`: adds `field_entry_revisions`
+   - `pillar.model.js`: pillars keyed by `key`
+2. **Sample data to replace with queries.** Field names already match the columns, so only the controllers change:
+   - `SAMPLE_PROJECTS` (home controller) → `projects`
+   - From the info controller:
+     - `SAMPLE_BUSINESSES` → `businesses` + `headline_results`
+     - `SPENDING` → `spending_breakdowns`
+     - `SAMPLE_REPORTS` and `SAMPLE_GOVERNANCE_DOCS` → `documents`
+   - `NEEDS` (involved controller) → `content_items` page `involved.needs`
+   - `PILLARS` → `pillars`. The table is already seeded from it.
+   - `CONTACT_TYPES`, `CONTACT_STATUSES` and `INTERESTS` stay in `config/constants.js`, because the CHECK constraints are built from them.
+3. **University application form (Page 4):** no login. Match or create the contact with `contactMatcher`, then save `contact_id` + `contact_email`.
+4. **Once a migration has run in production, never edit it again.** Every later change to the schema goes in a new migration file.

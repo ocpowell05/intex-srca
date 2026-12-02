@@ -3,6 +3,10 @@
  *
  * PURPOSE: One source for values used by forms, validation and the CRM, so keys stay consistent
  *          between what the public submits (Page 4) and what staff filter on (Page 5).
+ *
+ * The database CHECK constraints are generated from these lists by the migrations
+ * (db/migrations/20261201000000_*). Adding a value later needs a migration that updates the CHECK.
+ * Always use these lists in forms and validation; never hard-code the values.
  */
 
 const PILLARS = [
@@ -38,6 +42,15 @@ const CONTACT_TYPES = [
   { value: 'organization', label: 'Church or community group' },
 ];
 
+// Where a contact is in the relationship. Stored on contacts.status; Page 5 filters and updates it.
+const CONTACT_STATUSES = [
+  { value: 'new', label: 'New' },
+  { value: 'contacted', label: 'Contacted' },
+  { value: 'in_conversation', label: 'In conversation' },
+  { value: 'partner', label: 'Partner/Donor' },
+  { value: 'closed', label: 'Closed' },
+];
+
 // How they want to help. Stored on inquiries.interest.
 const INTERESTS = [
   { value: 'donate', label: 'Give or donate' },
@@ -48,4 +61,4 @@ const INTERESTS = [
   { value: 'other', label: 'Something else' },
 ];
 
-module.exports = { PILLARS, CONTACT_TYPES, INTERESTS };
+module.exports = { PILLARS, CONTACT_TYPES, CONTACT_STATUSES, INTERESTS };

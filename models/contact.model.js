@@ -2,7 +2,10 @@
  * FILE: models/contact.model.js
  *
  * TABLES: contacts, contact_people (additional contacts), contact_notes, contact_activity
- * PURPOSE: CRM records for partners, donors, universities, businesses, and inquiry submitters. Type, status (New, Contacted, In conversation, Partner/Donor, Closed), pillar, owner. Email is the unique match key for repeat submitters.
+ * PURPOSE: CRM records for partners, donors, universities, businesses, and inquiry submitters.
+ *          type / status come from config/constants.js (CONTACT_TYPES, CONTACT_STATUSES), pillar_key → pillars,
+ *          owner_id → users. Email is the unique match key for repeat submitters, and this model
+ *          always stores and looks it up lowercased (same as user.model.js).
  * USED BY: Page 4 (created by inquiry form), Page 5 (CRM), services/contactMatcher, services/csvExport
  *
  * All queries use the shared Knex instance from config/db.js.
@@ -13,13 +16,17 @@ const db = require('../config/db');
 
 const TABLE = 'contacts';
 
+const normalizeEmail = (email) => (email ? String(email).trim().toLowerCase() : null);
+
 // Pass a transaction (trx) to run inside one; defaults to the shared connection.
 function findByEmail(email, trx = db) {
-  return trx(TABLE).where({ email }).first();
+  const normalized = normalizeEmail(email);
+  if (!normalized) return Promise.resolve(undefined);
+  return trx(TABLE).where({ email: normalized }).first();
 }
 
 async function create(data, trx = db) {
-  const [row] = await trx(TABLE).insert(data).returning('*');
+  const [row] = await trx(TABLE).insert({ ...data, email: normalizeEmail(data.email) }).returning('*');
   return row;
 }
 
@@ -34,4 +41,4 @@ async function fillMissing(contact, data, trx = db) {
   return row;
 }
 
-module.exports = { findByEmail, create, fillMissing };
+module.exports = { normalizeEmail, findByEmail, create, fillMissing };

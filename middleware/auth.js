@@ -7,15 +7,17 @@
  *   - attachUser: expose the session user to all EJS views (res.locals.user) for nav menus
  *   - signIn / signOut: start or end a logged-in session (used by controllers/auth.controller.js)
  *
- * ROLES: 'user' | 'staff' | 'admin'  (admin covers the "editor" role)
+ * ROLES: 'staff' | 'admin'  (admin covers the "editor" role). The public never logs in.
  *
  * ACCESS RULES USED ACROSS ROUTES:
  *   Pages 1–4         public
- *   /my-applications  user
  *   Page 5 CRM        staff (view, notes, contacts, status, assign) | admin (+ delete, CSV export, rubric config)
  *   Page 6 CMS        staff (create/edit drafts)                    | admin (+ publish, restore versions, delete)
  *   Page 7 Consent    staff (record consent, withdraw items)        | admin (+ delete, override)
  *   Pages 8–10        staff, admin
+ *
+ * USAGE:  router.use(requireRole('staff', 'admin'));          // whole staff router
+ *         router.post('/:id/delete', requireRole('admin'), …); // admin-only action
  *
  * COMMUNICATES WITH: routes/*.routes.js (applied per route), Page 1 (redirect target)
  */

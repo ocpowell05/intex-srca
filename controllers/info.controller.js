@@ -13,34 +13,35 @@
 
 const { PILLARS } = require('../config/constants');
 
-// TODO: Sample data. Replace with published business profiles (Page 6) and metrics (Page 10).
-// startDate is 'YYYY-MM'. selfSustainingPct is 0–100.
+// TODO: Sample data. Replace with published rows from the businesses table (Page 6) plus their
+// latest approved metrics from headline_results (Page 10). Field names match the table's columns
+// (db/ERD.md); employees and selfSustainingPct stand in for the values the results give.
 const SAMPLE_BUSINESSES = [
   {
     name: 'Gizo Fishing Cooperative',
-    pillar: 'jobs',
+    pillar_key: 'jobs',
     province: 'Western',
     summary: 'A member-owned co-op that catches, chills and sells fish to markets in Gizo and Honiara.',
     employees: 14,
-    startDate: '2022-03',
+    start_date: '2022-03-01',
     selfSustainingPct: 72,
   },
   {
     name: 'Tulagi Sewing Collective',
-    pillar: 'jobs',
+    pillar_key: 'jobs',
     province: 'Central',
     summary: 'Local women sew school uniforms and bags, selling to schools and shops across the province.',
     employees: 9,
-    startDate: '2023-08',
+    start_date: '2023-08-01',
     selfSustainingPct: 45,
   },
   {
     name: 'Auki Community Bakery',
-    pillar: 'basic_needs',
+    pillar_key: 'basic_needs',
     province: 'Malaita',
     summary: 'Bakes affordable bread for families and supplies school lunch programs in Auki.',
     employees: 6,
-    startDate: '2024-11',
+    start_date: '2024-11-01',
     selfSustainingPct: 20,
   },
 ];
@@ -68,9 +69,10 @@ const SAMPLE_GOVERNANCE_DOCS = [
   { title: 'Financial controls policy' },
 ];
 
-function formatMonth(yyyyMm) {
-  const [year, month] = yyyyMm.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+// 'YYYY-MM-DD' (or a Date from a Postgres date column) → "March 2022".
+function formatMonth(date) {
+  const d = date instanceof Date ? date : new Date(`${date}T00:00:00Z`);
+  return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
 // GET /transparency
@@ -80,8 +82,8 @@ function showTransparency(req, res) {
     description: "See SRCA's businesses, where the money goes, our annual reports and governance documents.",
     businesses: SAMPLE_BUSINESSES.map((b) => ({
       ...b,
-      pillarInfo: PILLARS.find((p) => p.key === b.pillar) || null, // null → card shows no pillar label
-      startLabel: formatMonth(b.startDate),
+      pillarInfo: PILLARS.find((p) => p.key === b.pillar_key) || null, // null → card shows no pillar label
+      startLabel: formatMonth(b.start_date),
     })),
     spending: SPENDING,
     reports: SAMPLE_REPORTS,
