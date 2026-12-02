@@ -1,19 +1,31 @@
 <%#
   VIEW: views/partials/publicNav.ejs
   PAGE: 1–4
-  PURPOSE: Public nav. Logged out: "Admin and Staff" (sign-in link; the public never needs an account). Logged in (staff or admin): Staff workspace + Log out.
-  DATA / LINKS: res.locals.user = { id, email, role }
+  PURPOSE: Public nav. Login is staff-only, so logged-out visitors get no login link here
+           (the footer has "Staff login"). Signed in: Staff workspace (or My applications) + Log out.
+  DATA / LINKS: res.locals.user = { id, email, role }, res.locals.currentPath (set in index.js)
 %>
+<%
+// "/" only matches the home page; other links also match their subpages (e.g. /about/...).
+const current = (href) => {
+  const path = locals.currentPath || '';
+  const match = href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
+  return match ? ' aria-current="page"' : '';
+};
+-%>
 <nav class="site-nav" aria-label="Main">
-  <a href="/">Home</a>
-  <a href="/transparency">Transparency</a>
-  <% if (!locals.user) { %>
-    <a href="/login">Admin and Staff</a>
-  <% } else { %>
-    <a href="/admin/crm">Staff workspace</a>
+  <a href="/"<%- current('/') %>>Home</a>
+  <a href="/about"<%- current('/about') %>>About</a>
+  <a href="/transparency"<%- current('/transparency') %>>Transparency</a>
+  <% if (locals.user) { %>
+    <% if (user.role === 'user') { %>
+      <a href="/my-applications">My applications</a>
+    <% } else { %>
+      <a href="/admin/crm">Staff workspace</a>
+    <% } %>
     <form method="post" action="/logout" class="inline-form">
       <button type="submit" class="link-button">Log out</button>
     </form>
   <% } %>
-  <a href="/get-involved" class="btn btn--accent btn--sm">Get Involved</a>
+  <a href="/get-involved" class="btn btn--accent btn--sm"<%- current('/get-involved') %>>Get Involved</a>
 </nav>
