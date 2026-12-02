@@ -107,6 +107,8 @@ erDiagram
         varchar status "new ... closed"
         varchar pillar_key FK
         int owner_id FK
+        boolean newsletter_opt_in
+        timestamptz newsletter_opt_in_at
         timestamptz last_contacted_at
         timestamptz created_at
         timestamptz updated_at
@@ -697,11 +699,13 @@ One CRM record per person or organization. A contact is created by the Page 4 in
 | last_name | varchar(100) | no | |
 | email | varchar(254) | yes | **unique**, lowercased. Also a unique index on `lower(email)` so manual CRM entry can't create a case-variant duplicate |
 | phone | varchar(30) | yes | |
-| organization_name | varchar(200) | yes | required by the form when type ≠ individual |
+| organization_name | varchar(200) | yes | required by the form when type ≠ individual; the form hides it for individuals and saves NULL |
 | type | varchar(30) | no | CHECK `individual`, `business`, `university`, `funder`, `organization` |
 | status | varchar(30) | no | default `'new'`; CHECK `new`, `contacted`, `in_conversation`, `partner` (shown as "Partner/Donor"), `closed` |
 | pillar_key | varchar(30) | yes | → pillars, SET NULL |
 | owner_id | int | yes | → users, SET NULL. The assigned staff member |
+| newsletter_opt_in | boolean | no | default `false`. Set by the form's optional newsletter box. An unticked box on a later inquiry doesn't unsubscribe; staff handle opt-outs |
+| newsletter_opt_in_at | timestamptz | yes | when they first opted in (the consent record) |
 | last_contacted_at | timestamptz | yes | |
 | created_at / updated_at | timestamptz | no | |
 

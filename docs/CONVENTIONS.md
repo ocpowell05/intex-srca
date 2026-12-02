@@ -102,7 +102,7 @@ Every full page has the same skeleton:
 
 | From | To | What's passed |
 |---|---|---|
-| Page 4 inquiry form | Page 5 CRM | `contacts` (`first_name, last_name, email, phone, organization_name, type, pillar_key`, `status = 'new'`) and `inquiries` (`contact_id, type, interest, pillar_key, message, submitted_at`). The CRM lists contacts and their inquiries, and sets `first_response_at` / `responded_by` on the first staff action. |
+| Page 4 inquiry form | Page 5 CRM | `contacts` (`first_name, last_name, email, phone, organization_name, type, pillar_key, newsletter_opt_in, newsletter_opt_in_at`, `status = 'new'`) and `inquiries` (`contact_id, type, interest, pillar_key, message, submitted_at`). The CRM lists contacts and their inquiries, and sets `first_response_at` / `responded_by` on the first staff action. |
 | Page 4 links | Page 4 form | `/get-involved?type=…&interest=…&pillar=…#inquiry` pre-fills the form. Only values from `constants.js` are accepted. |
 | Page 4 application form (planned) | Page 5 applications | `university_applications` linked to a contact (found or created by email, the same as inquiries). Teams don't log in. |
 | Page 1 login | Pages 5–10 | `req.session.user`. Redirect after login: admin → `/admin/crm`, staff → `/field` (or `returnTo`). |

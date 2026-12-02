@@ -129,7 +129,12 @@ const errorTarget = (field) => (field === 'type' ? 'type-' + contactTypes[0].val
                 <% } %>
               </fieldset>
 
-              <%- include('../../partials/formField', { field: { name: 'organization_name', label: 'Organization name', autocomplete: 'organization', maxlength: 200, hint: "Leave blank if you're reaching out as an individual.", value: values.organization_name, error: errors.organization_name } }) %>
+              <%# Shown only once a non-individual type is picked (hidden before any choice and for
+                  individuals); labeled "University name" for universities. public/js/involved.js
+                  switches it as the visitor picks a type, so this is only the first render. %>
+              <div id="org-field"<% if (!values.type || values.type === 'individual') { %> hidden<% } %>>
+                <%- include('../../partials/formField', { field: { name: 'organization_name', label: orgLabel, autocomplete: 'organization', maxlength: 200, required: Boolean(values.type) && values.type !== 'individual', value: values.organization_name, error: errors.organization_name } }) %>
+              </div>
 
               <div class="form-row">
                 <%- include('../../partials/formField', { field: { name: 'interest', label: "How you'd like to help", type: 'select', required: true, value: values.interest, error: errors.interest, options: [{ value: '', label: 'Choose one' }].concat(interests) } }) %>
@@ -137,6 +142,12 @@ const errorTarget = (field) => (field === 'type' ? 'type-' + contactTypes[0].val
               </div>
 
               <%- include('../../partials/formField', { field: { name: 'message', label: 'Anything else we should know?', type: 'textarea', rows: 4, maxlength: 2000, hint: 'Optional. Up to 2,000 characters.', value: values.message, error: errors.message } }) %>
+
+              <%# Optional newsletter opt-in. Unticked by default; saved on contacts.newsletter_opt_in. %>
+              <label class="checkbox">
+                <input type="checkbox" name="newsletter" value="yes"<% if (values.newsletter === 'yes') { %> checked<% } %>>
+                <span>Send me SRCA newsletters with news and updates. <span class="checkbox__hint">Optional. You can unsubscribe at any time.</span></span>
+              </label>
 
               <%# Spam protection (middleware/spamGuard.js): people never see or fill the "website" field. %>
               <div class="hp" aria-hidden="true">
