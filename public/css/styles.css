@@ -603,6 +603,21 @@ textarea.input { resize: vertical; min-height: 6rem; }
   .accountability { grid-template-columns: 1fr 1fr; align-items: start; }
 }
 
+/* --- Admin and Staff sign-in (views/public/login*.ejs) --- */
+.page-hero--compact { padding-block: 3rem; }
+.link-light { color: var(--on-primary); text-decoration: underline; }
+.auth-card { display: flex; flex-direction: column; gap: 1.25rem; max-width: 28rem; margin: 0 auto; padding: 2rem; }
+.auth-card .btn { align-self: flex-start; }
+.auth-card__note { font-size: 0.875rem; color: var(--muted); }
+.auth-steps { margin: 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.auth-qr { align-self: center; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; }
+.auth-manual summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+.auth-manual__key { display: inline-block; margin-top: 0.5rem; font-size: 1rem; letter-spacing: 0.05em; word-break: break-all; }
+.input--code { font-size: 1.25rem; letter-spacing: 0.15em; font-variant-numeric: tabular-nums; }
+.recovery-codes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin: 0; padding: 1rem; list-style: none;
+  border: 1px dashed var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+.recovery-codes code { font-size: 1rem; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .projects__map.is-loading { animation: none; }

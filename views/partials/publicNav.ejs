@@ -1,14 +1,14 @@
 <%#
   VIEW: views/partials/publicNav.ejs
   PAGE: 1–4
-  PURPOSE: Public nav. Logged out: Log in. Logged in (staff or admin): Staff workspace + Log out.
+  PURPOSE: Public nav. Logged out: "Admin and Staff" (sign-in link; the public never needs an account). Logged in (staff or admin): Staff workspace + Log out.
   DATA / LINKS: res.locals.user = { id, email, role }
 %>
 <nav class="site-nav" aria-label="Main">
   <a href="/">Home</a>
   <a href="/transparency">Transparency</a>
   <% if (!locals.user) { %>
-    <a href="/login">Log in</a>
+    <a href="/login">Admin and Staff</a>
   <% } else { %>
     <a href="/admin/crm">Staff workspace</a>
     <form method="post" action="/logout" class="inline-form">

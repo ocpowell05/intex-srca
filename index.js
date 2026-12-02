@@ -90,6 +90,7 @@ app.post('/cookie-consent', saveCookieConsent);
 app.use('/', require('./routes/home.routes'));
 app.use('/transparency', require('./routes/info.routes'));
 app.use('/get-involved', require('./routes/involved.routes'));
+app.use('/', require('./routes/auth.routes'));
 
 // No route matched.
 app.use((req, res) => {
