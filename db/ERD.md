@@ -1294,10 +1294,11 @@ CONTEXT
    that migration 20261202000000_align_accounts_and_crm_with_erd.js ran. If it stopped with "account(s)
    still have role 'user'", tell me; don't fix the data yourself.
 
-7. FIRST ADMIN: only if no admin account exists yet, and ask me first.
-   Run `npx knex seed:run --env production` on one srca-prod instance (SSM Session Manager, in
-   /var/app/current) with the app's environment loaded. It's safe to re-run, because it skips an existing
-   email.
+7. FIRST ADMIN: nothing to run by hand. Every deploy runs the admin seed (02_seed_admin in
+   .ebextensions/01-migrate.config). It creates the account from ADMIN_NAME, ADMIN_EMAIL and ADMIN_PASSWORD
+   when they are set, and does nothing if they aren't or the email already exists. After the first admin
+   has signed in: remove the ADMIN_PASSWORD property FIRST, then delete its secret (deleting a secret that
+   a property still points to makes every deploy fail).
 
 8. REPORT: what you changed, what you left for me to decide, the snapshot name, and the monthly cost.
 

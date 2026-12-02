@@ -6,3 +6,6 @@ uploads/*
 
 # Lovable design references (local only)
 client/
+
+# Personal Claude context (account details, emails): never commit
+CLAUDE.local.md
