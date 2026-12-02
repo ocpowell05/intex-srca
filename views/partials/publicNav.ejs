@@ -1,8 +1,8 @@
 <%#
   VIEW: views/partials/publicNav.ejs
   PAGE: 1–4
-  PURPOSE: Public nav. Login is staff-only, so logged-out visitors get no login link here
-           (the footer has "Staff login"). Signed in (staff or admin): Staff workspace + Log out.
+  PURPOSE: Public nav. Logged out: "Admin and Staff" (sign-in link; the label tells the public they
+           don't need an account). Signed in (staff or admin): Staff workspace + Log out.
   DATA / LINKS: res.locals.user = { id, email, role }, res.locals.currentPath (set in index.js)
 %>
 <%
@@ -22,6 +22,8 @@ const current = (href) => {
     <form method="post" action="/logout" class="inline-form">
       <button type="submit" class="link-button">Log out</button>
     </form>
+  <% } else { %>
+    <a href="/login"<%- current('/login') %>>Admin and Staff</a>
   <% } %>
   <a href="/get-involved" class="btn btn--accent btn--sm"<%- current('/get-involved') %>>Get Involved</a>
 </nav>
