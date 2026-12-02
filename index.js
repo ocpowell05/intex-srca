@@ -19,6 +19,7 @@
  * ROUTE MOUNT MAP:
  *   /                 routes/home.routes.js       Page 2
  *   /login, /logout   routes/auth.routes.js       Page 1
+ *   /about            routes/about.routes.js      About
  *   /transparency     routes/info.routes.js       Page 3
  *   /get-involved     routes/involved.routes.js   Page 4
  *   /my-applications  routes/account.routes.js    Page 4 (user role)
@@ -49,6 +50,12 @@ app.set('trust proxy', 1);
 app.use(require('./config/session'));
 app.use(require('./middleware/auth').attachUser);
 
+// Lets the nav highlight the current page (views/partials/publicNav.ejs).
+app.use((req, res, next) => {
+  res.locals.currentPath = req.path;
+  next();
+});
+
 // Cookie banner: expose the visitor's choice to views and save it.
 const { readCookieConsent, saveCookieConsent } = require('./middleware/cookieConsent');
 app.use(readCookieConsent);
@@ -56,6 +63,7 @@ app.post('/cookie-consent', saveCookieConsent);
 
 // Other routers are mounted here as their pages get built (see ROUTE MOUNT MAP above).
 app.use('/', require('./routes/home.routes'));
+app.use('/about', require('./routes/about.routes'));
 app.use('/transparency', require('./routes/info.routes'));
 app.use('/get-involved', require('./routes/involved.routes'));
 

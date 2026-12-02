@@ -1,0 +1,110 @@
+<%#
+  VIEW: views/public/about/index.ejs
+  PAGE: About
+  PURPOSE: Who SRCA is: founders, what we do, values, how we work, our team.
+  DATA / LINKS: controllers/about.controller.js (work, values). Links to /transparency and /get-involved.
+%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/header') %>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="hero__eyebrow">About us</p>
+        <h1 class="page-hero__title">Bridging the gap between need and opportunity.</h1>
+        <p class="page-hero__lead">Solomon Rise and Care Association is a registered charitable trust in Honiara. We help families in the Solomon Islands live with dignity, faith and self-reliance, one family at a time.</p>
+      </div>
+    </section>
+
+    <section class="section container" aria-labelledby="founders-heading">
+      <div class="founders">
+        <figure class="founders__figure">
+          <img class="founders__photo" src="/images/founders.jpg" alt="Corey and Janis Lindley with a family and village children in front of a new water tank" width="1000" height="750">
+          <figcaption>Corey and Janis with a family and neighborhood children at a newly installed water tank.</figcaption>
+        </figure>
+        <div class="founders__bio">
+          <p class="eyebrow">Our founders</p>
+          <h2 id="founders-heading" class="section-title">Corey and Janis Lindley</h2>
+          <p class="lead">Corey and Janis Lindley have spent decades helping families around the world build lives of dignity and self-reliance. Together, and with the support of local Solomon Islander citizens, they founded and continue to fund Solomon Rise &amp; Care Association (SRCA) to solve the complex set of humanitarian issues they observed while living in the Solomon Islands on an 18-month mission for The Church of Jesus Christ of Latter-day Saints.</p>
+          <p>Corey built his career scaling multiple billion-dollar businesses in the wellness industry, including Nu Skin Enterprises (NYSE: NUS), where he was CFO, and doTERRA International, where he served as both CFO and CEO. Janis previously founded and supports several charities, including Bridle Up Hope Mapleton, an equine therapy non-profit that blends the healing power of connecting with horses with the proven principles of The 7 Habits&reg; to create life-changing experiences for girls and women.</p>
+          <p>They love the people in the Solomon Islands and know that God loves them too. They feel a deep sense of stewardship over the resources that God has blessed them with and are committed to using a portion of those resources to help uplift communities in the Solomon Islands.</p>
+          <p>Corey and Janis have 8 children and 31 grandchildren, and they enjoy running, horse riding, golf, and spending time with their family.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--band" aria-labelledby="work-heading">
+      <div class="container">
+        <p class="eyebrow">What we do</p>
+        <h2 id="work-heading" class="section-title">Serving vulnerable families and communities</h2>
+        <p class="lead about-narrow">We also give humanitarian aid during emergencies and disasters, working with The Church of Jesus Christ of Latter-day Saints and charitable donors.</p>
+
+        <ul class="card-grid work" role="list">
+          <% work.forEach((item) => { %>
+            <li class="card work-card">
+              <img class="work-card__photo" src="<%= item.image %>" alt="<%= item.alt %>" loading="lazy">
+              <div class="work-card__text">
+                <h3 class="card__title"><%= item.title %></h3>
+                <p class="card__body"><%= item.body %></p>
+              </div>
+            </li>
+          <% }) %>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section container" aria-labelledby="how-heading">
+      <div class="how">
+        <div>
+          <p class="eyebrow">How we work</p>
+          <h2 id="how-heading" class="section-title">Guided by faith, accountable to donors</h2>
+          <p class="lead">Local Church leaders, Relief Society sisters and ministering assignments help us find the families most in need. Most are members of The Church of Jesus Christ of Latter-day Saints, and we extend help to others in the wider community when Church leaders direct.</p>
+          <p>A committee guides decisions in consultation with donors and partners. Our funding comes mainly from the Lindley family, with support from other donors. We report to donors and authorities every month, and every expense is reviewed and approved.</p>
+          <p><a class="text-link" href="/transparency">See how we use what we receive <%- include('../../partials/icon', { name: 'arrow-right', cls: 'icon--sm' }) %></a></p>
+        </div>
+        <figure class="how__figure">
+          <img src="/images/about-community.jpg" alt="Corey and Janis Lindley with families from a coastal village, gathered under a large tree on the beach" width="1400" height="1050" loading="lazy">
+          <figcaption>Corey and Janis with a village community.</figcaption>
+        </figure>
+      </div>
+
+      <h3 class="values__heading">Our values</h3>
+      <dl class="values">
+        <% values.forEach((v) => { %>
+          <div>
+            <dt><%= v.name %></dt>
+            <dd><%= v.body %></dd>
+          </div>
+        <% }) %>
+      </dl>
+    </section>
+
+    <section class="section section--band" aria-labelledby="team-heading">
+      <div class="container">
+        <p class="eyebrow">Our team</p>
+        <h2 id="team-heading" class="section-title">The people behind the work</h2>
+        <p class="lead about-narrow">Our Honiara staff plan projects, work with local Church leaders to reach families, and keep the records behind our monthly reports.</p>
+        <figure class="team__figure">
+          <img src="/images/office-team.jpg" alt="SRCA staff members posing together in the Honiara office" width="1600" height="1200" loading="lazy">
+          <figcaption>Our team at the SRCA office in Honiara.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section container">
+      <div class="cta">
+        <h2 class="section-title">Help a family rise.</h2>
+        <p class="cta__body">Give, volunteer, partner or sponsor a project. Tell us how you'd like to help and our team will reach out.</p>
+        <a href="/get-involved" class="btn btn--accent">Get Involved</a>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../../partials/footer') %>
+</body>
+</html>
