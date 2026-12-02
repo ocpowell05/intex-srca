@@ -7,6 +7,13 @@
 # What it does: zip the commit -> upload to Beanstalk's S3 bucket -> create an application
 # version -> point srca-prod at it -> wait -> fail the run if the site is not healthy.
 # Database credentials are NOT here; Beanstalk pulls them from Secrets Manager on the server.
+#
+# Two protections learned from earlier failed runs:
+# - Slow updates: load balancer / WAF / scaling changes can take 10+ minutes. The AWS CLI's built-in
+#   "wait environment-updated" gives up after a few minutes, which failed runs whose deploy was actually
+#   fine. The deploy step polls instead, for up to 20 minutes, and stops early only if health turns Red.
+# - Re-runs: "Re-run jobs" keeps the same run number, so the version label also includes the attempt
+#   number; otherwise AWS refuses with "Application Version ... already exists".
 
 name: Deploy to Elastic Beanstalk
 
@@ -34,19 +41,19 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45 # room for waiting out an earlier update plus a slow deploy (20 min each)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Sign in to AWS (OIDC, no stored keys)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v5
         with:
           role-to-assume: arn:aws:iam::508375325825:role/srca-github-deploy
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Build source bundle
         run: |
-          VERSION="main-${GITHUB_SHA::7}-run${GITHUB_RUN_NUMBER}"
+          VERSION="main-${GITHUB_SHA::7}-run${GITHUB_RUN_NUMBER}-a${GITHUB_RUN_ATTEMPT}"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           # git archive zips exactly the committed files (no node_modules, no .env)
           git archive --format=zip -o bundle.zip HEAD
@@ -63,10 +70,31 @@ jobs:
 
       - name: Deploy to srca-prod
         run: |
-          # Wait for any earlier update to finish before starting this one
-          aws elasticbeanstalk wait environment-updated --application-name "$EB_APP" --environment-names "$EB_ENV"
+          # Poll until the environment is Ready (every 20 s, up to 20 min). Fails early if health turns Red
+          # after the new version starts rolling out ($1 = "deploying").
+          wait_ready() {
+            for i in $(seq 1 60); do
+              read -r STATUS HEALTH < <(aws elasticbeanstalk describe-environments \
+                --environment-names "$EB_ENV" --query 'Environments[0].[Status,Health]' --output text)
+              echo "$(date -u +%H:%M:%S) Status=$STATUS Health=$HEALTH"
+              if [ "$STATUS" = "Ready" ]; then return 0; fi
+              if [ "$1" = "deploying" ] && [ "$HEALTH" = "Red" ] && [ "$i" -gt 6 ]; then
+                echo "::error::srca-prod health is Red during the deploy."
+                aws elasticbeanstalk describe-events --environment-name "$EB_ENV" --max-items 15 \
+                  --query 'Events[].[EventDate,Severity,Message]' --output text
+                return 1
+              fi
+              sleep 20
+            done
+            echo "::error::srca-prod was still not Ready after 20 minutes. Check Elastic Beanstalk > srca-prod > Events."
+            return 1
+          }
+
+          # Let any earlier update finish before starting this one
+          wait_ready
           aws elasticbeanstalk update-environment --environment-name "$EB_ENV" --version-label "$VERSION"
-          aws elasticbeanstalk wait environment-updated --application-name "$EB_APP" --environment-names "$EB_ENV" --version-label "$VERSION"
+          sleep 20 # give Beanstalk a moment to switch to Updating
+          wait_ready deploying
 
       - name: Check health
         run: |

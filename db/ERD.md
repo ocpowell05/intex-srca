@@ -2,7 +2,7 @@
 
 This is the **blueprint for the final database**. Every table the site needs is shown in its finished form, so it's the design to write migrations against (`db/migrations/`). Where today's code differs from this design, see the [appendix](#appendix-where-current-code-must-change-to-match-this-erd).
 
-**Database:** Amazon RDS for PostgreSQL (15 or newer; production runs 17) through Knex. To check or set it up in AWS, use the [AWS build brief](#aws-build-brief-paste-into-claude).
+**Database:** Amazon RDS for PostgreSQL (15 or newer; production runs 17) through Knex. It **already exists** (connected in PR #10). To check or change its AWS settings, use the [AWS database brief](#aws-database-brief-paste-into-claude). Never create a new one.
 
 **Who can log in:** only SRCA **staff** and **admins**, and every login needs a password plus a 6-digit code from an authenticator app (MFA). The public, including donors and university teams, never logs in. They use the public forms, and staff handle everything else in the CRM.
 
@@ -1221,9 +1221,11 @@ Which approved entries make up each number. Powers the Page 10 drill-down.
 
 ---
 
-## AWS build brief (paste into Claude)
+## AWS database brief (paste into Claude)
 
-Hand this section to a Claude session that has access to the SRCA AWS account. **A production database already exists** (RDS for PostgreSQL 17 in Sydney, connected since PR #10, and the migrations have run on it), so the brief's first job is to check that database against this list and fix only what differs. Building a new one is the fallback if none is found. It covers the **database infrastructure only**. The tables come from the app's own migrations (step 6), so building tables by hand would break deploys.
+**The production database already exists. Don't create a new one.** It is Amazon RDS for PostgreSQL 17 in Sydney (`ap-southeast-2`). PR #10 connected it, the Elastic Beanstalk environment `srca-prod` uses it, and every deploy since then has run the migrations on it, so it holds the live tables and data.
+
+Hand the block below to a Claude session that has access to the SRCA AWS account. It **checks** that database against what this app needs and **changes only what differs, after you approve**. It never creates a second database, replaces this one, or touches the tables (the app's migrations own the tables).
 
 **Why these choices, in short:**
 
@@ -1232,62 +1234,76 @@ Hand this section to a Claude session that has access to the SRCA AWS account. *
 - **No public logins.** Only staff and admins have accounts, so there is no sign-up flow and the `users` table stays tiny.
 
 ````text
-Set up the production database for the SRCA web app in AWS. Work in region ap-southeast-2 (Sydney).
+Audit and, where I approve, adjust the EXISTING production database for the SRCA web app.
+Region ap-southeast-2 (Sydney). The database already exists and holds live data: do NOT create a new
+database, replace this one, or restore anything over it.
 
 CONTEXT
 - The app is a Node.js/Express site on Elastic Beanstalk: application "srca", environment "srca-prod"
-  (behind an Application Load Balancer, 1-2 EC2 instances). It deploys from GitHub Actions on every push to main.
-- It uses PostgreSQL through Knex. It reads DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME from its
-  environment, and in production it ALWAYS connects with TLS and verifies the server certificate against
-  Amazon's RDS global CA bundle (already in the repo).
-- Every deploy runs `npx knex migrate:latest --env production` on one instance (leader_only). The migrations
-  create all tables. DO NOT create tables, schemas or users inside the database yourself, or the migrations
-  will fail.
+  (Application Load Balancer, 1-2 EC2 instances, Node.js 22 on Amazon Linux 2023). It deploys from
+  GitHub Actions on every push to main.
+- Its database is Amazon RDS for PostgreSQL 17. The app connects as the database user "srca_app", reads
+  DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME from its environment, and in production ALWAYS uses TLS,
+  verifying the server certificate against Amazon's RDS global CA bundle.
+- Every deploy runs `npx knex migrate:latest --env production` on one instance (leader_only). Migrations
+  own the schema. Do NOT run SQL, create or alter tables, or create database users yourself.
 - Only SRCA staff and admins log in (password + authenticator-app MFA checked by the app). Do NOT set up
-  Cognito. Sessions are stored in the database too (table user_sessions), so both instances share logins.
+  Cognito. Sessions are stored in the database too (table user_sessions).
 
-BEFORE CREATING ANYTHING
-1. An RDS for PostgreSQL 17 instance for srca should ALREADY exist (srca-prod has been deploying to it and
-   its migrations have run). Find it and its Secrets Manager secret, show me their settings, and compare
-   them with the list below. Propose changes for anything that differs; do NOT create a second database or
-   replace this one, because it holds live data.
-2. Find the VPC, private subnets and instance security group that srca-prod uses.
+1. FIND (read only)
+   - The RDS instance that srca-prod's DB_HOST points to (look in the Beanstalk environment properties and
+     environment secrets), plus its parameter group, option group, subnet group and security groups.
+   - The Secrets Manager secret(s) srca-prod reads, and the Beanstalk instance profile role.
+   If you can't find exactly one matching instance, STOP and tell me. Don't create anything.
 
-WHAT TO BUILD
-3. Amazon RDS for PostgreSQL (not Aurora), engine version 15 or newer (needed for UNIQUE NULLS NOT DISTINCT);
-   the existing instance runs 17, which is fine.
-   - Instance db.t4g.micro, 20 GB gp3 storage with storage autoscaling up to 100 GB, Single-AZ.
-   - Identifier "srca-db", initial database name "intex_srca", master user "srca_admin" with the password
-     managed by RDS in Secrets Manager.
-   - Same VPC as srca-prod, a DB subnet group of PRIVATE subnets in at least 2 AZs, Publicly accessible = No.
-   - New security group "srca-db-sg": inbound TCP 5432 ONLY from srca-prod's instance security group.
-     No 0.0.0.0/0 rules.
-   - Custom parameter group for the engine's family (e.g. postgres17) with rds.force_ssl = 1.
-   - Encryption at rest on (default aws/rds KMS key), automated backups 7 days, deletion protection on,
-     final snapshot on delete, auto minor version upgrade on, Performance Insights free tier is fine.
-4. Secrets Manager: one secret "srca/app" (JSON) holding
-     DB_HOST (the RDS endpoint), DB_PORT=5432, DB_USER, DB_PASSWORD, DB_NAME=intex_srca,
-     SESSION_SECRET  = 96 random hex chars,
-     MFA_ENCRYPTION_KEY = exactly 64 random hex chars (32 bytes). Never rotate or regenerate it once staff
-                          have enrolled in MFA, or every staff member's MFA stops working,
-     ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD = ask me for these values; do not invent them.
-5. Give srca-prod the values: add them as Elastic Beanstalk environment secrets
-   (namespace aws:elasticbeanstalk:application:environmentsecrets, each pointing at a key of the srca/app
-   secret ARN), set NODE_ENV=production as a plain environment property, and give the Beanstalk instance
-   profile secretsmanager:GetSecretValue on that secret only.
+2. SAFETY FIRST
+   Before changing anything, take a manual snapshot named srca-pre-audit-YYYYMMDD and wait until it's available.
 
-AFTER IT IS BUILT
-6. Redeploy srca-prod (or tell me to push to main). The deploy runs the migrations and creates the tables.
-7. Create the first admin once by running `npx knex seed:run --env production` on an srca-prod instance
-   (SSM Session Manager, in /var/app/current) with the app's environment variables loaded. If the secrets
-   aren't visible in that shell, tell me, and we'll run it as a leader_only container command instead. The
-   seed is safe to re-run: it skips an existing email. That admin enrolls in MFA on first login and then
-   creates the other staff accounts.
-8. Verify and report back: the deploy is green, the table knex_migrations exists with rows, the site
-   https://srca.2-02.is404.net/ loads, and the RDS instance is NOT publicly accessible. Also report the
-   monthly cost estimate.
+3. CHECK AND REPORT: show me a table of current value vs target for each item, and propose changes:
+   - Publicly accessible = No, and the subnet group uses private subnets in at least 2 AZs.
+   - Security group: inbound TCP 5432 ONLY from srca-prod's instance security group. No 0.0.0.0/0, no
+     other sources.
+   - Parameter group: rds.force_ssl = 1. (It's a custom group for the postgres17 family; if the instance
+     uses the default group, propose a custom one. Switching groups needs a reboot, so see step 5.)
+   - Automated backups: at least 7 days. Deletion protection: on. Copy tags to snapshots: on.
+   - Auto minor version upgrade: on. Storage autoscaling: on (max about 100 GB).
+   - Performance Insights: free tier (7 days) is fine. Multi-AZ: optional; report the extra cost only.
+   - Encryption at rest: report whether it is on. If it is OFF, do NOT try to fix it. It can't be turned
+     on in place (it needs an encrypted snapshot copy, a restore and an endpoint switch), so it needs
+     its own plan and my explicit approval.
 
-OUT OF SCOPE: Aurora, RDS Proxy, Cognito, read replicas, and moving file uploads to S3 (separate task).
+4. SECRETS: what srca-prod must receive (as Beanstalk environment secrets from Secrets Manager, namespace
+   aws:elasticbeanstalk:application:environmentsecrets, or as they are wired today if that already works):
+   - DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME: already working (deploys connect). Report only.
+   - SESSION_SECRET: 96 random hex characters. Add it if missing.
+   - MFA_ENCRYPTION_KEY: exactly 64 random hex characters. Add it if missing. If it already exists, NEVER
+     change or regenerate it, because every staff member's MFA would stop working.
+   - ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD: ask me for the values; don't invent them.
+   - NODE_ENV=production as a plain environment property.
+   - The instance profile may call secretsmanager:GetSecretValue on these secrets only.
+
+5. APPLY: only the changes I approve.
+   - Settings that don't restart the database (backups, deletion protection, security group rules, storage
+     autoscaling, new secrets): apply immediately.
+   - Anything that needs a reboot or brief outage (changing the parameter group, Multi-AZ, instance class):
+     tell me first, and schedule it for the maintenance window unless I say "now".
+   - Adding secrets to Beanstalk restarts the app servers; tell me before doing it.
+
+6. TABLES: verify only.
+   After the next successful deploy, check the deploy output or Beanstalk events / CloudWatch logs and confirm
+   that migration 20261202000000_align_accounts_and_crm_with_erd.js ran. If it stopped with "account(s)
+   still have role 'user'", tell me; don't fix the data yourself.
+
+7. FIRST ADMIN: only if no admin account exists yet, and ask me first.
+   Run `npx knex seed:run --env production` on one srca-prod instance (SSM Session Manager, in
+   /var/app/current) with the app's environment loaded. It's safe to re-run, because it skips an existing
+   email.
+
+8. REPORT: what you changed, what you left for me to decide, the snapshot name, and the monthly cost.
+
+NEVER: delete, rename, replace or stop the instance; restore a snapshot over it; change the master or
+srca_app password without updating the secret the app reads in the same step; change DB_NAME or the app
+user; make the database publicly accessible; create a second database.
 ````
 
 ---
@@ -1306,6 +1322,8 @@ OUT OF SCOPE: Aurora, RDS Proxy, Cognito, read replicas, and moving file uploads
   `controllers/involved.controller.js` and `services/contactMatcher.service.js` write `pillar_key`.
 - **The `type=donor` comment is gone** from `routes/involved.routes.js`, and so are the empty donor/university/business/inquiry stub views.
 - **The public `user` role and `/my-applications` are removed from code and comments.** Login is documented as staff/admin only, with MFA required.
+
+**Production database:** RDS for PostgreSQL 17 in Sydney, live since PR #10. Change the schema only by adding migrations, and change AWS settings only through the [AWS database brief](#aws-database-brief-paste-into-claude).
 
 **Still to do:**
 

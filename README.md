@@ -25,7 +25,7 @@ The public pages render without a database. The inquiry form, sessions and anyth
 Every push to `main` deploys automatically (`.github/workflows/deploy.yml`): GitHub Actions zips the commit and sends it to the Elastic Beanstalk environment `srca-prod` in `ap-southeast-2`. On the server, `npm install` runs, then `knex migrate:latest` (`.ebextensions/01-migrate.config`), and the new version goes live only if that succeeds. Database credentials and app secrets come from AWS Secrets Manager, never from the repo.
 
 - **Change the database:** add a new file in `db/migrations/`. Never edit a migration that has already run in production.
-- **Set up the database in AWS:** see the [AWS build brief](db/ERD.md#aws-build-brief-paste-into-claude).
+- **Production database:** Amazon RDS for PostgreSQL 17 in Sydney, already set up and live. Don't create another one. To check or change its AWS settings, use the [AWS database brief](db/ERD.md#aws-database-brief-paste-into-claude).
 
 ## Where things are
 
