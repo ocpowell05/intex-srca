@@ -18,13 +18,22 @@ const knexConfig = require('../knexfile');
 
 const isProd = process.env.NODE_ENV === 'production';
 
-if (isProd && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET === 'change-me')) {
-  throw new Error('Set SESSION_SECRET in .env before running in production');
+// Production without a real SESSION_SECRET: use a random one so the site stays up and sessions
+// can't be forged. Downside: logins reset on every restart and don't carry across servers, so set
+// SESSION_SECRET in the Beanstalk environment before login goes live.
+let secret = process.env.SESSION_SECRET;
+if (!secret || secret === 'change-me') {
+  if (isProd) {
+    console.warn('WARNING: SESSION_SECRET is not set. Using a random secret; logins will not survive restarts.');
+    secret = require('crypto').randomBytes(48).toString('hex');
+  } else {
+    secret = 'dev-only-secret';
+  }
 }
 
 module.exports = session({
   name: 'srca.sid',
-  secret: process.env.SESSION_SECRET || 'dev-only-secret',
+  secret,
   store: new PgStore({
     conObject: knexConfig[process.env.NODE_ENV || 'development'].connection,
     tableName: 'user_sessions',

@@ -49,6 +49,11 @@ app.set('trust proxy', 1);
 app.use(require('./config/session'));
 app.use(require('./middleware/auth').attachUser);
 
+// Cookie banner: expose the visitor's choice to views and save it.
+const { readCookieConsent, saveCookieConsent } = require('./middleware/cookieConsent');
+app.use(readCookieConsent);
+app.post('/cookie-consent', saveCookieConsent);
+
 // Other routers are mounted here as their pages get built (see ROUTE MOUNT MAP above).
 app.use('/', require('./routes/home.routes'));
 app.use('/transparency', require('./routes/info.routes'));

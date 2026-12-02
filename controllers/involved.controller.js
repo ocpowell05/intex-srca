@@ -20,25 +20,25 @@ const Inquiry = require('../models/inquiry.model');
 const { findOrCreateContact } = require('../services/contactMatcher.service');
 const { PILLARS, CONTACT_TYPES, INTERESTS } = require('../config/constants');
 
-// TODO: Draft copy. Confirm with SRCA, then move to published content (Page 6).
+// Based on the SRCA company profile. TODO: move to published content (Page 6) so staff can edit it.
 const NEEDS = [
   {
     pillar: 'education',
-    title: 'Classrooms without the basics',
-    body: 'In many village schools, students share a handful of textbooks and teachers pay for supplies themselves.',
-    helps: ['Fund school supply kits', "Sponsor a student's school fees", 'Tutor or mentor students'],
+    title: 'School costs keep children home',
+    body: "Families without a steady income often can't cover tuition, uniforms or books, so children fall behind or leave school.",
+    helps: ["Sponsor a student's tuition", 'Fund uniforms, books and supplies', 'Mentor a student'],
   },
   {
     pillar: 'basic_needs',
-    title: 'Clean water is a long walk away',
-    body: "Families in remote communities often rely on rain or distant streams, and illness follows when the water isn't safe.",
-    helps: ['Fund rain tanks and filters', 'Donate health and hygiene supplies', 'Partner on a water project'],
+    title: 'Unsafe homes and water',
+    body: 'Widows, elderly people and single parents often live in homes that need repair, and many rural families lack safe drinking water and sanitation.',
+    helps: ['Fund a water tank or washing sink', 'Support a home repair for a vulnerable family', 'Give to emergency relief after disasters'],
   },
   {
     pillar: 'jobs',
-    title: 'Skills, but few local jobs',
-    body: 'Young people finish school ready to work, but paid jobs outside Honiara are hard to find.',
-    helps: ['Fund tools and job training', 'Mentor a small business', 'Share your professional skills'],
+    title: 'A path to self-reliance',
+    body: 'Steady work is hard to find, and families want to provide for themselves rather than depend on aid.',
+    helps: ['Fund paid work on SRCA projects', 'Share your skills or training', 'Help build long-term funding'],
   },
 ];
 
