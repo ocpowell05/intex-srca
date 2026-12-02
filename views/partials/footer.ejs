@@ -1,8 +1,10 @@
 <%#
   VIEW: views/partials/footer.ejs
   PAGE: All
-  PURPOSE: Footer: contact info, legal status, links.
-  DATA / LINKS: Every view
+  PURPOSE: Footer: contact info, legal status, links, privacy policy and cookie notice.
+           The site sets only an essential staff sign-in cookie, so there is no consent banner.
+           If a non-essential cookie is ever added (analytics, embeds), a consent banner is needed again.
+  DATA / LINKS: Every view. Cookie details: views/public/privacy.ejs#cookies
 %>
 <footer class="site-footer">
   <div class="container site-footer__inner">
@@ -27,7 +29,7 @@
     </nav>
   </div>
   <div class="container site-footer__legal">
-    &copy; <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association
+    <p>&copy; <%= new Date().getFullYear() %> Solomon Rise &amp; Care Association &middot; <a href="/privacy">Privacy policy</a></p>
+    <p>This site uses only essential cookies, to keep staff signed in. We don&rsquo;t use tracking or advertising cookies. <a href="/privacy#cookies">About cookies</a></p>
   </div>
 </footer>
-<%- include('cookieConsent') %>

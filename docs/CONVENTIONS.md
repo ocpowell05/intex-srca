@@ -87,7 +87,7 @@ Every full page has the same skeleton:
 <body>
   <%- include('../../partials/header') %>   <%# staff pages: adminNav + adminTopbar; field app: fieldHeader %>
   <main id="main"> ... </main>
-  <%- include('../../partials/footer') %>   <%# staff pages: include('../../partials/cookieConsent') instead %>
+  <%- include('../../partials/footer') %>
 </body>
 </html>
 ```
