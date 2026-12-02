@@ -10,7 +10,7 @@ This is the **blueprint for the final database**. Every table the site needs is 
 
 | Group | Tables | Pages |
 |---|---|---|
-| Accounts | users, mfa_recovery_codes, user_sessions | 1 |
+| Accounts | users, mfa_recovery_codes, user_sessions, user_audit_log | 1, Team access |
 | Reference data | pillars, pillar_goals, public_holidays | all |
 | CRM | contacts, inquiries, contact_people, contact_notes, contact_activity, contact_donations | 4, 5 |
 | University board | university_problems, university_applications, application_team_members, rubric_criteria, application_scores, milestones, progress_reports | 4, 5 |
@@ -38,6 +38,7 @@ This is the **blueprint for the final database**. Every table the site needs is 
 ```mermaid
 erDiagram
     users ||--o{ mfa_recovery_codes : "has backup codes"
+    users |o--o{ user_audit_log : "account changed / changed by"
     users |o--o{ contacts : "owns (CRM owner)"
     users |o--o{ contact_notes : writes
     pillars ||--o{ pillar_goals : "has goals"
@@ -59,9 +60,19 @@ erDiagram
         boolean mfa_enabled
         text mfa_secret "AES-GCM encrypted"
         timestamptz mfa_enrolled_at
+        boolean must_change_password
         timestamptz last_login_at
         timestamptz created_at
         timestamptz updated_at
+    }
+    user_audit_log {
+        int id PK
+        int user_id FK "account changed"
+        int actor_id FK "who changed it"
+        varchar action
+        varchar from_value
+        varchar to_value
+        timestamptz created_at
     }
     mfa_recovery_codes {
         int id PK
@@ -621,7 +632,7 @@ Column lists below give type, whether `NULL` is allowed, and defaults. `→` mar
 ### Accounts (Page 1)
 
 #### `users`
-Login accounts for **staff and admins only**. There are no public accounts: donors, partners and university teams are `contacts`, not `users`. Staff and admins are also the CRM "owners". Used by Page 1 login + MFA, CRM owner assignment, and `middleware/auth.js`. New accounts are created by an admin (the first one by `db/seeds/01_admin_user.js`), so there is no public sign-up.
+Login accounts for **staff and admins only**. There are no public accounts: donors, partners and university teams are `contacts`, not `users`. Staff and admins are also the CRM "owners". Used by Page 1 login + MFA, CRM owner assignment, and `middleware/auth.js`. New accounts are created by an admin on the Team access page (`/admin/team`; the very first admin by `db/seeds/01_admin_user.js`), so there is no public sign-up. Accounts are never deleted, only deactivated.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -634,6 +645,7 @@ Login accounts for **staff and admins only**. There are no public accounts: dono
 | mfa_enabled | boolean | no | default false. Flips to true only after the first valid code. MFA is **required**: while it is false, the next login goes straight to MFA setup, and no session is created until a code passes |
 | mfa_secret | text | yes | TOTP (authenticator app) secret encrypted with AES-GCM by `services/secretBox.service.js`, using `MFA_ENCRYPTION_KEY` from AWS Secrets Manager. Never stored as plain text |
 | mfa_enrolled_at | timestamptz | yes | |
+| must_change_password | boolean | no | default false (migration 20261202000008). True after an admin creates the account or resets its password: once signed in (password + MFA), the person is sent to `/account/password` until they choose their own |
 | last_login_at | timestamptz | yes | |
 | created_at / updated_at | timestamptz | no | |
 
@@ -646,6 +658,17 @@ One-time backup codes (about 10 per user), bcrypt-hashed.
 | code_hash | varchar(100) | no | |
 | used_at | timestamptz | yes | set when the code is used; never reused |
 | created_at | timestamptz | no | |
+
+#### `user_audit_log`
+Who changed which staff account, and how (Team access, `/account/password`). Append-only. Migration 20261202000008.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| user_id | int | yes | → users (the account changed), SET NULL. Indexed |
+| actor_id | int | yes | → users (who did it), SET NULL |
+| action | varchar(30) | no | CHECK `created`, `role_changed`, `deactivated`, `reactivated`, `password_reset`, `mfa_reset`, `password_changed` |
+| from_value / to_value | varchar(50) | yes | e.g. the old and new role. Never a password |
+| created_at | timestamptz | no | indexed |
 
 #### `user_sessions`
 The express-session store (`config/session.js`). Its shape is set by `connect-pg-simple`, so don't add columns. It has no FK to users because the user lives inside the `sess` JSON.

@@ -58,7 +58,7 @@ Every form works the same way:
 - Only staff accounts exist, in three roles: `admin`, `editor`, `viewer` (`ROLES` in config/constants.js). There is no public sign-up. MFA is required for every account.
   - **viewer**: read-only. **editor**: create and change records. **admin**: everything, plus delete, CSV export and publishing.
 - **Session shape** (set only after the password *and* the MFA code pass):
-  - `req.session.user = { id, name, email, role }`, available in every view as `user`
+  - `req.session.user = { id, name, email, role, mustChangePassword }`, available in every view as `user`
   - `req.session.mfaPending = { userId, expiresAt }`, set between the password step and the code step
   - `req.session.returnTo`, the page `requireLogin` sent someone away from
 - **Protecting routes** ([middleware/auth.js](../middleware/auth.js)):
@@ -69,6 +69,7 @@ Every form works the same way:
   router.post('/:id/delete', ADMIN, c.remove);    // admin-only action
   ```
   Also hide buttons in the view with `can.edit` / `can.admin` (set for every view by `attachUser`). The route check is what actually enforces it.
+- **Accounts are managed in the browser** at `/admin/team` (admins only): add a person, change roles, reset a password or MFA, deactivate. A new or reset account gets a temporary password that is shown once and never stored in plain text. `requireLogin` / `requireRole` send that person to `/account/password` until they choose their own, so every staff route gets this for free. Don't add accounts with SQL or seeds on production.
 
 ## 6. Errors
 

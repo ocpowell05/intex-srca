@@ -5,7 +5,7 @@
  *          so logins survive restarts and work across multiple AWS instances behind the load balancer.
  *
  * SESSION SHAPE (set in controllers/auth.controller.js):
- *   req.session.user       = { id, name, email, role }   set ONLY after password + MFA both pass
+ *   req.session.user       = { id, name, email, role, mustChangePassword }   set ONLY after password + MFA both pass
  *   req.session.mfaPending = { userId, expiresAt }       set after the password step, cleared after MFA
  *   req.session.returnTo   = '/path'                     where requireLogin sent someone from
  *

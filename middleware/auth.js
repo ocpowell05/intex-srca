@@ -7,6 +7,8 @@
  *   - attachUser: expose the session user (res.locals.user) and what they may do (res.locals.can)
  *     to all EJS views, for nav menus and hiding buttons
  *   - signIn / signOut: start or end a logged-in session (used by controllers/auth.controller.js)
+ *   - Accounts with a temporary password (users.must_change_password) are sent to /account/password
+ *     by requireLogin / requireRole until they set their own, so no staff page opens before that.
  *
  * ROLES (config/constants.js ROLES; res.locals.roleInfo has the current user's label): 'admin' | 'editor' | 'viewer'. The public never logs in.
  *   viewer  read-only everywhere
@@ -40,8 +42,21 @@ function attachUser(req, res, next) {
   next();
 }
 
+// Where someone with a temporary password (set by an admin on the Team access page) must go first.
+const SET_PASSWORD_PATH = '/account/password';
+
+// True if it sent them to set their own password instead of letting the request through.
+function redirectIfPasswordChangeNeeded(req, res) {
+  if (!req.session?.user?.mustChangePassword || req.originalUrl.split('?')[0] === SET_PASSWORD_PATH) return false;
+  res.redirect(303, SET_PASSWORD_PATH);
+  return true;
+}
+
 function requireLogin(req, res, next) {
-  if (req.session?.user) return next();
+  if (req.session?.user) {
+    if (redirectIfPasswordChangeNeeded(req, res)) return;
+    return next();
+  }
   if (req.method === 'GET') req.session.returnTo = req.originalUrl;
   res.redirect('/login');
 }
@@ -49,6 +64,7 @@ function requireLogin(req, res, next) {
 function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.session?.user) return requireLogin(req, res, next);
+    if (redirectIfPasswordChangeNeeded(req, res)) return;
     if (roles.includes(req.session.user.role)) return next();
     res.status(403).render('errors/403', { title: 'Access denied | Solomon Rise & Care Association' });
   };
@@ -65,7 +81,9 @@ function signIn(req, user) {
   return new Promise((resolve, reject) => {
     req.session.regenerate((err) => {
       if (err) return reject(err);
-      req.session.user = { id: user.id, name: user.name, email: user.email, role: user.role };
+      req.session.user = {
+        id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: Boolean(user.must_change_password),
+      };
       req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve(returnTo)));
     });
   });
@@ -81,4 +99,6 @@ function signOut(req, res) {
   });
 }
 
-module.exports = { attachUser, requireLogin, requireRole, ANY_STAFF, CAN_EDIT, ADMIN, signIn, signOut };
+module.exports = {
+  attachUser, requireLogin, requireRole, ANY_STAFF, CAN_EDIT, ADMIN, signIn, signOut, SET_PASSWORD_PATH,
+};

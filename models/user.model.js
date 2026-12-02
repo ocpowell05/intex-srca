@@ -2,10 +2,12 @@
  * FILE: models/user.model.js
  *
  * TABLES: users (id, name, email, password_hash, role: admin|editor|viewer, active, mfa_enabled,
- *         mfa_secret, mfa_enrolled_at, last_login_at, created_at, updated_at), mfa_recovery_codes
+ *         mfa_secret, mfa_enrolled_at, must_change_password, last_login_at, created_at, updated_at),
+ *         mfa_recovery_codes, user_audit_log, user_sessions (only to end someone's sessions)
  * PURPOSE: Staff login accounts (the public never logs in). Active admins and editors are also
  *          the 'owners' that can be assigned to CRM records.
- * USED BY: Page 1 (login + MFA), Page 5 (owner assignment, email notices), middleware/auth.js
+ * USED BY: Page 1 (login + MFA), Page 5 (owner assignment, email notices), Team access
+ *          (controllers/team.controller.js, controllers/account.controller.js), middleware/auth.js
  *
  * All queries use the shared Knex instance from config/db.js.
  */
@@ -73,6 +75,54 @@ async function markRecoveryCodeUsed(codeId, trx = db) {
   return count === 1;
 }
 
+// --- Team access (controllers/team.controller.js) ---
+
+// Every account for the Team access page: active first, then by name. Never returns secrets.
+function getAll(trx = db) {
+  return trx(TABLE)
+    .select('id', 'name', 'email', 'role', 'active', 'mfa_enabled', 'must_change_password', 'last_login_at', 'created_at')
+    .orderBy([{ column: 'active', order: 'desc' }, 'name']);
+}
+
+// Active admins other than `exceptId`, so nobody can remove the last way into the site.
+async function countOtherActiveAdmins(exceptId, trx = db) {
+  const [{ count }] = await trx(TABLE).where({ role: 'admin', active: true }).whereNot({ id: exceptId }).count({ count: '*' });
+  return Number(count);
+}
+
+/**
+ * Sign the person out everywhere, so a role change, deactivation or reset takes effect at once
+ * instead of when their session expires. Pass keepSid to leave one session (the current one) alone.
+ */
+function endSessions(userId, keepSid = null, trx = db) {
+  const query = trx('user_sessions').whereRaw("(sess::jsonb -> 'user' ->> 'id') = ?", [String(userId)]);
+  if (keepSid) query.whereNot({ sid: keepSid });
+  return query.del();
+}
+
+// Lost phone: the next sign-in walks them through authenticator setup again.
+async function resetMfa(userId, trx = db) {
+  await trx(CODES).where({ user_id: userId }).del();
+  return update(userId, { mfa_enabled: false, mfa_secret: null, mfa_enrolled_at: null }, trx);
+}
+
+/**
+ * @param {object} entry { user_id, actor_id, action, from_value?, to_value? }
+ *   action: created | role_changed | deactivated | reactivated | password_reset | mfa_reset | password_changed
+ */
+function logChange(entry, trx = db) {
+  return trx('user_audit_log').insert(entry);
+}
+
+function getRecentChanges(limit = 25, trx = db) {
+  return trx('user_audit_log as l')
+    .leftJoin('users as u', 'u.id', 'l.user_id')
+    .leftJoin('users as a', 'a.id', 'l.actor_id')
+    .select('l.*', 'u.name as user_name', 'a.name as actor_name')
+    .orderBy('l.created_at', 'desc')
+    .limit(limit);
+}
+
 module.exports = {
   findByEmail,
   getById,
@@ -84,4 +134,10 @@ module.exports = {
   replaceRecoveryCodes,
   getUnusedRecoveryCodes,
   markRecoveryCodeUsed,
+  getAll,
+  countOtherActiveAdmins,
+  endSessions,
+  resetMfa,
+  logChange,
+  getRecentChanges,
 };
