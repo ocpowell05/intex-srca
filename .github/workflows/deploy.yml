@@ -24,10 +24,11 @@ concurrency:
   cancel-in-progress: false # never interrupt a deploy that is already running
 
 env:
-  AWS_REGION: us-west-2
+  # Sydney: closest AWS region to the Solomon Islands field staff
+  AWS_REGION: ap-southeast-2
   EB_APP: srca
   EB_ENV: srca-prod
-  EB_BUCKET: elasticbeanstalk-us-west-2-508375325825
+  EB_BUCKET: elasticbeanstalk-ap-southeast-2-508375325825
   SITE_URL: https://srca.2-02.is404.net/
 
 jobs:
