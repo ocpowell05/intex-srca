@@ -49,7 +49,7 @@ const errorTarget = (field) => (field === 'type' ? 'type-' + contactTypes[0].val
                 <li><%- include('../../partials/icon', { name: 'check', cls: 'icon--sm' }) %><%= help %></li>
               <% }) %>
             </ul>
-            <a class="need-card__link" href="/get-involved?pillar=<%= need.pillar %>#inquiry">
+            <a class="need-card__link" href="/get-involved?pillar=<%= need.pillar %>#inquiry" data-pillar="<%= need.pillar %>">
               Help with <%= pillar.short.toLowerCase() %><%- include('../../partials/icon', { name: 'arrow-right', cls: 'icon--sm' }) %>
             </a>
           </li>
@@ -154,5 +154,6 @@ const errorTarget = (field) => (field === 'type' ? 'type-' + contactTypes[0].val
   </main>
 
   <%- include('../../partials/footer') %>
+  <script src="/js/involved.js" defer></script>
 </body>
 </html>
