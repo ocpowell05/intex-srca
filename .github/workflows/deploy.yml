@@ -1,0 +1,82 @@
+# Deploys the app to AWS Elastic Beanstalk (environment srca-prod) on every push to main.
+#
+# How it signs in to AWS: GitHub OIDC. GitHub issues a short-lived token for this run, and AWS
+# trades it for temporary credentials of the IAM role srca-github-deploy. That role trusts ONLY
+# pushes to main in ocpowell05/intex-srca, so no AWS access keys are stored in GitHub.
+#
+# What it does: zip the commit -> upload to Beanstalk's S3 bucket -> create an application
+# version -> point srca-prod at it -> wait -> fail the run if the site is not healthy.
+# Database credentials are NOT here; Beanstalk pulls them from Secrets Manager on the server.
+
+name: Deploy to Elastic Beanstalk
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # "Run workflow" button in the Actions tab redeploys main by hand
+
+permissions:
+  id-token: write # needed to request the OIDC token
+  contents: read
+
+concurrency:
+  group: deploy-srca-prod
+  cancel-in-progress: false # never interrupt a deploy that is already running
+
+env:
+  AWS_REGION: us-west-2
+  EB_APP: srca
+  EB_ENV: srca-prod
+  EB_BUCKET: elasticbeanstalk-us-west-2-508375325825
+  SITE_URL: https://srca.2-02.is404.net/
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign in to AWS (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::508375325825:role/srca-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Build source bundle
+        run: |
+          VERSION="main-${GITHUB_SHA::7}-run${GITHUB_RUN_NUMBER}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          # git archive zips exactly the committed files (no node_modules, no .env)
+          git archive --format=zip -o bundle.zip HEAD
+
+      - name: Upload bundle and create application version
+        run: |
+          aws s3 cp bundle.zip "s3://$EB_BUCKET/$EB_APP/$VERSION.zip"
+          aws elasticbeanstalk create-application-version \
+            --application-name "$EB_APP" \
+            --version-label "$VERSION" \
+            --description "GitHub Actions run $GITHUB_RUN_NUMBER, commit $GITHUB_SHA" \
+            --source-bundle "S3Bucket=$EB_BUCKET,S3Key=$EB_APP/$VERSION.zip" \
+            --process
+
+      - name: Deploy to srca-prod
+        run: |
+          # Wait for any earlier update to finish before starting this one
+          aws elasticbeanstalk wait environment-updated --application-name "$EB_APP" --environment-names "$EB_ENV"
+          aws elasticbeanstalk update-environment --environment-name "$EB_ENV" --version-label "$VERSION"
+          aws elasticbeanstalk wait environment-updated --application-name "$EB_APP" --environment-names "$EB_ENV" --version-label "$VERSION"
+
+      - name: Check health
+        run: |
+          read -r STATUS HEALTH LIVE_VERSION < <(aws elasticbeanstalk describe-environments \
+            --environment-names "$EB_ENV" \
+            --query 'Environments[0].[Status,Health,VersionLabel]' --output text)
+          echo "Status=$STATUS Health=$HEALTH Version=$LIVE_VERSION"
+          if [ "$LIVE_VERSION" != "$VERSION" ] || [ "$HEALTH" = "Red" ]; then
+            echo "::error::Deploy did not take effect or environment is unhealthy. Check Elastic Beanstalk > srca-prod > Events."
+            aws elasticbeanstalk describe-events --environment-name "$EB_ENV" --max-items 10 \
+              --query 'Events[].[EventDate,Severity,Message]' --output text
+            exit 1
+          fi
+          curl -fsS -o /dev/null -w "Site responded HTTP %{http_code}\n" --retry 5 --retry-delay 10 --retry-all-errors "$SITE_URL"
