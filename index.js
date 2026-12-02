@@ -20,6 +20,7 @@
  *   /                 routes/home.routes.js       Page 2
  *   /login, /logout   routes/auth.routes.js       Page 1
  *   /about            routes/about.routes.js      About
+ *   /privacy          routes/privacy.routes.js    Privacy policy
  *   /transparency     routes/info.routes.js       Page 3
  *   /get-involved     routes/involved.routes.js   Page 4
  *   /admin/crm        routes/crm.routes.js        Page 5
@@ -38,7 +39,6 @@ const helmet = require('helmet');
 const { sameOrigin } = require('./middleware/sameOrigin');
 const { flash } = require('./middleware/flash');
 const { attachUser } = require('./middleware/auth');
-const { readCookieConsent, saveCookieConsent } = require('./middleware/cookieConsent');
 
 const app = express();
 
@@ -70,8 +70,8 @@ app.use(helmet({
       upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
     },
   },
-  // Send the full URL as Referer within the site (the cookie banner uses it to return visitors to
-  // the page they were on), and only the origin to other sites.
+  // Send the full URL as Referer within the site (middleware/sameOrigin.js falls back to it when a
+  // browser omits Origin), and only the origin to other sites.
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 }));
 
@@ -89,13 +89,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// Cookie banner: expose the visitor's choice to views and save it.
-app.use(readCookieConsent);
-app.post('/cookie-consent', saveCookieConsent);
-
 // Other routers are mounted here as their pages get built (see ROUTE MOUNT MAP above).
 app.use('/', require('./routes/home.routes'));
 app.use('/about', require('./routes/about.routes'));
+app.use('/privacy', require('./routes/privacy.routes'));
 app.use('/transparency', require('./routes/info.routes'));
 app.use('/get-involved', require('./routes/involved.routes'));
 app.use('/', require('./routes/auth.routes'));

@@ -1,0 +1,105 @@
+<%#
+  VIEW: views/public/privacy.ejs
+  PAGE: Privacy policy (linked from the footer)
+  PURPOSE: What information SRCA collects, how it is used and shared, the cookies the site sets,
+           and how to ask for a copy, correction or deletion.
+  DATA / LINKS: controllers/privacy.controller.js (lastUpdated). Keep the Cookies section in sync with
+                config/session.js and the footer's cookie note.
+%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+</head>
+<body>
+  <%- include('../partials/header') %>
+
+  <main id="main">
+    <section class="page-hero page-hero--compact">
+      <div class="container">
+        <p class="hero__eyebrow">Privacy</p>
+        <h1 class="page-hero__title">Privacy Policy</h1>
+        <p class="page-hero__lead">Last updated <%= lastUpdated %></p>
+      </div>
+    </section>
+
+    <section class="section container">
+      <div class="prose">
+        <p class="lead">Solomon Rise and Care Association (&ldquo;SRCA&rdquo;, &ldquo;we&rdquo;) is a registered charitable trust in Honiara, Solomon Islands. This policy explains what information we collect through this website, how we use it, and the choices you have.</p>
+
+        <h2>Information we collect</h2>
+        <h3>When you contact us</h3>
+        <p>The <a href="/get-involved">Get Involved</a> form asks for your name, an email address or phone number, whether you are an individual or an organization (and its name), how you would like to help, and any message you choose to send.</p>
+
+        <h3>When a university team applies for a project</h3>
+        <p>Applications ask for the team&rsquo;s contact details, the names of team members, and information about the proposed project.</p>
+
+        <h3>Photos and stories</h3>
+        <p>We publish photos and stories of the families we serve only with their consent, or the consent of a parent or guardian. If consent is withdrawn, we stop using that photo or story.</p>
+
+        <h3>Staff accounts</h3>
+        <p>SRCA staff and administrators sign in with an email address, a password and a code from an authenticator app. The public does not need an account to use this site.</p>
+
+        <h3>Technical information</h3>
+        <p>Like most websites, our servers record basic technical details of each visit, such as your IP address, the pages you request and your browser type. We use these records to keep the site secure and to block abuse, such as repeated spam submissions.</p>
+
+        <h2>How we use your information</h2>
+        <ul>
+          <li>To reply to your message and work with you on the support you offered.</li>
+          <li>To review university project applications and manage approved projects.</li>
+          <li>To keep accurate records of our work and report to donors and authorities.</li>
+          <li>To protect the site and the people who use it.</li>
+        </ul>
+        <p>We do not sell or rent your information, and we do not use it for advertising.</p>
+
+        <h2>Who we share it with</h2>
+        <p>Only SRCA staff who need your information to do their work can see it. Our website and database are hosted by Amazon Web Services in Sydney, Australia, which stores the information on our behalf. We may also disclose information when the law requires it.</p>
+        <p>The project map on our home page loads map images from OpenStreetMap, and the site loads its fonts from Google Fonts. Your browser contacts those services directly, so they receive your IP address.</p>
+
+        <h2 id="cookies">Cookies</h2>
+        <p>This site uses only essential cookies. We do not use tracking, analytics or advertising cookies, so there is nothing to opt in to or out of.</p>
+        <table class="cookie-table">
+          <thead>
+            <tr><th scope="col">Cookie</th><th scope="col">Purpose</th><th scope="col">Who gets it</th><th scope="col">Expires</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td data-label="Cookie"><code>srca.sid</code></td>
+              <td data-label="Purpose">Keeps staff signed in during the sign-in steps and after</td>
+              <td data-label="Who gets it">Staff and administrators who sign in</td>
+              <td data-label="Expires">After 8 hours of inactivity</td>
+            </tr>
+          </tbody>
+        </table>
+        <p>Visitors who browse the site or send the Get Involved form do not receive any cookies.</p>
+
+        <h2>How long we keep it</h2>
+        <p>We keep contact and inquiry records for as long as we need them to work with you and to keep accurate records of our work. You can ask us to delete your information at any time.</p>
+
+        <h2>How we protect it</h2>
+        <p>The site uses an encrypted connection (HTTPS). Staff must use both a password and an authenticator code to sign in, and access to records is limited by role.</p>
+
+        <h2>Your choices</h2>
+        <p>You can ask to see the information we hold about you, correct it, or have it deleted. Contact us using the details below and we will respond as soon as we can.</p>
+
+        <h2>Children</h2>
+        <p>This website is not directed at children, and we do not knowingly collect children&rsquo;s information through it. Photos or stories of children appear only with a parent&rsquo;s or guardian&rsquo;s consent.</p>
+
+        <h2>Changes to this policy</h2>
+        <p>If we change this policy, we will post the new version here and update the date at the top.</p>
+
+        <h2>Contact us</h2>
+        <address>
+          Solomon Rise and Care Association<br>
+          Unit F, ACE Compound, Kukum Highway, Honiara, Solomon Islands<br>
+          PO Box 739, Honiara<br>
+          <a href="tel:+6777150132">+677 715 0132</a> or <a href="tel:+6777566868">+677 756 6868</a><br>
+          <a href="mailto:solomonriseandcare@gmail.com">solomonriseandcare@gmail.com</a>
+        </address>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../partials/footer') %>
+</body>
+</html>
