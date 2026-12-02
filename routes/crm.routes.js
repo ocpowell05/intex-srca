@@ -14,6 +14,7 @@
  *   POST /admin/crm/:id/status            → New → Contacted → In conversation → Partner/Donor → Closed
  *   GET  /admin/crm/applications          → university applications; score against rubric
  *   POST /admin/crm/applications/:id/score
+ *   POST /admin/crm/milestones/:id/report → record a progress report the team emailed (+ attachment)
  *   POST /admin/crm/milestones/:id/review → accept progress report
  *   GET  /admin/crm/dashboard             → pipeline counts, stale inquiries, my assigned contacts
  *
@@ -25,5 +26,6 @@
  *   GET/POST /admin/crm/rubric            → manage rubric criteria
  *
  * HANDLER: controllers/crm.controller.js
- * DATA FROM: Page 4 (inquiries, applications), /my-applications (progress reports)
+ * DATA FROM: Page 4 (inquiries + university applications: contacts, inquiries, university_applications)
+ * MIDDLEWARE: middleware/auth.js requireRole('staff', 'admin') on the router; requireRole('admin') on admin-only routes
  */

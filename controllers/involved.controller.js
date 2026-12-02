@@ -1,23 +1,28 @@
 /**
- * FILE: controllers/involved.controller.js — PAGE 4: Get Involved + University Project Board
+ * FILE: controllers/involved.controller.js — PAGE 4: Get Involved
  *
- * FUNCTIONS TO BUILD: showPaths, showDonorPath, showUniversityPath, showBusinessPath,
- *                     showInquiryForm, submitInquiry, listProjects, showProject,
- *                     showApplyForm, submitApplication
- *   - submitInquiry:
- *       1. contactMatcher.service → find existing contact by email or create new (Page 5)
- *       2. Save inquiry (status = New), auto-assign owner if rules exist
- *       3. email.service → auto-reply to submitter + notify assigned staff
- *   - submitApplication: save application for rubric scoring in Page 5
+ * FUNCTIONS: showInvolved, submitInquiry
+ * FUNCTIONS TO BUILD: listProjects, showProject, showApplyForm, submitApplication (university board;
+ *                     public form, no login — the team is matched to a contact like an inquiry)
  *
- * MODELS: contact, inquiry, university, content
- * SERVICES: contactMatcher, email
- * VIEWS: views/public/involved/*
+ *   submitInquiry:
+ *     1. contactMatcher.service → find the contact by email or create one (shows up in Page 5 CRM)
+ *     2. Save the inquiry (contacts.status starts as 'new'); Page 5 picks it up from there
+ *     3. TODO: email.service → auto-reply to the submitter + notify staff
+ *
+ * WRITES (the Page 4 → Page 5 contract, see docs/CONVENTIONS.md):
+ *   contacts  { first_name, last_name, email (lowercased by the model), phone, organization_name, type, pillar_key }
+ *   inquiries { contact_id, type, interest, pillar_key, message }
+ *
+ * MODELS: contact (via contactMatcher), inquiry, university, content
+ * SERVICES: contactMatcher, formHelpers, email
+ * VIEWS: views/public/involved/index.ejs (+ project board views when built)
  */
 
 const db = require('../config/db');
 const Inquiry = require('../models/inquiry.model');
 const { findOrCreateContact } = require('../services/contactMatcher.service');
+const { readValues, isOption, isEmail, isPhone, hasErrors } = require('../services/formHelpers');
 const { PILLARS, CONTACT_TYPES, INTERESTS } = require('../config/constants');
 
 // Based on the SRCA company profile. TODO: move to published content (Page 6) so staff can edit it.
@@ -43,17 +48,8 @@ const NEEDS = [
 ];
 
 const FIELDS = ['first_name', 'last_name', 'email', 'phone', 'organization_name', 'type', 'interest', 'pillar', 'message'];
+// Column lengths from db/ERD.md.
 const MAX = { first_name: 100, last_name: 100, email: 254, phone: 30, organization_name: 200, message: 2000 };
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_RE = /^\+?[\d\s().-]{7,30}$/;
-
-const isOption = (list, value) => list.some((o) => (o.value || o.key) === value);
-
-function readValues(source) {
-  const values = {};
-  for (const f of FIELDS) values[f] = typeof source[f] === 'string' ? source[f].trim() : '';
-  return values;
-}
 
 function validate(values) {
   const errors = {};
@@ -65,10 +61,10 @@ function validate(values) {
   if (!values.last_name) errors.last_name = 'Enter your last name.';
   else if (tooLong('last_name')) errors.last_name = 'Last name must be 100 characters or fewer.';
 
-  if (values.email && (!EMAIL_RE.test(values.email) || tooLong('email'))) {
+  if (values.email && (!isEmail(values.email) || tooLong('email'))) {
     errors.email = 'Enter an email address like name@example.com.';
   }
-  if (values.phone && !PHONE_RE.test(values.phone)) {
+  if (values.phone && !isPhone(values.phone)) {
     errors.phone = 'Enter a phone number using digits, spaces, dashes or a leading +.';
   }
   if (!values.email && !values.phone) {
@@ -90,7 +86,7 @@ function validate(values) {
   return errors;
 }
 
-function renderPage(res, { values = readValues({}), errors = {}, formError = null, submitted = false } = {}) {
+function renderPage(res, { values = readValues({}, FIELDS), errors = {}, formError = null, submitted = false } = {}) {
   res.render('public/involved/index', {
     title: 'Get Involved | Solomon Rise & Care Association',
     description: 'Give, volunteer, partner or sponsor a project with SRCA. Tell us how you would like to help and our team will reach out.',
@@ -108,7 +104,7 @@ function renderPage(res, { values = readValues({}), errors = {}, formError = nul
 
 // GET /get-involved. ?type=, ?interest= and ?pillar= pre-fill the form (e.g. from a "Help with this" link).
 function showInvolved(req, res) {
-  const values = readValues({});
+  const values = readValues({}, FIELDS);
   if (isOption(CONTACT_TYPES, req.query.type)) values.type = req.query.type;
   if (isOption(INTERESTS, req.query.interest)) values.interest = req.query.interest;
   if (isOption(PILLARS, req.query.pillar)) values.pillar = req.query.pillar;
@@ -117,7 +113,7 @@ function showInvolved(req, res) {
 
 // POST /get-involved/inquiry (after spamGuard + inquiryLimiter)
 async function submitInquiry(req, res) {
-  const values = readValues(req.body);
+  const values = readValues(req.body, FIELDS);
 
   if (req.rateLimited) {
     return renderPage(res.status(429), {
@@ -129,7 +125,7 @@ async function submitInquiry(req, res) {
   if (req.isSpam) return res.redirect(303, '/get-involved?submitted=1#inquiry');
 
   const errors = validate(values);
-  if (Object.keys(errors).length > 0) return renderPage(res.status(422), { values, errors });
+  if (hasErrors(errors)) return renderPage(res.status(422), { values, errors });
 
   try {
     await db.transaction(async (trx) => {
@@ -140,13 +136,13 @@ async function submitInquiry(req, res) {
         phone: values.phone || null,
         organization_name: values.organization_name || null,
         type: values.type,
-        pillar: values.pillar || null,
+        pillar_key: values.pillar || null,
       }, trx);
       await Inquiry.create({
         contact_id: contact.id,
         type: values.type,
         interest: values.interest,
-        pillar: values.pillar || null,
+        pillar_key: values.pillar || null,
         message: values.message || null,
       }, trx);
     });

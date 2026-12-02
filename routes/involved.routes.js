@@ -1,22 +1,22 @@
 /**
  * FILE: routes/involved.routes.js — PAGE 4: Get Involved + University Project Board
- * ACCESS: public (applying to a project requires a 'user' account)
+ * ACCESS: public (nobody logs in; university teams apply through a public form too)
  *
- * ROUTES:
- *   GET  /get-involved                  → choose a path
- *   GET  /get-involved/donors           → donor path       → ends at inquiry form (type=donor)
- *   GET  /get-involved/universities     → university path  → ends at inquiry form (type=university)
- *   GET  /get-involved/businesses       → business path    → ends at inquiry form (type=business)
- *   GET  /get-involved/inquiry?type=... → inquiry form with type pre-filled
- *   POST /get-involved/inquiry          → spamGuard + rateLimit → create/match CRM contact (Page 5)
- *   GET  /get-involved/projects         → university project board (open problems)
- *   GET  /get-involved/projects/:id     → problem detail
- *   GET  /get-involved/projects/:id/apply  (user) → application form
- *   POST /get-involved/projects/:id/apply  (user) → submit application → reviewed/scored in Page 5
+ * ROUTES (built):
+ *   GET  /get-involved                  → needs + inquiry form on one page. ?type=, ?interest= and
+ *                                         ?pillar= pre-fill the form (e.g. ?type=university&interest=university_project)
+ *   POST /get-involved/inquiry          → inquiryLimiter + spamGuard → find/create CRM contact + save inquiry (Page 5)
+ *
+ * ROUTES (planned):
+ *   GET  /get-involved/projects            → university project board (open problems)
+ *   GET  /get-involved/projects/:slug      → problem detail
+ *   GET  /get-involved/projects/:slug/apply  → application form (public, no login)
+ *   POST /get-involved/projects/:slug/apply  → rate limit + spamGuard → find/create contact → save application
+ *                                              → reviewed/scored in Page 5
  *
  * HANDLER: controllers/involved.controller.js
- * MIDDLEWARE: middleware/spamGuard.js, middleware/rateLimit.js, middleware/auth.js (apply only)
- * SENDS DATA TO: Page 5 (inquiries, contacts, applications)
+ * MIDDLEWARE: middleware/rateLimit.js, middleware/spamGuard.js (every public POST)
+ * SENDS DATA TO: Page 5 (contacts, inquiries, university_applications)
  */
 
 const express = require('express');

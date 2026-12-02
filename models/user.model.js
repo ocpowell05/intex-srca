@@ -1,10 +1,10 @@
 /**
  * FILE: models/user.model.js
  *
- * TABLES: users (id, name, email, password_hash, role: user|staff|admin, active, mfa_enabled,
+ * TABLES: users (id, name, email, password_hash, role: staff|admin, active, mfa_enabled,
  *         mfa_secret, mfa_enrolled_at, last_login_at, created_at, updated_at), mfa_recovery_codes
- * PURPOSE: Accounts and roles. Staff/admin accounts are also the 'owners' assigned to CRM records.
- * USED BY: Page 1 (login + MFA), Page 4 (/my-applications), Page 5 (owner assignment), middleware/auth.js
+ * PURPOSE: Staff and admin login accounts (the public never logs in). They are also the 'owners' assigned to CRM records.
+ * USED BY: Page 1 (login + MFA), Page 5 (owner assignment), middleware/auth.js
  *
  * All queries use the shared Knex instance from config/db.js.
  * Provide CRUD functions (getAll/filter, getById, create, update, remove) for each table.
@@ -39,4 +39,33 @@ function recordLogin(id, trx = db) {
   return trx(TABLE).where({ id }).update({ last_login_at: trx.fn.now() });
 }
 
-module.exports = { findByEmail, getById, create, update, recordLogin };
+// --- MFA recovery codes (stored as bcrypt hashes; each one works once) ---
+
+const CODES = 'mfa_recovery_codes';
+
+// Replaces any old codes, so a user only ever has one valid set.
+async function replaceRecoveryCodes(userId, codeHashes, trx = db) {
+  await trx(CODES).where({ user_id: userId }).del();
+  await trx(CODES).insert(codeHashes.map((code_hash) => ({ user_id: userId, code_hash })));
+}
+
+function getUnusedRecoveryCodes(userId, trx = db) {
+  return trx(CODES).where({ user_id: userId }).whereNull('used_at').select('id', 'code_hash');
+}
+
+// Returns true only if this call is the one that used the code (guards against two requests racing).
+async function markRecoveryCodeUsed(codeId, trx = db) {
+  const count = await trx(CODES).where({ id: codeId }).whereNull('used_at').update({ used_at: trx.fn.now() });
+  return count === 1;
+}
+
+module.exports = {
+  findByEmail,
+  getById,
+  create,
+  update,
+  recordLogin,
+  replaceRecoveryCodes,
+  getUnusedRecoveryCodes,
+  markRecoveryCodeUsed,
+};

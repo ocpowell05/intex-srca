@@ -2,5 +2,32 @@
   VIEW: views/errors/404.ejs
   PAGE: —
   PURPOSE: Not found.
-  DATA / LINKS: index.js
+           Uses the public layout so it works whether or not anyone is logged in.
+  DATA / LINKS: index.js (no route matched). Optional locals: title.
 %>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body>
+  <%- include('../partials/header') %>
+
+  <main id="main">
+    <section class="page-hero">
+      <div class="container">
+        <p class="hero__eyebrow">Error 404</p>
+        <h1 class="page-hero__title">We couldn&rsquo;t find that page.</h1>
+        <p class="page-hero__lead">The link may be old, or the page may have moved. Try the home page or one of the links below.</p>
+        <div class="hero__actions">
+          <a href="/" class="btn btn--accent">Go to the home page</a>
+          <a href="/get-involved" class="btn btn--ghost-light">Get Involved</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../partials/footer') %>
+</body>
+</html>

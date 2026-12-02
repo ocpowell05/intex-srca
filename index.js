@@ -3,16 +3,16 @@
  *
  * PURPOSE:
  *   - Create the Express app, load .env, configure EJS (views/) and static files (public/)
- *   - Configure express-session (config/session.js; Postgres-backed) and expose the logged-in
- *     user to views (middleware/auth.js attachUser)
+ *   - Security headers (helmet) and cross-site request protection (middleware/sameOrigin.js)
+ *   - Configure express-session (config/session.js; Postgres-backed), expose the logged-in
+ *     user to views (middleware/auth.js attachUser) and one-time messages (middleware/flash.js)
  *   - Parse form bodies. JSON parsing (express.json) gets added with /api/sync for the offline field app
  *   - Mount every page router (routes/*.routes.js) and the sync API (routes/api/sync.routes.js)
  *   - Register services/staleInquiry.job.js to run on a schedule (Page 5)
  *   - 404 / 500 handlers → views/errors/
  *
- * ROLES (enforced by middleware/auth.js):
- *   public  → Pages 1–4
- *   user    → Pages 1–4 + /my-applications (university teams)
+ * ROLES (enforced by middleware/auth.js). Only staff and admins have accounts; the public never logs in.
+ *   public  → Pages 2–4 (browse, inquiry form, university project board + application form)
  *   staff   → Pages 8, 9, 10 + LIMITED access to 5, 6, 7
  *   admin   → Everything (admin also acts as "editor" for publishing on Page 6)
  *
@@ -22,7 +22,6 @@
  *   /about            routes/about.routes.js      About
  *   /transparency     routes/info.routes.js       Page 3
  *   /get-involved     routes/involved.routes.js   Page 4
- *   /my-applications  routes/account.routes.js    Page 4 (user role)
  *   /admin/crm        routes/crm.routes.js        Page 5
  *   /admin/content    routes/cms.routes.js        Page 6
  *   /admin/consent    routes/consent.routes.js    Page 7
@@ -35,20 +34,54 @@
 require('dotenv').config({ quiet: true });
 const path = require('path');
 const express = require('express');
+const helmet = require('helmet');
+const { sameOrigin } = require('./middleware/sameOrigin');
+const { flash } = require('./middleware/flash');
+const { attachUser } = require('./middleware/auth');
+const { readCookieConsent, saveCookieConsent } = require('./middleware/cookieConsent');
 
 const app = express();
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
-app.use(express.static(path.join(__dirname, 'public')));
-app.use(express.urlencoded({ extended: false, limit: '20kb' }));
+app.disable('x-powered-by');
 
 // AWS load balancers sit in front of the app; trust one proxy hop so req.ip is the visitor's IP
 // (rate limiting depends on it) and secure session cookies work over the ALB's HTTPS.
 app.set('trust proxy', 1);
 
+// Security headers. The Content-Security-Policy lists every outside source the pages use:
+// Leaflet (unpkg), Google Fonts, and OpenStreetMap tiles for the project map. Add a source here
+// when a page starts using a new one, or the browser will block it.
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", 'https://unpkg.com'],
+      // 'unsafe-inline' only covers style="" attributes (progress bar widths), not scripts.
+      styleSrc: ["'self'", "'unsafe-inline'", 'https://unpkg.com', 'https://fonts.googleapis.com'],
+      fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org', 'https://tile.openstreetmap.org', 'https://unpkg.com'],
+      connectSrc: ["'self'"],
+      formAction: ["'self'"],
+      frameAncestors: ["'none'"],
+      objectSrc: ["'none'"],
+      // Only upgrade sub-requests to HTTPS in production; local development runs on plain HTTP.
+      upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
+    },
+  },
+  // Send the full URL as Referer within the site (the cookie banner uses it to return visitors to
+  // the page they were on), and only the origin to other sites.
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+}));
+
+app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.urlencoded({ extended: false, limit: '20kb' }));
+app.use(sameOrigin);
+
 app.use(require('./config/session'));
-app.use(require('./middleware/auth').attachUser);
+app.use(attachUser);
+app.use(flash);
 
 // Lets the nav highlight the current page (views/partials/publicNav.ejs).
 app.use((req, res, next) => {
@@ -57,7 +90,6 @@ app.use((req, res, next) => {
 });
 
 // Cookie banner: expose the visitor's choice to views and save it.
-const { readCookieConsent, saveCookieConsent } = require('./middleware/cookieConsent');
 app.use(readCookieConsent);
 app.post('/cookie-consent', saveCookieConsent);
 
@@ -66,6 +98,26 @@ app.use('/', require('./routes/home.routes'));
 app.use('/about', require('./routes/about.routes'));
 app.use('/transparency', require('./routes/info.routes'));
 app.use('/get-involved', require('./routes/involved.routes'));
+app.use('/', require('./routes/auth.routes'));
+
+// No route matched.
+app.use((req, res) => {
+  res.status(404).render('errors/404', { title: 'Page not found | Solomon Rise & Care Association' });
+});
+
+// Anything thrown (or passed to next(err)) in a route ends up here. Express 5 also catches
+// rejected promises from async handlers. Visitors never see the stack trace; the logs do.
+app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
+  if (res.headersSent) return next(err);
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  // Visitor mistakes (4xx, e.g. a form over the size limit) get one log line; real bugs get the stack.
+  if (status === 500) console.error(`Error on ${req.method} ${req.originalUrl}:`, err);
+  else console.warn(`${status} on ${req.method} ${req.originalUrl}: ${err.message}`);
+  if (status === 404) return res.status(404).render('errors/404', { title: 'Page not found | Solomon Rise & Care Association' });
+  if (status === 403) return res.status(403).render('errors/403', { title: 'Access denied | Solomon Rise & Care Association' });
+  // 4xx from body parsing (e.g. a form over the size limit) shows the generic error page with its status.
+  res.status(status).render('errors/500', { title: 'Something went wrong | Solomon Rise & Care Association' });
+});
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, (err) => {

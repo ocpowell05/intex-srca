@@ -1,7 +1,7 @@
 {
   "name": "intex-srca",
   "version": "1.0.0",
-  "description": "",
+  "description": "Website, Lite CRM and offline field app for the Solomon Rise & Care Association (SRCA)",
   "homepage": "https://github.com/ocpowell05/intex-srca#readme",
   "bugs": {
     "url": "https://github.com/ocpowell05/intex-srca/issues"
@@ -14,19 +14,26 @@
   "author": "LS, KV, TS, OP",
   "type": "commonjs",
   "main": "index.js",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node index.js",
+    "dev": "node --watch index.js",
+    "migrate": "knex migrate:latest",
+    "migrate:rollback": "knex migrate:rollback",
+    "seed": "knex seed:run",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
-    "body-parser": "^2.4.0",
     "connect-pg-simple": "^10.0.0",
     "dotenv": "^18.0.10",
     "ejs": "^7.0.2",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "express-session": "^1.19.0",
+    "helmet": "^8.3.0",
     "knex": "^3.3.0",
     "multer": "^2.5.0",
     "node-cron": "^4.6.0",

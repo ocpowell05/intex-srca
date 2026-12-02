@@ -1,8 +1,11 @@
 /**
  * FILE: public/js/map.js  (runs in the BROWSER)
  *
- * PURPOSE: Page 2 — Render the Solomon Islands impact map (e.g., Leaflet) with project/business pins and popups (photo + details).
- * TALKS TO: GET /map/data.json (approved entries only)
+ * PURPOSE: Page 2 — Leaflet map of project pins next to the project list on the home page, with
+ *          pillar filters and phone-width paging.
+ * DATA: reads the inline <script id="project-data" type="application/json"> that
+ *       views/public/home/index.ejs renders ({ id, name, pillar, lat, lng } per project).
+ *       A separate full-page map (GET /map, /map/data.json) is planned, not built.
  */
 
 (function () {

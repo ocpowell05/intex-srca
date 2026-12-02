@@ -1,0 +1,40 @@
+<%#
+  VIEW: views/public/login-recovery-codes.ejs
+  PAGE: 1 — Admin and Staff sign-in (shown once, right after MFA setup)
+  PURPOSE: Show the 10 one-time recovery codes. They are never shown again (only hashes are stored).
+  DATA / LINKS: rendered by confirmMfaSetup in controllers/auth.controller.js. Locals: codes, next.
+%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body>
+  <%- include('../partials/header') %>
+
+  <main id="main">
+    <section class="page-hero page-hero--compact">
+      <div class="container">
+        <p class="hero__eyebrow">Admin and Staff &middot; Setup complete</p>
+        <h1 class="page-hero__title">Save your recovery codes</h1>
+        <p class="page-hero__lead">If you lose your phone, each of these codes lets you sign in once. This is the only time you&rsquo;ll see them.</p>
+      </div>
+    </section>
+
+    <section class="section section--band">
+      <div class="container">
+        <div class="card auth-card">
+          <ul class="recovery-codes">
+            <% codes.forEach((c) => { %><li><code><%= c %></code></li><% }) %>
+          </ul>
+          <p class="auth-card__note">Write them down or keep them in a password manager. Don&rsquo;t store them on the same phone as your authenticator app.</p>
+          <a href="<%= next %>" class="btn btn--primary">I&rsquo;ve saved them, continue</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <%- include('../partials/footer') %>
+</body>
+</html>
