@@ -2,7 +2,7 @@
 
 This is the **blueprint for the final database**. Every table the site needs is shown in its finished form, so it's the design to write migrations against (`db/migrations/`). Where today's code differs from this design, see the [appendix](#appendix-where-current-code-must-change-to-match-this-erd).
 
-**Database:** Amazon RDS for PostgreSQL 16 through Knex. To set it up in AWS, use the [AWS build brief](#aws-build-brief-paste-into-claude).
+**Database:** Amazon RDS for PostgreSQL (15 or newer; production runs 17) through Knex. To check or set it up in AWS, use the [AWS build brief](#aws-build-brief-paste-into-claude).
 
 **Who can log in:** only SRCA **staff** and **admins**, and every login needs a password plus a 6-digit code from an authenticator app (MFA). The public, including donors and university teams, never logs in. They use the public forms, and staff handle everything else in the CRM.
 
@@ -1223,7 +1223,7 @@ Which approved entries make up each number. Powers the Page 10 drill-down.
 
 ## AWS build brief (paste into Claude)
 
-Hand this section to a Claude session that has access to the SRCA AWS account. It sets up the **database infrastructure only**. The tables come from the app's own migrations (step 6), so building tables by hand would break deploys.
+Hand this section to a Claude session that has access to the SRCA AWS account. **A production database already exists** (RDS for PostgreSQL 17 in Sydney, connected since PR #10, and the migrations have run on it), so the brief's first job is to check that database against this list and fix only what differs. Building a new one is the fallback if none is found. It covers the **database infrastructure only**. The tables come from the app's own migrations (step 6), so building tables by hand would break deploys.
 
 **Why these choices, in short:**
 
@@ -1247,19 +1247,22 @@ CONTEXT
   Cognito. Sessions are stored in the database too (table user_sessions), so both instances share logins.
 
 BEFORE CREATING ANYTHING
-1. Check whether an RDS instance or Secrets Manager secret for srca already exists. If one does, show me its
-   settings and compare them with the list below instead of creating a duplicate.
+1. An RDS for PostgreSQL 17 instance for srca should ALREADY exist (srca-prod has been deploying to it and
+   its migrations have run). Find it and its Secrets Manager secret, show me their settings, and compare
+   them with the list below. Propose changes for anything that differs; do NOT create a second database or
+   replace this one, because it holds live data.
 2. Find the VPC, private subnets and instance security group that srca-prod uses.
 
 WHAT TO BUILD
-3. Amazon RDS for PostgreSQL (not Aurora), engine version 16.x (15+ is required for UNIQUE NULLS NOT DISTINCT).
+3. Amazon RDS for PostgreSQL (not Aurora), engine version 15 or newer (needed for UNIQUE NULLS NOT DISTINCT);
+   the existing instance runs 17, which is fine.
    - Instance db.t4g.micro, 20 GB gp3 storage with storage autoscaling up to 100 GB, Single-AZ.
    - Identifier "srca-db", initial database name "intex_srca", master user "srca_admin" with the password
      managed by RDS in Secrets Manager.
    - Same VPC as srca-prod, a DB subnet group of PRIVATE subnets in at least 2 AZs, Publicly accessible = No.
    - New security group "srca-db-sg": inbound TCP 5432 ONLY from srca-prod's instance security group.
      No 0.0.0.0/0 rules.
-   - Custom parameter group (postgres16) with rds.force_ssl = 1.
+   - Custom parameter group for the engine's family (e.g. postgres17) with rds.force_ssl = 1.
    - Encryption at rest on (default aws/rds KMS key), automated backups 7 days, deletion protection on,
      final snapshot on delete, auto minor version upgrade on, Performance Insights free tier is fine.
 4. Secrets Manager: one secret "srca/app" (JSON) holding
@@ -1293,7 +1296,14 @@ OUT OF SCOPE: Aurora, RDS Proxy, Cognito, read replicas, and moving file uploads
 
 **Done (2026-12-02):**
 
-- **The two existing migrations match this design.** `pillars` is created and seeded first; `pillar_key` FKs, CHECKs (built from `config/constants.js`), indexes and the `lower(email)` index are in; the new `contacts`/`inquiries` columns are added; and `users.role` is `staff | admin`. `controllers/involved.controller.js` and `services/contactMatcher.service.js` write `pillar_key`.
+- **The tables match this design.** The first two migrations already ran in production, so they stay as they are, and `20261202000000_align_accounts_and_crm_with_erd.js` updates the live tables:
+  - creates and seeds `pillars`
+  - renames `pillar` to `pillar_key` with FKs
+  - adds the CHECKs (built from `config/constants.js`), the indexes and the `lower(email)` index
+  - adds the new `contacts`/`inquiries` columns
+  - limits `users.role` to `staff | admin`
+  
+  `controllers/involved.controller.js` and `services/contactMatcher.service.js` write `pillar_key`.
 - **The `type=donor` comment is gone** from `routes/involved.routes.js`, and so are the empty donor/university/business/inquiry stub views.
 - **The public `user` role and `/my-applications` are removed from code and comments.** Login is documented as staff/admin only, with MFA required.
 

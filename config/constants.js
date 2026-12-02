@@ -5,7 +5,7 @@
  *          between what the public submits (Page 4) and what staff filter on (Page 5).
  *
  * The database CHECK constraints are generated from these lists by the migrations
- * (db/migrations/20261201000000_*). Adding a value later needs a migration that updates the CHECK.
+ * (db/migrations/20261202000000_align_accounts_and_crm_with_erd.js). Adding a value later needs a migration that updates the CHECK.
  * Always use these lists in forms and validation; never hard-code the values.
  */
 
