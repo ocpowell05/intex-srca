@@ -5,7 +5,6 @@
            and accountability (where the money goes, annual reports, governance documents).
   DATA / LINKS: controllers/info.controller.js (sample data for now; later Page 6 content + Page 10 metrics)
 %>
-<% const pillarByKey = Object.fromEntries(pillars.map((p) => [p.key, p])); -%>
 <!doctype html>
 <html lang="en">
 <head>
@@ -33,9 +32,11 @@
       <p class="lead">Each business starts with SRCA support and works toward covering its own costs, so jobs stay in the community.</p>
 
       <ul class="card-grid businesses" role="list">
-        <% businesses.forEach((b) => { const pillar = pillarByKey[b.pillar]; %>
-          <li class="card pillar-card business-card pillar-<%= b.pillar %>">
-            <span class="pillar-label"><span class="dot"></span><%= pillar.label %></span>
+        <% businesses.forEach((b) => { %>
+          <li class="card pillar-card business-card<% if (b.pillarInfo) { %> pillar-<%= b.pillarInfo.key %><% } %>">
+            <% if (b.pillarInfo) { %>
+              <span class="pillar-label"><span class="dot"></span><%= b.pillarInfo.label %></span>
+            <% } %>
             <h3 class="card__title business-card__title"><%= b.name %></h3>
             <p class="business-card__place"><%- include('../../partials/icon', { name: 'map-pin', cls: 'icon--xs' }) %><%= b.province %> Province</p>
             <p class="card__body"><%= b.summary %></p>

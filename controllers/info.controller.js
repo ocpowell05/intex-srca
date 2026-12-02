@@ -78,8 +78,11 @@ function showTransparency(req, res) {
   res.render('public/info/transparency', {
     title: 'Transparency | Solomon Rise & Care Association',
     description: "See SRCA's businesses, where the money goes, our annual reports and governance documents.",
-    pillars: PILLARS,
-    businesses: SAMPLE_BUSINESSES.map((b) => ({ ...b, startLabel: formatMonth(b.startDate) })),
+    businesses: SAMPLE_BUSINESSES.map((b) => ({
+      ...b,
+      pillarInfo: PILLARS.find((p) => p.key === b.pillar) || null, // null → card shows no pillar label
+      startLabel: formatMonth(b.startDate),
+    })),
     spending: SPENDING,
     reports: SAMPLE_REPORTS,
     governanceDocs: SAMPLE_GOVERNANCE_DOCS,

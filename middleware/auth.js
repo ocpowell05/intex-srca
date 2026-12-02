@@ -5,6 +5,7 @@
  *   - requireLogin: redirect to /login (Page 1) if no req.session.user
  *   - requireRole(...roles): 403 unless the session user's role is in the list
  *   - attachUser: expose the session user to all EJS views (res.locals.user) for nav menus
+ *   - signIn / signOut: start or end a logged-in session (used by controllers/auth.controller.js)
  *
  * ROLES: 'user' | 'staff' | 'admin'  (admin covers the "editor" role)
  *
@@ -18,3 +19,47 @@
  *
  * COMMUNICATES WITH: routes/*.routes.js (applied per route), Page 1 (redirect target)
  */
+
+function attachUser(req, res, next) {
+  res.locals.user = req.session?.user || null;
+  next();
+}
+
+function requireLogin(req, res, next) {
+  if (req.session?.user) return next();
+  if (req.method === 'GET') req.session.returnTo = req.originalUrl;
+  res.redirect('/login');
+}
+
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!req.session?.user) return requireLogin(req, res, next);
+    if (roles.includes(req.session.user.role)) return next();
+    res.status(403).render('errors/403');
+  };
+}
+
+// Call only after BOTH the password and the MFA code are verified. Regenerating the session ID
+// prevents session fixation (an attacker planting a known session ID before login).
+function signIn(req, user) {
+  const returnTo = req.session.returnTo;
+  return new Promise((resolve, reject) => {
+    req.session.regenerate((err) => {
+      if (err) return reject(err);
+      req.session.user = { id: user.id, name: user.name, email: user.email, role: user.role };
+      req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve(returnTo)));
+    });
+  });
+}
+
+function signOut(req, res) {
+  return new Promise((resolve, reject) => {
+    req.session.destroy((err) => {
+      if (err) return reject(err);
+      res.clearCookie('srca.sid');
+      resolve();
+    });
+  });
+}
+
+module.exports = { attachUser, requireLogin, requireRole, signIn, signOut };
