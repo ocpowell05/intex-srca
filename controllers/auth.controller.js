@@ -32,7 +32,7 @@ const QRCode = require('qrcode');
 const db = require('../config/db');
 const User = require('../models/user.model');
 const secretBox = require('../services/secretBox.service');
-const { signIn, signOut } = require('../middleware/auth');
+const { signIn, signOut, CHANGE_PASSWORD_PATH } = require('../middleware/auth');
 
 const PENDING_MS = 5 * 60 * 1000;
 const RECOVERY_CODE_COUNT = 10;
@@ -47,7 +47,9 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12);
 
 // Where to go after signing in. TODO: send staff to /staff/review and admins to /admin/crm once
 // those routers are mounted in index.js; until then they would 404.
-function destinationFor(returnTo) {
+function destinationFor(returnTo, user) {
+  // Accounts created with a temporary password choose their own before going anywhere else.
+  if (user?.must_change_password) return CHANGE_PASSWORD_PATH;
   // Only same-site paths (blocks "//evil.com" and absolute URLs).
   if (typeof returnTo === 'string' && /^\/(?!\/)/.test(returnTo)) return returnTo;
   return '/';
@@ -120,7 +122,9 @@ async function setupPageLocals(user) {
 
 // GET /login
 function showLogin(req, res) {
-  if (req.session?.user) return res.redirect(destinationFor());
+  if (req.session?.user) {
+    return res.redirect(destinationFor(null, { must_change_password: req.session.user.mustChangePassword }));
+  }
   render(res, 'login', { email: '' });
 }
 
@@ -168,7 +172,7 @@ async function verifyMfa(req, res) {
 
   await User.recordLogin(user.id);
   const returnTo = await signIn(req, user);
-  res.redirect(303, destinationFor(returnTo));
+  res.redirect(303, destinationFor(returnTo, user));
 }
 
 // GET /login/mfa/setup — first sign-in only. Reuses a secret that was already generated but not
@@ -209,7 +213,7 @@ async function confirmMfaSetup(req, res) {
   const returnTo = await signIn(req, user);
   res.locals.user = req.session.user; // attachUser ran before sign-in; show the logged-in nav
   // Rendered directly (not redirected) so the codes are never stored anywhere in plain text.
-  render(res, 'login-recovery-codes', { codes, next: destinationFor(returnTo) });
+  render(res, 'login-recovery-codes', { codes, next: destinationFor(returnTo, user) });
 }
 
 // POST /logout

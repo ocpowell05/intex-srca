@@ -1,0 +1,46 @@
+<%#
+  VIEW: views/admin/users/created.ejs
+  PAGE: Team accounts (admin only) — shown once, right after an account is created
+  PURPOSE: Show the temporary password. Only its hash is stored, so it can't be shown again.
+  DATA / LINKS: rendered by controllers/users.controller.js create. Locals: account, temporaryPassword.
+%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+      <main id="main" class="admin-content">
+        <div class="page-header">
+          <div>
+            <p class="eyebrow">Admin &middot; Team accounts</p>
+            <h1 class="page-header__title">Account created</h1>
+            <p class="page-header__subtitle"><%= account.name %> (<%= account.role === 'admin' ? 'Admin' : 'Staff' %>) can now sign in.</p>
+          </div>
+        </div>
+        <div class="card form-card form-stack">
+          <div class="flash flash--success" role="status">
+            <%- include('../../partials/icon', { name: 'check-circle' }) %>
+            <p>This is the only time you&rsquo;ll see this password. Copy it now.</p>
+          </div>
+          <dl class="credential-list">
+            <dt>Sign-in page</dt><dd>https://srca.2-02.is404.net/login</dd>
+            <dt>Email</dt><dd><%= account.email %></dd>
+            <dt>Temporary password</dt><dd><code class="temp-password"><%= temporaryPassword %></code></dd>
+          </dl>
+          <p class="auth-card__note">Give it to them privately, for example in person or a direct message, not in a group chat or the project repo. When they sign in, they set up an authenticator app and then must choose their own password.</p>
+          <div class="form-actions">
+            <a href="/admin/users" class="btn btn--primary">Done</a>
+            <a href="/admin/users/new" class="btn btn--outline">Add another</a>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

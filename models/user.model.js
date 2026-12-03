@@ -23,6 +23,13 @@ function getById(id, trx = db) {
   return trx(TABLE).where({ id }).first();
 }
 
+// For the Team accounts page: never select password hashes or MFA secrets for a list.
+function getAll(trx = db) {
+  return trx(TABLE)
+    .select('id', 'name', 'email', 'role', 'active', 'mfa_enabled', 'must_change_password', 'last_login_at', 'created_at')
+    .orderBy([{ column: 'role' }, { column: 'name' }]);
+}
+
 async function create(data, trx = db) {
   const [row] = await trx(TABLE)
     .insert({ ...data, email: String(data.email).trim().toLowerCase() })
@@ -62,6 +69,7 @@ async function markRecoveryCodeUsed(codeId, trx = db) {
 module.exports = {
   findByEmail,
   getById,
+  getAll,
   create,
   update,
   recordLogin,

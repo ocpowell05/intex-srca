@@ -1,0 +1,48 @@
+<%#
+  VIEW: views/admin/users/new.ejs
+  PAGE: Team accounts (admin only)
+  PURPOSE: Add a staff or admin account. No password field: the server makes a temporary one.
+  DATA / LINKS: POST /admin/users → controllers/users.controller.js create.
+                Locals: values { name, email, role }, errors { name?, email?, role? }, roles.
+%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+      <main id="main" class="admin-content">
+        <div class="page-header">
+          <div>
+            <p class="eyebrow">Admin &middot; Team accounts</p>
+            <h1 class="page-header__title">Add a team member</h1>
+            <p class="page-header__subtitle">You&rsquo;ll get a temporary password to give them. They set up MFA and choose their own password the first time they sign in.</p>
+          </div>
+        </div>
+        <div class="card form-card">
+          <form method="post" action="/admin/users" class="form-stack" novalidate>
+            <% if (Object.keys(errors).length) { %>
+              <div class="flash flash--error" role="alert">
+                <%- include('../../partials/icon', { name: 'alert-circle' }) %>
+                <p>Please fix the highlighted fields.</p>
+              </div>
+            <% } %>
+            <%- include('../../partials/formField', { field: { name: 'name', label: 'Full name', required: true, maxlength: 200, autocomplete: 'off', value: values.name, error: errors.name } }) %>
+            <%- include('../../partials/formField', { field: { name: 'email', label: 'Email', type: 'email', required: true, maxlength: 254, autocomplete: 'off', value: values.email, error: errors.email, hint: 'They sign in with this address.' } }) %>
+            <%- include('../../partials/formField', { field: { name: 'role', label: 'Access level', type: 'select', required: true, value: values.role, error: errors.role, options: roles } }) %>
+            <div class="form-actions">
+              <button type="submit" class="btn btn--primary">Create account</button>
+              <a href="/admin/users" class="btn btn--outline">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

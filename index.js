@@ -19,6 +19,8 @@
  * ROUTE MOUNT MAP:
  *   /                 routes/home.routes.js       Page 2
  *   /login, /logout   routes/auth.routes.js       Page 1
+ *   /account          routes/account.routes.js    Page 1 (change your password)
+ *   /admin/users      routes/users.routes.js      Team accounts (admin only)
  *   /about            routes/about.routes.js      About
  *   /privacy          routes/privacy.routes.js    Privacy policy
  *   /transparency     routes/info.routes.js       Page 3
@@ -96,6 +98,8 @@ app.use('/privacy', require('./routes/privacy.routes'));
 app.use('/transparency', require('./routes/info.routes'));
 app.use('/get-involved', require('./routes/involved.routes'));
 app.use('/', require('./routes/auth.routes'));
+app.use('/account', require('./routes/account.routes'));
+app.use('/admin/users', require('./routes/users.routes'));
 
 // No route matched.
 app.use((req, res) => {

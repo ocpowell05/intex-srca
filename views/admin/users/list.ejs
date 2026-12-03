@@ -1,0 +1,60 @@
+<%#
+  VIEW: views/admin/users/list.ejs
+  PAGE: Team accounts (admin only)
+  PURPOSE: Every staff and admin login, with role, MFA status and last sign-in.
+  DATA / LINKS: controllers/users.controller.js list. Locals: users. Links to /admin/users/new.
+%>
+<%
+const fmt = (d) => d ? new Date(d).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Pacific/Guadalcanal' }) : 'Never';
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+      <main id="main" class="admin-content">
+        <div class="page-header">
+          <div>
+            <p class="eyebrow">Admin</p>
+            <h1 class="page-header__title">Team accounts</h1>
+            <p class="page-header__subtitle">Staff and admin sign-ins. Every account must set up an authenticator app.</p>
+          </div>
+          <div class="page-header__actions">
+            <a href="/admin/users/new" class="btn btn--primary"><%- include('../../partials/icon', { name: 'plus' }) %>Add a team member</a>
+          </div>
+        </div>
+        <%- include('../../partials/flash') %>
+        <div class="card table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th><th scope="col">Last sign-in</th></tr>
+            </thead>
+            <tbody>
+              <% users.forEach((u) => { %>
+                <tr>
+                  <td><%= u.name %></td>
+                  <td><%= u.email %></td>
+                  <td><%= u.role === 'admin' ? 'Admin' : 'Staff' %></td>
+                  <td>
+                    <% if (!u.active) { %><span class="status-pill status-pill--muted">Disabled</span>
+                    <% } else if (!u.mfa_enabled) { %><span class="status-pill status-pill--warning">Hasn&rsquo;t signed in yet</span>
+                    <% } else if (u.must_change_password) { %><span class="status-pill status-pill--warning">Using temporary password</span>
+                    <% } else { %><span class="status-pill"><span class="dot"></span>Active</span><% } %>
+                  </td>
+                  <td><%= fmt(u.last_login_at) %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

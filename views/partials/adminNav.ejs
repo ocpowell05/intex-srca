@@ -4,7 +4,7 @@
   PURPOSE: Staff/admin sidebar. CRM, Site content, Consent, Field, Review, Results, with badges for
            stale inquiries and pending reviews. Admin-only actions are hidden on each page, not here.
   DATA / LINKS:
-    locals.activeNav           'crm' | 'content' | 'consent' | 'field' | 'review' | 'results'
+    locals.activeNav           'crm' | 'content' | 'consent' | 'field' | 'review' | 'results' | 'users'
     locals.staleInquiryCount   number (optional badge)
     locals.pendingReviewCount  number (optional badge)
 %>
@@ -21,6 +21,12 @@ const navGroups = [
     { key: 'results', label: 'Results', href: '/staff/results', icon: 'chart' },
   ] },
 ];
+// Team accounts is the one section staff can't open at all, so it is hidden from them.
+if (locals.user && user.role === 'admin') {
+  navGroups.push({ heading: 'Admin', items: [
+    { key: 'users', label: 'Team accounts', href: '/admin/users', icon: 'users' },
+  ] });
+}
 -%>
 <aside class="admin-sidebar">
   <a href="/admin/crm" class="admin-brand">

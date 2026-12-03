@@ -440,6 +440,19 @@ textarea.input { resize: vertical; min-height: 6rem; }
 .page-header__subtitle { margin-top: 0.5rem; color: var(--muted); }
 .page-header__actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
+/* Admin forms and tables (Team accounts, /admin/users) */
+.form-card { max-width: 40rem; padding: 2rem; }
+.form-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.table-wrap { padding: 0; overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+.data-table th, .data-table td { padding: 0.875rem 1.25rem; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.data-table th { font-size: 0.8125rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+.credential-list { display: grid; grid-template-columns: max-content 1fr; gap: 0.625rem 1.5rem; margin: 0; }
+.credential-list dt { font-weight: 600; }
+.credential-list dd { margin: 0; overflow-wrap: anywhere; }
+.temp-password { font-size: 1.125rem; letter-spacing: 0.05em; user-select: all; }
+
 @media (max-width: 900px) {
   .admin-shell { grid-template-columns: 1fr; }
   .admin-sidebar { gap: 0.75rem; padding: 0.75rem 1rem; }
