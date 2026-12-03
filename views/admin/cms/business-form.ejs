@@ -1,0 +1,142 @@
+<%#
+  VIEW: views/admin/cms/business-form.ejs
+  PAGE: 6 — Site Management, business profiles (editors and admins)
+  PURPOSE: Add a business (POST /admin/content/businesses) or save a new draft version of one
+           (POST /admin/content/businesses/:id). Fixed fields only; figures come from approved field reports.
+  DATA / LINKS: controllers/cmsBusiness.controller.js showNew / createBusiness / showEdit / saveDraft
+    business   live businesses row when editing, null when adding
+    values     { name, summary, province, pillar_key, start_month 'YYYY-MM', self_sustain_target, listed 'yes'|'no' }
+    errors     { field: message }
+    conflict   null, or the newer version someone else saved (nothing was saved)
+    baseVersionId  the version this edit started from (hidden field; versioning.saveDraft checks it)
+    current, published  content_versions rows (+ author_name, publisher_name) when editing; hasDraft
+    labels, max, pillars, provinces, fmt
+%>
+<%
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const editing = Boolean(business);
+const base = editing ? `/admin/content/businesses/${business.id}` : null;
+const action = editing ? base : '/admin/content/businesses';
+const errorFields = Object.keys(errors);
+const withBlank = (blank, list) => [{ value: '', label: blank }, ...list];
+const listedLive = editing && Boolean(business.published_at);
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/admin/content/businesses" class="crm-back"><%- icon('chevron-left') %>Business profiles</a>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Business profiles</p>
+            <h1 class="page-header__title"><%= editing ? business.name : 'Add a business' %></h1>
+            <p class="page-header__subtitle"><%= editing
+              ? 'Saving makes a new draft version. The public site changes only when a version is published.'
+              : 'It’s saved as a draft and stays off the public site until someone publishes it.' %></p>
+          </div>
+          <% if (editing) { %>
+            <div class="page-header__actions">
+              <a href="<%= base %>/versions" class="btn btn--outline btn--sm"><%- icon('clock') %>History</a>
+              <a href="/transparency#businesses" class="btn btn--outline btn--sm" target="_blank" rel="noopener"><%- icon('house') %>Live page</a>
+            </div>
+          <% } %>
+        </header>
+
+        <%- include('../../partials/flash') %>
+
+        <% if (editing && current) { %>
+          <section class="card cms-status" aria-labelledby="status-heading">
+            <h2 id="status-heading" class="visually-hidden">Status</h2>
+            <div class="cms-status__text">
+              <p>
+                <% if (hasDraft) { %><span class="status-pill status-pill--warning"><span class="dot"></span>Unpublished changes</span><% } else { %><span class="status-pill"><span class="dot"></span>Published</span><% } %>
+                <% if (listedLive) { %><span class="status-pill"><span class="dot"></span>Shown on the website</span><% } else { %><span class="status-pill status-pill--muted"><span class="dot"></span>Hidden from the website</span><% } %>
+              </p>
+              <% if (hasDraft) { %>
+                <p>Version <%= current.version_number %> was saved <%= fmt.dateTime(current.created_at) %><%= current.author_name ? ` by ${current.author_name}` : '' %>. <%= published ? `The public site still uses version ${published.version_number}.` : 'No version has been published yet.' %></p>
+              <% } else { %>
+                <p>The public site uses version <%= current.version_number %><% if (published && published.published_at) { %>, published <%= fmt.dateTime(published.published_at) %><%= published.publisher_name ? ` by ${published.publisher_name}` : '' %><% } %>.</p>
+              <% } %>
+            </div>
+            <div class="cms-status__actions">
+              <a href="<%= base %>/preview" class="btn btn--outline btn--sm">Preview version <%= current.version_number %></a>
+              <% if (hasDraft) { %>
+                <form method="post" action="<%= base %>/publish" data-confirm="Publish version <%= current.version_number %>? It replaces what the public sees now.">
+                  <input type="hidden" name="version_id" value="<%= current.id %>">
+                  <button type="submit" class="btn btn--primary btn--sm">Publish version <%= current.version_number %></button>
+                </form>
+              <% } %>
+              <%- include('../../partials/cmsDiscard', { baseUrl: base, current, published }) %>
+            </div>
+          </section>
+        <% } %>
+
+        <div class="card crm-form cms-form">
+          <% if (conflict) { %>
+            <div class="flash flash--error" role="alert">
+              <%- icon('alert-circle', '') %>
+              <p>Not saved: <%= conflict.author_name || 'someone' %> saved version <%= conflict.version_number %> while you were editing. Your changes are still below. Check <a href="<%= base %>/preview?version=<%= conflict.id %>" target="_blank" rel="noopener">their version</a>, then save again to make yours the newest draft.</p>
+            </div>
+          <% } %>
+
+          <% if (errorFields.length) { %>
+            <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+              <p class="error-summary__title">Please fix <%= errorFields.length === 1 ? 'this' : 'these' %> before saving:</p>
+              <ul>
+                <% errorFields.forEach((f) => { %><li><a href="#<%= f %>"><%= labels[f] %>: <%= errors[f] %></a></li><% }) %>
+              </ul>
+            </div>
+          <% } %>
+
+          <form method="post" action="<%= action %>" class="form-stack" novalidate>
+            <% if (editing) { %><input type="hidden" name="base_version_id" value="<%= baseVersionId %>"><% } %>
+
+            <fieldset class="fieldset">
+              <legend class="field__label cms-section__title">Profile</legend>
+              <p class="field__hint">What visitors read on the business&rsquo;s card. Plain text: line breaks and formatting aren&rsquo;t kept.</p>
+              <%- include('../../partials/formField', { field: { name: 'name', label: labels.name, value: values.name, error: errors.name, required: true, maxlength: max.name, autocomplete: 'off' } }) %>
+              <%- include('../../partials/formField', { field: { name: 'summary', label: labels.summary, type: 'textarea', rows: 4, value: values.summary, error: errors.summary, required: true, maxlength: max.summary, hint: `What the business does and who it employs. Up to ${max.summary} characters.` } }) %>
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'province', label: labels.province, type: 'select', value: values.province, error: errors.province, required: true, options: withBlank('Choose…', provinces) } }) %>
+                <%- include('../../partials/formField', { field: { name: 'pillar_key', label: labels.pillar_key, type: 'select', value: values.pillar_key, error: errors.pillar_key, hint: 'Optional. Colours the card and adds its label.', options: withBlank('No pillar', pillars.map((p) => ({ value: p.key, label: p.label }))) } }) %>
+                <%- include('../../partials/formField', { field: { name: 'start_month', label: labels.start_month, type: 'month', value: values.start_month, error: errors.start_month, required: true, placeholder: 'YYYY-MM', hint: 'Shown as “Started March 2022”.' } }) %>
+              </div>
+            </fieldset>
+
+            <fieldset class="fieldset">
+              <legend class="field__label cms-section__title">Progress toward self-sustaining</legend>
+              <p class="field__hint">The progress bar is the business&rsquo;s latest approved monthly revenue divided by this target. The revenue and employee figures come only from approved field reports.</p>
+              <%- include('../../partials/formField', { field: { name: 'self_sustain_target', label: `${labels.self_sustain_target} (SBD per month)`, value: values.self_sustain_target, error: errors.self_sustain_target, maxlength: 16, autocomplete: 'off', placeholder: 'e.g. 15000', hint: 'Optional. The monthly revenue at which the business covers its own costs. Without it, the card shows “No figures yet”.' } }) %>
+            </fieldset>
+
+            <fieldset class="fieldset">
+              <legend class="field__label cms-section__title">Website</legend>
+              <label class="checkbox cms-toggle">
+                <input type="checkbox" id="listed" name="listed" value="yes"<% if (values.listed === 'yes') { %> checked<% } %>>
+                <span>Show this business on the Transparency page <span class="checkbox__hint">Takes effect when this version is published. Untick and publish to take it off the site.</span></span>
+              </label>
+            </fieldset>
+
+            <div class="crm-form__actions">
+              <button type="submit" class="btn btn--primary"><%= editing ? 'Save draft' : 'Add as draft' %></button>
+              <a href="/admin/content/businesses" class="btn btn--outline">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

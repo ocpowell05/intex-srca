@@ -2,7 +2,8 @@
  * FILE: controllers/home.controller.js — PAGE 2: Home
  *
  * BUILT: showHome (with the impact numbers and Stories sections), renderHome (also used for Page 6
- *        previews), showStory, sendStoryPhoto
+ *        previews of the 'home' and 'results' content), showStory, renderStory (also used for Page 6 story
+ *        previews), sendStoryPhoto
  * FUNCTIONS TO BUILD: showPillar, showMap, mapData
  *   - Page text is the PUBLISHED version from Site content (services/versioning.service.js,
  *     fields in config/contentSections.js); it falls back to the default text without a database
@@ -11,7 +12,8 @@
  * Stories and their photos come from models/story.model.js, which only returns published stories with
  * valid consent and photos that pass the website consent rule (Page 7).
  * The impact numbers are the organization-wide headline results (models/result.model.js), which Page 10
- * calculates from approved field reports only; each shows its as-of date.
+ * calculates from approved field reports only; each shows its as-of date. Their heading, note and labels
+ * are the published 'results' content (Page 6); staff can hide or rename a number but never change it.
  *
  * MODELS: content, organization, pillar, story, photo, consent, result, fieldEntry, business
  * VIEWS: views/public/home/*
@@ -56,12 +58,14 @@ async function withFiles(story) {
 
 // Organization-wide results in the order Page 10 lists them, formatted for the public: whole numbers,
 // revenue in SBD without cents. Numbers that are zero are left out rather than shown as "0".
-async function loadImpact() {
+// resultsText: the published 'results' content. A metric staff turned off (metric_<key>.show 'no') is left
+// out; the others use their Site content label (or the built-in one if it has none).
+async function loadImpact(resultsText) {
   const rows = await Result.getOrganizationWide();
   return METRICS.map((m) => rows.find((r) => r.metric_key === m.key))
-    .filter((r) => r && Number(r.value) > 0)
+    .filter((r) => r && Number(r.value) > 0 && resultsText[`metric_${r.metric_key}`]?.show !== 'no')
     .map((r) => ({
-      label: r.label,
+      label: resultsText[`metric_${r.metric_key}`]?.label || r.label,
       value: `${r.unit === 'SBD' ? 'SBD ' : ''}${Math.round(Number(r.value)).toLocaleString('en-AU')}`,
       asOf: fmt.calendarDate(r.as_of_date),
     }));
@@ -69,7 +73,9 @@ async function loadImpact() {
 
 // Renders the home page with the given text. Used for the public page (published text) and by
 // controllers/cms.controller.js for staff previews (a draft's text plus `preview` for the banner).
-async function renderHome(req, res, { content, preview = null }) {
+// results: the impact strip's words ('results' content); the published version unless a preview passes a draft.
+async function renderHome(req, res, { content, results = null, preview = null }) {
+  const resultsText = results || await getPublishedPage('results');
   // Public pages render without a database: each section falls back to empty (impact is then hidden).
   let stories = [];
   let impact = [];
@@ -79,7 +85,7 @@ async function renderHome(req, res, { content, preview = null }) {
     console.error('Home page: could not load stories:', err.message);
   }
   try {
-    impact = await loadImpact();
+    impact = await loadImpact(resultsText);
   } catch (err) {
     console.error('Home page: could not load results:', err.message);
   }
@@ -87,6 +93,7 @@ async function renderHome(req, res, { content, preview = null }) {
     title: `${SITE}: Rising Together, Caring Forever`,
     description: 'Solomon Rise and Care Association helps families in the Solomon Islands through education support, home repairs, clean water and humanitarian aid.',
     content,
+    resultsText,
     preview,
     pillars: PILLARS,
     projects: SAMPLE_PROJECTS,
@@ -100,17 +107,25 @@ async function showHome(req, res) {
   await renderHome(req, res, { content: await getPublishedPage('home') });
 }
 
-async function showStory(req, res) {
-  const found = await storyModel.getPublicBySlug(req.params.slug);
-  if (!found) return res.status(404).render('errors/404', { title: `Page not found | ${SITE}` });
-  const story = await withFiles(found);
+// Renders one story. story: { title, body, pillar_key, project_name, project_province, published_at,
+// photos [{ id, src, caption, alt_text }] }. Used by the public page and by Page 6 previews, whose photo
+// src points at the staff-only image route (the draft's photos aren't public yet).
+function renderStory(req, res, { story, preview = null }) {
   res.render('public/home/story', {
     title: `${story.title} | ${SITE}`,
     description: excerpt(story.body),
     pillar: PILLARS.find((p) => p.key === story.pillar_key),
     story: { ...story, paragraphs: paragraphs(story.body) },
+    preview,
     fmt,
   });
+}
+
+async function showStory(req, res) {
+  const found = await storyModel.getPublicBySlug(req.params.slug);
+  if (!found) return res.status(404).render('errors/404', { title: `Page not found | ${SITE}` });
+  const story = await withFiles(found);
+  renderStory(req, res, { story: { ...story, photos: story.photos.map((p) => ({ ...p, src: `/stories/photos/${p.id}` })) } });
 }
 
 // Sends a story photo to anyone, but only while the story is public and the photo's consent is valid.
@@ -122,4 +137,4 @@ async function sendStoryPhoto(req, res) {
   sendPhoto(res, photo, () => res.status(404).render('errors/404', { title: `Page not found | ${SITE}` }));
 }
 
-module.exports = { showHome, renderHome, showStory, sendStoryPhoto };
+module.exports = { showHome, renderHome, showStory, renderStory, sendStoryPhoto };

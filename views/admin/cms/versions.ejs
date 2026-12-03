@@ -1,11 +1,12 @@
 <%#
   VIEW: views/admin/cms/versions.ejs
   PAGE: 6 — Site Management (editors and admins)
-  PURPOSE: Every saved version of a page, newest first: who saved it and when, what changed from the
+  PURPOSE: Every saved version of a page or business profile, newest first: who saved it and when, what changed from the
            version before, which one is live. Preview any version; restore copies it into a new draft.
-  DATA / LINKS: controllers/cms.controller.js showVersions / restore
-    pageKey, page, fmt
-    versions [{ id, version_number, created_at, author_name, published_at, publisher_name,
+  DATA / LINKS: controllers/cms.controller.js and cmsBusiness.controller.js showVersions / restore
+    baseUrl (e.g. /admin/content/home), itemLabel (e.g. 'Home page'), originalLabel (who version 1 is
+    credited to when no one saved it), fmt
+    versions [{ id, version_number, created_at, author_name, published_at, publisher_name, discarded_at, discarder_name,
                 restored_from_number, changes: [label] | null (first version), isLatest, isLive }]
 %>
 <% const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls }); -%>
@@ -23,12 +24,12 @@
       <%- include('../../partials/adminTopbar') %>
 
       <main id="main" class="admin-content">
-        <a href="/admin/content/<%= pageKey %>/edit" class="crm-back"><%- icon('chevron-left') %><%= page.label %></a>
+        <a href="<%= baseUrl %>/edit" class="crm-back"><%- icon('chevron-left') %><%= itemLabel %></a>
 
         <header class="page-header">
           <div>
             <p class="eyebrow">Site content</p>
-            <h1 class="page-header__title"><%= page.label %>: history</h1>
+            <h1 class="page-header__title"><%= itemLabel %>: history</h1>
             <p class="page-header__subtitle">Every saved version is kept. Restoring an old version copies it into a new draft; it isn&rsquo;t live until someone publishes it.</p>
           </div>
         </header>
@@ -53,13 +54,15 @@
                     <span class="data-table__primary">Version <%= v.version_number %></span>
                     <% if (v.isLive) { %><span class="status-pill"><span class="dot"></span>Live</span><% } %>
                     <% if (v.isLatest && !v.isLive) { %><span class="status-pill status-pill--warning"><span class="dot"></span>Latest draft</span><% } %>
+                    <% if (v.discarded_at) { %><span class="status-pill status-pill--muted"><span class="dot"></span>Discarded</span><% } %>
                   </td>
                   <td class="data-table__nowrap">
                     <%= fmt.dateTime(v.created_at) %>
-                    <span class="data-table__secondary"><%= v.author_name || (v.version_number === 1 ? 'Original site text' : 'A removed account') %></span>
+                    <span class="data-table__secondary"><%= v.author_name || (v.version_number === 1 ? originalLabel : 'A removed account') %></span>
                   </td>
                   <td>
                     <% if (v.restored_from_number) { %><p class="cms-change-note">Restored from version <%= v.restored_from_number %></p><% } %>
+                    <% if (v.discarded_at) { %><p class="cms-change-note cms-change-note--muted">Discarded <%= fmt.dateTime(v.discarded_at) %><%= v.discarder_name ? ` by ${v.discarder_name}` : '' %>, never published</p><% } %>
                     <% if (v.changes === null) { %>
                       <span class="data-table__secondary">First version</span>
                     <% } else if (v.changes.length === 0) { %>
@@ -73,15 +76,15 @@
                   <td class="data-table__nowrap">
                     <% if (v.published_at) { %>
                       <%= fmt.dateTime(v.published_at) %>
-                      <span class="data-table__secondary"><%= v.publisher_name || (v.version_number === 1 ? 'Original site text' : 'A removed account') %></span>
+                      <span class="data-table__secondary"><%= v.publisher_name || (v.version_number === 1 ? originalLabel : 'A removed account') %></span>
                     <% } else { %>
                       <span class="data-table__secondary">Never</span>
                     <% } %>
                   </td>
                   <td class="data-table__nowrap cms-actions">
-                    <a class="text-link" href="/admin/content/<%= pageKey %>/preview?version=<%= v.id %>">Preview<span class="visually-hidden"> version <%= v.version_number %></span></a>
+                    <a class="text-link" href="<%= baseUrl %>/preview?version=<%= v.id %>">Preview<span class="visually-hidden"> version <%= v.version_number %></span></a>
                     <% if (!v.isLatest) { %>
-                      <form method="post" action="/admin/content/<%= pageKey %>/versions/<%= v.id %>/restore" data-confirm="Copy version <%= v.version_number %> into a new draft? The public site won’t change until it’s published.">
+                      <form method="post" action="<%= baseUrl %>/versions/<%= v.id %>/restore" data-confirm="Copy version <%= v.version_number %> into a new draft? The public site won’t change until it’s published.">
                         <button type="submit" class="btn btn--outline btn--sm">Restore<span class="visually-hidden"> version <%= v.version_number %></span></button>
                       </form>
                     <% } %>

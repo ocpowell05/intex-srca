@@ -13,17 +13,41 @@
  *           the database is unavailable or a field is missing (e.g. a field added after a version was
  *           saved), so a page always has something to show.
  *
- * FIELD TYPES (both plain text; whitespace and line breaks collapse to single spaces, and views print
- *              them with <%= %>, so typed HTML shows as text):
+ * FIELD TYPES (line and text are plain text; whitespace and line breaks collapse to single spaces, and
+ *              views print them with <%= %>, so typed HTML shows as text):
  *   line   one-line input
  *   text   a few sentences, shown as one paragraph (textarea in the form)
+ *   toggle a checkbox, stored as 'yes' or 'no' (default is one of those). Never empty, no length limit.
  *
  * ADDING A FIELD: add it here with a default, use content.<section>.<field> in the view.
+ *
+ * RESULTS ('results'): which impact numbers the home page shows, and their words. The numbers themselves
+ *          always come from headline_results (approved field reports, Page 10) and can't be typed in here.
+ *          Each metric has a section 'metric_<key>' { show, label }, where <key> is a metric key in
+ *          services/resultsCalculator.service.js METRICS (see METRIC_SECTIONS below).
  * ADDING A PAGE: add it here, then give controllers/cms.controller.js a preview renderer for it.
  *
  * USED BY: services/versioning.service.js, controllers/cms.controller.js, the public controllers,
  *          db/seeds/08_site_content.js
  */
+
+// Impact numbers on the home page: one section per organization-wide metric (resultsCalculator METRICS),
+// in the order the strip shows them. what: how the number is counted, shown to staff as a hint.
+const METRIC_SECTIONS = [
+  { key: 'people_served', label: 'People served', what: 'The total of "people served" on every approved report.' },
+  { key: 'site_visits', label: 'Site visits', what: 'The number of approved site visit reports.' },
+  { key: 'businesses_supported', label: 'Businesses supported', what: 'Businesses with at least one approved report.' },
+  { key: 'jobs_created', label: 'Jobs at supported businesses', what: 'Employees at each supported business, from its latest approved monthly figures, added together.' },
+  { key: 'revenue_generated', label: 'Revenue generated', what: 'Monthly revenue of supported businesses, added up. Shown in SBD.' },
+].map((m) => ({
+  key: `metric_${m.key}`,
+  label: `Number: ${m.label}`,
+  hint: `${m.what} The number itself can't be changed here. Even when ticked, it stays hidden while it's zero.`,
+  fields: [
+    { key: 'show', label: 'Show this number on the home page', type: 'toggle', default: 'yes' },
+    { key: 'label', label: 'Label above the number', type: 'line', maxLength: 50, default: m.label },
+  ],
+}));
 
 const PAGES = {
   home: {
@@ -81,6 +105,275 @@ const PAGES = {
       },
     ],
   },
+
+  about: {
+    label: 'About page',
+    path: '/about',
+    summary: 'Who SRCA is: the founders, what we do, how we work, our values and our team.',
+    sections: [
+      {
+        key: 'hero',
+        label: 'Top banner',
+        hint: 'The heading and introduction at the top of the page.',
+        fields: [
+          { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'About us' },
+          { key: 'title', label: 'Main heading', type: 'line', maxLength: 120, default: 'Bridging the gap between need and opportunity.' },
+          { key: 'lead', label: 'Introduction', type: 'text', maxLength: 400, rows: 3, default: 'Solomon Rise and Care Association is a registered charitable trust in Honiara. We help families in the Solomon Islands live with dignity, faith and self-reliance, one family at a time.' },
+        ],
+      },
+      {
+        key: 'founders',
+        label: 'Our founders',
+        hint: 'Next to the founders’ photo. The photo stays the same.',
+        fields: [
+          { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'Our founders' },
+          { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'Corey and Janis Lindley' },
+          { key: 'caption', label: 'Photo caption', type: 'text', maxLength: 200, rows: 2, default: 'Corey and Janis with a family and neighborhood children at a newly installed water tank.' },
+          { key: 'p1', label: 'First paragraph (larger text)', type: 'text', maxLength: 800, rows: 5, default: 'Corey and Janis Lindley have spent decades helping families around the world build lives of dignity and self-reliance. Together, and with the support of local Solomon Islander citizens, they founded and continue to fund Solomon Rise & Care Association (SRCA) to solve the complex set of humanitarian issues they observed while living in the Solomon Islands on an 18-month mission for The Church of Jesus Christ of Latter-day Saints.' },
+          { key: 'p2', label: 'Second paragraph', type: 'text', maxLength: 800, rows: 5, default: 'Corey built his career scaling multiple billion-dollar businesses in the wellness industry, including Nu Skin Enterprises (NYSE: NUS), where he was CFO, and doTERRA International, where he served as both CFO and CEO. Janis previously founded and supports several charities, including Bridle Up Hope Mapleton, an equine therapy non-profit that blends the healing power of connecting with horses with the proven principles of The 7 Habits® to create life-changing experiences for girls and women.' },
+          { key: 'p3', label: 'Third paragraph', type: 'text', maxLength: 600, rows: 4, default: 'They love the people in the Solomon Islands and know that God loves them too. They feel a deep sense of stewardship over the resources that God has blessed them with and are committed to using a portion of those resources to help uplift communities in the Solomon Islands.' },
+          { key: 'p4', label: 'Fourth paragraph', type: 'text', maxLength: 400, rows: 3, default: 'Corey and Janis have 8 children and 31 grandchildren, and they enjoy running, horse riding, golf, and spending time with their family.' },
+        ],
+      },
+      {
+        key: 'work',
+        label: 'What we do',
+        hint: 'The heading and introduction above the four photo cards.',
+        fields: [
+          { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'What we do' },
+          { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'Serving vulnerable families and communities' },
+          { key: 'lead', label: 'Introduction', type: 'text', maxLength: 300, rows: 3, default: 'We also give humanitarian aid during emergencies and disasters, working with The Church of Jesus Christ of Latter-day Saints and charitable donors.' },
+        ],
+      },
+      {
+        key: 'work_education',
+        label: 'Card: Education support',
+        hint: 'The first photo card under "What we do". The photo stays the same.',
+        fields: [
+          { key: 'title', label: 'Card heading', type: 'line', maxLength: 50, default: 'Education support' },
+          { key: 'body', label: 'Card text', type: 'text', maxLength: 200, rows: 2, default: 'Tuition, uniforms and books for children and youth from nursery to Form 7, plus mentoring for students.' },
+        ],
+      },
+      {
+        key: 'work_housing',
+        label: 'Card: Safe homes',
+        hint: 'The second photo card under "What we do".',
+        fields: [
+          { key: 'title', label: 'Card heading', type: 'line', maxLength: 50, default: 'Safe homes' },
+          { key: 'body', label: 'Card text', type: 'text', maxLength: 200, rows: 2, default: 'Repairs that turn shelters into safe, dignified homes for widows, the elderly and single parents.' },
+        ],
+      },
+      {
+        key: 'work_water',
+        label: 'Card: Clean water',
+        hint: 'The third photo card under "What we do".',
+        fields: [
+          { key: 'title', label: 'Card heading', type: 'line', maxLength: 50, default: 'Clean water' },
+          { key: 'body', label: 'Card text', type: 'text', maxLength: 200, rows: 2, default: 'Water tanks, washing sinks and sanitation so families have safe water close to home.' },
+        ],
+      },
+      {
+        key: 'work_jobs',
+        label: 'Card: Local jobs',
+        hint: 'The fourth photo card under "What we do".',
+        fields: [
+          { key: 'title', label: 'Card heading', type: 'line', maxLength: 50, default: 'Local jobs' },
+          { key: 'body', label: 'Card text', type: 'text', maxLength: 200, rows: 2, default: 'We hire local Church members to work on our projects, so the work provides both an income and a chance to serve.' },
+        ],
+      },
+      {
+        key: 'how',
+        label: 'How we work',
+        hint: 'Next to the village photo. The "See how we use what we receive" link stays the same.',
+        fields: [
+          { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'How we work' },
+          { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'Guided by faith, accountable to donors' },
+          { key: 'p1', label: 'First paragraph (larger text)', type: 'text', maxLength: 600, rows: 4, default: 'Leaders and volunteers in local congregations know the families in their area, and they help us find those most in need. Most of the families we serve are members of The Church of Jesus Christ of Latter-day Saints, and we also help neighbors in the wider community when local Church leaders ask us to.' },
+          { key: 'p2', label: 'Second paragraph', type: 'text', maxLength: 600, rows: 4, default: 'A committee guides decisions in consultation with donors and partners. Our funding comes mainly from the Lindley family, with support from other donors. We report to donors and authorities every month, and every expense is reviewed and approved.' },
+          { key: 'caption', label: 'Photo caption', type: 'text', maxLength: 200, rows: 2, default: 'Corey and Janis with a village community.' },
+        ],
+      },
+      {
+        key: 'values',
+        label: 'Our values',
+        hint: 'The list of five values under "How we work".',
+        fields: [
+          { key: 'heading', label: 'Heading', type: 'line', maxLength: 60, default: 'Our values' },
+          { key: 'v1_name', label: 'Value 1', type: 'line', maxLength: 40, default: 'Faith in action' },
+          { key: 'v1_body', label: 'Value 1 meaning', type: 'line', maxLength: 150, default: 'Our faith in Jesus Christ moves us to serve others.' },
+          { key: 'v2_name', label: 'Value 2', type: 'line', maxLength: 40, default: 'Compassion' },
+          { key: 'v2_body', label: 'Value 2 meaning', type: 'line', maxLength: 150, default: 'We listen with empathy and act with respect.' },
+          { key: 'v3_name', label: 'Value 3', type: 'line', maxLength: 40, default: 'Integrity' },
+          { key: 'v3_body', label: 'Value 3 meaning', type: 'line', maxLength: 150, default: 'Honesty and accountability guide all decisions.' },
+          { key: 'v4_name', label: 'Value 4', type: 'line', maxLength: 40, default: 'Self-reliance' },
+          { key: 'v4_body', label: 'Value 4 meaning', type: 'line', maxLength: 150, default: 'We build capacity for families to sustain their own progress.' },
+          { key: 'v5_name', label: 'Value 5', type: 'line', maxLength: 40, default: 'Family-centred support' },
+          { key: 'v5_body', label: 'Value 5 meaning', type: 'line', maxLength: 150, default: 'Strong families are the foundation of strong communities.' },
+        ],
+      },
+      {
+        key: 'team',
+        label: 'Our team',
+        hint: 'Above the team photo. The photo stays the same.',
+        fields: [
+          { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'Our team' },
+          { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'The people behind the work' },
+          { key: 'lead', label: 'Introduction', type: 'text', maxLength: 300, rows: 3, default: 'Our Honiara staff plan projects, work with local congregations to reach families, and keep the records behind our monthly reports.' },
+          { key: 'caption', label: 'Photo caption', type: 'text', maxLength: 200, rows: 2, default: 'Our team at the SRCA office in Honiara.' },
+        ],
+      },
+      {
+        key: 'cta',
+        label: 'Closing invitation',
+        hint: 'The box at the bottom of the page. The "Get Involved" button stays the same.',
+        fields: [
+          { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'Help a family rise.' },
+          { key: 'body', label: 'Paragraph', type: 'text', maxLength: 300, rows: 3, default: "Give, volunteer, partner or sponsor a project. Tell us how you'd like to help and our team will reach out." },
+        ],
+      },
+    ],
+  },
+
+  involved: {
+    label: 'Get Involved page',
+    path: '/get-involved',
+    summary: 'Where help goes and how to reach out. The inquiry form itself stays the same.',
+    sections: [
+      {
+        key: 'hero',
+        label: 'Top banner',
+        hint: 'The heading and introduction at the top of the page. The two buttons stay the same.',
+        fields: [
+          { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'Get involved' },
+          { key: 'title', label: 'Main heading', type: 'line', maxLength: 120, default: 'Help meet real needs across the Solomon Islands.' },
+          { key: 'lead', label: 'Introduction', type: 'text', maxLength: 400, rows: 3, default: "Give, volunteer, partner or sponsor a project. Tell us how you'd like to help and our team will reach out to find the right fit." },
+        ],
+      },
+      {
+        key: 'needs',
+        label: 'Where your help goes',
+        hint: 'The heading and introduction above the three cards.',
+        fields: [
+          { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'Where your help goes' },
+          { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'What your support makes possible' },
+          { key: 'lead', label: 'Introduction', type: 'text', maxLength: 500, rows: 4, default: 'Leaders and volunteers in local congregations know the families in their area and help us reach those who need it most. Most of the families we serve are members of The Church of Jesus Christ of Latter-day Saints, and we also help neighbors in the wider community when local Church leaders ask us to.' },
+        ],
+      },
+      {
+        key: 'need_education',
+        label: 'Card: Education',
+        hint: 'The Education card. Its label, colour and "Help with" link stay the same.',
+        fields: [
+          { key: 'title', label: 'Card heading', type: 'line', maxLength: 60, default: 'Keeping children in school' },
+          { key: 'body', label: 'Card text', type: 'text', maxLength: 300, rows: 3, default: 'We pay tuition and provide uniforms and books, so children from families without a steady income can keep learning from nursery through Form 7.' },
+          { key: 'help1', label: 'Way to help 1', type: 'line', maxLength: 80, default: "Sponsor a student's tuition" },
+          { key: 'help2', label: 'Way to help 2', type: 'line', maxLength: 80, default: 'Fund uniforms, books and supplies' },
+          { key: 'help3', label: 'Way to help 3', type: 'line', maxLength: 80, default: 'Mentor a student' },
+        ],
+      },
+      {
+        key: 'need_basic_needs',
+        label: 'Card: Basic needs',
+        hint: 'The safe homes and clean water card.',
+        fields: [
+          { key: 'title', label: 'Card heading', type: 'line', maxLength: 60, default: 'Safe homes and clean water' },
+          { key: 'body', label: 'Card text', type: 'text', maxLength: 300, rows: 3, default: 'We repair homes for widows, elderly people and single parents, and install water tanks and washing sinks so families have safe water close to home.' },
+          { key: 'help1', label: 'Way to help 1', type: 'line', maxLength: 80, default: 'Fund a water tank or washing sink' },
+          { key: 'help2', label: 'Way to help 2', type: 'line', maxLength: 80, default: 'Support a home repair for a vulnerable family' },
+          { key: 'help3', label: 'Way to help 3', type: 'line', maxLength: 80, default: 'Give to emergency relief after disasters' },
+        ],
+      },
+      {
+        key: 'need_jobs',
+        label: 'Card: Jobs',
+        hint: 'The paid work card.',
+        fields: [
+          { key: 'title', label: 'Card heading', type: 'line', maxLength: 60, default: 'Paid work that lasts' },
+          { key: 'body', label: 'Card text', type: 'text', maxLength: 300, rows: 3, default: 'Our projects hire local workers, so families earn a steady income and build skills to provide for themselves.' },
+          { key: 'help1', label: 'Way to help 1', type: 'line', maxLength: 80, default: 'Fund paid work on SRCA projects' },
+          { key: 'help2', label: 'Way to help 2', type: 'line', maxLength: 80, default: 'Share your skills or training' },
+          { key: 'help3', label: 'Way to help 3', type: 'line', maxLength: 80, default: 'Help build long-term funding' },
+        ],
+      },
+      {
+        key: 'inquiry',
+        label: 'Reach out',
+        hint: 'Next to the inquiry form. The form, its questions and its thank-you message stay the same.',
+        fields: [
+          { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'Reach out' },
+          { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: "Tell us how you'd like to help" },
+          { key: 'lead', label: 'Introduction', type: 'text', maxLength: 300, rows: 2, default: 'Share a few details and a member of our team will contact you.' },
+          { key: 'steps_heading', label: 'Steps heading', type: 'line', maxLength: 60, default: 'What happens next' },
+          { key: 'step1_title', label: 'Step 1 (bold part)', type: 'line', maxLength: 60, default: 'We read every message.' },
+          { key: 'step1_body', label: 'Step 1 (rest)', type: 'line', maxLength: 150, default: 'Your details go straight to our team.' },
+          { key: 'step2_title', label: 'Step 2 (bold part)', type: 'line', maxLength: 60, default: 'We reach out.' },
+          { key: 'step2_body', label: 'Step 2 (rest)', type: 'line', maxLength: 150, default: 'Someone from SRCA contacts you by email or phone.' },
+          { key: 'step3_title', label: 'Step 3 (bold part)', type: 'line', maxLength: 60, default: 'We find the right fit.' },
+          { key: 'step3_body', label: 'Step 3 (rest)', type: 'line', maxLength: 150, default: 'Together we match your help to a current need.' },
+        ],
+      },
+    ],
+  },
+
+  transparency: {
+    label: 'Transparency page',
+    path: '/transparency',
+    summary: 'The top of the page and the words around the business profiles. Each business is edited under Business profiles.',
+    sections: [
+      {
+        key: 'hero',
+        label: 'Top banner',
+        hint: 'The heading and introduction at the top of the page. The two buttons stay the same.',
+        fields: [
+          { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'Transparency' },
+          { key: 'title', label: 'Main heading', type: 'line', maxLength: 120, default: 'See what your support builds, and where every dollar goes.' },
+          { key: 'lead', label: 'Introduction', type: 'text', maxLength: 400, rows: 3, default: 'We share how our businesses are growing, how we spend what we receive, and the documents that govern how we work.' },
+        ],
+      },
+      {
+        key: 'businesses',
+        label: 'Our businesses',
+        hint: 'The heading above the business cards.',
+        fields: [
+          { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'Our businesses' },
+          { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'Local businesses built to last' },
+          { key: 'lead', label: 'Introduction', type: 'text', maxLength: 300, rows: 3, default: 'Each business starts with SRCA support and works toward covering its own costs, so jobs stay in the community.' },
+          { key: 'empty', label: 'Message when no businesses are shown', type: 'text', maxLength: 200, rows: 2, default: 'Our business profiles will be listed here soon.' },
+        ],
+      },
+      {
+        key: 'card',
+        label: 'Business card labels',
+        hint: 'The labels on every business card. The figures come only from approved field reports and can’t be changed here.',
+        fields: [
+          { key: 'employed', label: 'Employees label', type: 'line', maxLength: 40, default: 'People employed' },
+          { key: 'started', label: 'Start date label', type: 'line', maxLength: 40, default: 'Started' },
+          { key: 'progress', label: 'Progress bar label', type: 'line', maxLength: 60, default: 'Progress toward self-sustaining' },
+          { key: 'not_reported', label: 'When no employee figure has been reported', type: 'line', maxLength: 40, default: 'Not reported yet' },
+          { key: 'no_figures', label: 'When no progress figure has been reported', type: 'line', maxLength: 40, default: 'No figures yet' },
+          { key: 'asof', label: 'Note after the date of the figures', type: 'line', maxLength: 100, default: 'from approved field reports.' },
+        ],
+      },
+    ],
+  },
+
+  results: {
+    label: 'Impact numbers',
+    path: '/',
+    summary: 'The words around the impact numbers on the home page. The numbers come only from approved field reports.',
+    sections: [
+      {
+        key: 'strip',
+        label: 'Impact strip',
+        hint: 'The band of numbers below "Who we are" on the home page. It only appears once approved field reports have given a number above zero.',
+        fields: [
+          { key: 'heading', label: 'Heading', type: 'line', maxLength: 60, default: 'Our impact so far' },
+          { key: 'note', label: 'Note under the numbers', type: 'text', maxLength: 200, rows: 2, default: 'Counted only from field reports our staff have checked and approved.' },
+        ],
+      },
+      ...METRIC_SECTIONS,
+    ],
+  },
 };
 
 const pageKeys = Object.keys(PAGES);
@@ -121,6 +414,7 @@ function withDefaults(pageKey, body) {
 }
 
 // Reads a submitted form into { values (body shape), errors { inputName: message } }.
+// A toggle is 'yes' when its checkbox was ticked (browsers send nothing for an unticked box).
 function readForm(pageKey, formBody) {
   const values = {};
   const errors = {};
@@ -128,6 +422,10 @@ function readForm(pageKey, formBody) {
     values[s.key] = {};
     for (const f of s.fields) {
       const name = inputName(s, f);
+      if (f.type === 'toggle') {
+        values[s.key][f.key] = formBody?.[name] === 'yes' ? 'yes' : 'no';
+        continue;
+      }
       const text = cleanText(formBody?.[name]);
       values[s.key][f.key] = text;
       if (!text) errors[name] = 'This can’t be empty.';
@@ -143,7 +441,12 @@ function changedFields(pageKey, before, after) {
   const b = withDefaults(pageKey, after);
   const out = [];
   for (const s of getPage(pageKey).sections) {
-    for (const f of s.fields) if (a[s.key][f.key] !== b[s.key][f.key]) out.push(`${s.label}: ${f.label}`);
+    for (const f of s.fields) {
+      if (a[s.key][f.key] === b[s.key][f.key]) continue;
+      // A toggle says which way it went, e.g. "Number: Site visits: hidden".
+      if (f.type === 'toggle') out.push(`${s.label}: ${b[s.key][f.key] === 'yes' ? 'shown' : 'hidden'}`);
+      else out.push(`${s.label}: ${f.label}`);
+    }
   }
   return out;
 }

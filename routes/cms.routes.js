@@ -11,16 +11,37 @@
  *   POST /admin/content/:page/publish                    → make the latest version live (editor+)
  *   GET  /admin/content/:page/versions                   → version history with what changed (editor+)
  *   POST /admin/content/:page/versions/:versionId/restore → copy an old version into a new draft (editor+)
+ *   POST /admin/content/:page/discard                    → drop unpublished drafts, back to the live version (editor+)
+ *
+ * BUSINESS PROFILES (all editor+; registered before /:page so "businesses" is never read as a page key):
+ *   GET  /admin/content/businesses                        → every business and its status
+ *   GET  /admin/content/businesses/new                    → add a business (saved hidden, as draft version 1)
+ *   POST /admin/content/businesses                        → create it
+ *   GET  /admin/content/businesses/:id/edit               → the profile fields
+ *   POST /admin/content/businesses/:id                    → save a new draft version
+ *   GET  /admin/content/businesses/:id/preview?version=ID → the Transparency page with that version
+ *   POST /admin/content/businesses/:id/publish            → copy the latest version into the live row
+ *   GET  /admin/content/businesses/:id/versions           → history
+ *   POST /admin/content/businesses/:id/versions/:versionId/restore → copy an old version into a new draft
+ *   POST /admin/content/businesses/:id/discard            → drop unpublished drafts, back to the live version
+ *
+ * STORIES (all editor+; same shape as business profiles, under /admin/content/stories):
+ *   GET  /admin/content/stories, /stories/new, /stories/:id/edit, /stories/:id/preview, /stories/:id/versions
+ *   POST /admin/content/stories, /stories/:id, /stories/:id/publish, /stories/:id/versions/:versionId/restore,
+ *        /stories/:id/discard
+ *   Publishing refuses a story shown on the website unless its consent and photos pass the consent rule.
  *
  * :page is a key from config/contentSections.js (e.g. 'home'); anything else is a 404.
  *
- * HANDLER: controllers/cms.controller.js
+ * HANDLERS: controllers/cms.controller.js, cmsBusiness.controller.js, cmsStory.controller.js
  * SERVICES: services/versioning.service.js
- * PUBLISHES TO: Pages 2, 3, 4
+ * PUBLISHES TO: Pages 2 (incl. stories), 3, 4 and About
  */
 
 const express = require('express');
 const cms = require('../controllers/cms.controller');
+const biz = require('../controllers/cmsBusiness.controller');
+const stories = require('../controllers/cmsStory.controller');
 const { loadNavCounts } = require('../controllers/crm.controller');
 const { ANY_STAFF, CAN_EDIT } = require('../middleware/auth');
 
@@ -29,11 +50,35 @@ const router = express.Router();
 router.use(ANY_STAFF, loadNavCounts);
 
 router.get('/', cms.showList);
+
+router.get('/businesses', CAN_EDIT, biz.showList);
+router.get('/businesses/new', CAN_EDIT, biz.showNew);
+router.post('/businesses', CAN_EDIT, biz.createBusiness);
+router.get('/businesses/:id/edit', CAN_EDIT, biz.showEdit);
+router.post('/businesses/:id', CAN_EDIT, biz.saveDraft);
+router.get('/businesses/:id/preview', CAN_EDIT, biz.preview);
+router.post('/businesses/:id/publish', CAN_EDIT, biz.publish);
+router.get('/businesses/:id/versions', CAN_EDIT, biz.showVersions);
+router.post('/businesses/:id/versions/:versionId/restore', CAN_EDIT, biz.restore);
+router.post('/businesses/:id/discard', CAN_EDIT, biz.discard);
+
+router.get('/stories', CAN_EDIT, stories.showList);
+router.get('/stories/new', CAN_EDIT, stories.showNew);
+router.post('/stories', CAN_EDIT, stories.createStory);
+router.get('/stories/:id/edit', CAN_EDIT, stories.showEdit);
+router.post('/stories/:id', CAN_EDIT, stories.saveDraft);
+router.get('/stories/:id/preview', CAN_EDIT, stories.preview);
+router.post('/stories/:id/publish', CAN_EDIT, stories.publish);
+router.get('/stories/:id/versions', CAN_EDIT, stories.showVersions);
+router.post('/stories/:id/versions/:versionId/restore', CAN_EDIT, stories.restore);
+router.post('/stories/:id/discard', CAN_EDIT, stories.discard);
+
 router.get('/:page/edit', CAN_EDIT, cms.showEdit);
 router.post('/:page', CAN_EDIT, cms.saveDraft);
 router.get('/:page/preview', CAN_EDIT, cms.preview);
 router.post('/:page/publish', CAN_EDIT, cms.publish);
 router.get('/:page/versions', CAN_EDIT, cms.showVersions);
 router.post('/:page/versions/:versionId/restore', CAN_EDIT, cms.restore);
+router.post('/:page/discard', CAN_EDIT, cms.discard);
 
 module.exports = router;

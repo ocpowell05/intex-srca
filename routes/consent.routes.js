@@ -20,7 +20,7 @@
  *   POST /admin/consent/photos/:id/reinstate
  *   POST /admin/consent/photos/:id/delete
  *
- * Stories (Page 6) will get the same routes under /admin/consent/stories/:id once the CMS exists.
+ * Stories pick one of these consents in Page 6 (/admin/content/stories); withdrawing it here hides the story too.
  *
  * HANDLER: controllers/consent.controller.js
  * AFFECTS: Pages 2, 3 (public display), Page 6 (publish check), Page 8 (field photos arrive

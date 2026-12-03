@@ -12,6 +12,7 @@
  *   statusOf(photo)             → one of PHOTO_CONSENT_STATUSES (config/constants.js) for staff pages
  *   whereUsableOnWebsite(q, t)  → the same rule as a query filter; public pages MUST use it for photos
  *   whereStoryUsableOnWebsite(q) → the consent half of the rule for stories (they always need a consent)
+ *   storyConsentStatus(consent) → statusOf for a story's consent (a story always features a person)
  *
  * Every consent change writes a consent_audit row (who, when, before/after), which survives deletes.
  * All queries use the shared Knex instance from config/db.js. Pass a transaction (trx) to run inside one.
@@ -39,6 +40,20 @@ function statusOf(p) {
   return 'ok';
 }
 const isUsable = (p) => PHOTO_CONSENT_STATUSES.find((s) => s.value === statusOf(p)).usable;
+
+/** Status of a story's consent (a consents row, or null), by the same rule as a photo that shows people. */
+function storyConsentStatus(c) {
+  return statusOf({
+    shows_people: true,
+    consent_id: c ? c.id : null,
+    c_withdrawn_at: c?.withdrawn_at,
+    c_subject_is_minor: c?.subject_is_minor,
+    c_relationship: c?.relationship,
+    c_guardian_name: c?.guardian_name,
+    c_guardian_consent_at: c?.guardian_consent_at,
+    c_scope: c?.scope,
+  });
+}
 
 // Subquery: the row's consent is not withdrawn, covers the website, and (for a child) has guardian consent.
 function usableConsent(table) {
@@ -109,6 +124,15 @@ function getById(id, trx = db) {
   return trx('consents as c').select('c.*', 'r.name as recorded_by_name', 'w.name as withdrawn_by_name')
     .leftJoin('users as r', 'r.id', 'c.recorded_by').leftJoin('users as w', 'w.id', 'c.withdrawn_by')
     .where('c.id', id).first();
+}
+
+/** Every consent with its status for a story, for the story form (withdrawn ones too, so an old choice still shows). */
+async function listForStories(trx = db) {
+  const rows = await trx('consents')
+    .select('id', 'subject_name', 'subject_is_minor', 'given_by_name', 'relationship', 'scope', 'given_at',
+      'guardian_name', 'guardian_consent_at', 'withdrawn_at')
+    .orderBy('subject_name').orderBy('id').limit(1000);
+  return rows.map((c) => ({ ...c, status: storyConsentStatus(c) }));
 }
 
 // Consents staff can attach to another photo of the same person (not withdrawn).
@@ -227,7 +251,7 @@ function getAudit(photoId, consentId) {
 
 module.exports = {
   WEBSITE_SCOPES, GUARDIAN_RELATIONSHIPS, statusOf, isUsable, whereUsableOnWebsite, whereStoryUsableOnWebsite,
-  listPhotos, getPhoto, photosWithConsent,
-  getById, listActive, createForPhoto, linkToPhoto, update, withdraw, reinstate,
+  storyConsentStatus, listPhotos, getPhoto, photosWithConsent,
+  getById, listActive, listForStories, createForPhoto, linkToPhoto, update, withdraw, reinstate,
   updatePhotoDetails, deletePhoto, getAudit,
 };

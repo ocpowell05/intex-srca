@@ -3,9 +3,11 @@
  *
  * TABLES: content_items (entity_type, entity_id, slug, status: draft|published, current_version_id,
  *         published_version_id, created_by), content_versions (content_item_id, version_number,
- *         body jsonb, author_id, created_at, published_at, published_by, restored_from_version_id)
- * PURPOSE: CMS storage with full version history. Versions are only ever inserted; the only update to
- *          a version is stamping published_at/published_by the first time it goes live.
+ *         body jsonb, author_id, created_at, published_at, published_by, restored_from_version_id,
+ *         discarded_at, discarded_by)
+ * PURPOSE: CMS storage with full version history. Versions are only ever inserted; the only updates to
+ *          a version are stamping published_at/published_by the first time it goes live, and
+ *          discarded_at/discarded_by when "Discard changes" drops it.
  * USED BY: services/versioning.service.js (the workflow), Page 6 (controllers/cms.controller.js)
  *
  * All queries use the shared Knex instance from config/db.js.
@@ -18,6 +20,11 @@ const VERSIONS = 'content_versions';
 
 function findPageBySlug(slug, trx = db) {
   return trx(ITEMS).where({ entity_type: 'page', slug }).first();
+}
+
+// The content item of a record, e.g. findByEntity('business', 3).
+function findByEntity(entityType, entityId, trx = db) {
+  return trx(ITEMS).where({ entity_type: entityType, entity_id: entityId }).first();
 }
 
 // Row lock for the rest of the transaction, so two saves or publishes of one item can't interleave.
@@ -63,15 +70,26 @@ function markVersionPublished(versionId, userId, trx = db) {
     .update({ published_at: trx.fn.now(), published_by: userId });
 }
 
-// Newest first, with who saved/published each one and which version it was restored from.
+// Marks every version newer than afterNumber that isn't discarded yet (the unpublished drafts).
+// Returns the version numbers it marked, ascending.
+async function markDiscardedAfter(itemId, afterNumber, userId, trx) {
+  const rows = await trx(VERSIONS)
+    .where({ content_item_id: itemId }).where('version_number', '>', afterNumber).whereNull('discarded_at')
+    .update({ discarded_at: trx.fn.now(), discarded_by: userId })
+    .returning('version_number');
+  return rows.map((r) => r.version_number).sort((a, b) => a - b);
+}
+
+// Newest first, with who saved/published/discarded each one and which version it was restored from.
 function listVersions(itemId, trx = db) {
   return trx(`${VERSIONS} as v`)
     .leftJoin('users as a', 'a.id', 'v.author_id')
     .leftJoin('users as p', 'p.id', 'v.published_by')
+    .leftJoin('users as d', 'd.id', 'v.discarded_by')
     .leftJoin(`${VERSIONS} as r`, 'r.id', 'v.restored_from_version_id')
     .where('v.content_item_id', itemId)
     .orderBy('v.version_number', 'desc')
-    .select('v.*', 'a.name as author_name', 'p.name as publisher_name', 'r.version_number as restored_from_number');
+    .select('v.*', 'a.name as author_name', 'p.name as publisher_name', 'd.name as discarder_name', 'r.version_number as restored_from_number');
 }
 
 // The live body of a page, or undefined if it has never been published.
@@ -97,7 +115,36 @@ function listPages(trx = db) {
     );
 }
 
+// The most recent saves across every page, business profile and story, newest first, for the "Recent
+// changes" table on the content list. Each row carries entity_type, the page slug or the record (entity_id,
+// business_name / story_title) and the body of the version before it (previous_body, null for version 1) so the
+// controller can say what changed.
+function listRecentVersions(limit, trx = db) {
+  return trx(`${VERSIONS} as v`)
+    .join(`${ITEMS} as i`, 'i.id', 'v.content_item_id')
+    .leftJoin(`${VERSIONS} as prev`, function joinPrevious() {
+      this.on('prev.content_item_id', 'v.content_item_id').andOn('prev.version_number', '=', trx.raw('v.version_number - 1'));
+    })
+    .leftJoin('users as a', 'a.id', 'v.author_id')
+    .leftJoin(`${VERSIONS} as r`, 'r.id', 'v.restored_from_version_id')
+    .leftJoin('businesses as b', function joinBusiness() {
+      this.on('b.id', 'i.entity_id').andOn('i.entity_type', '=', trx.raw('?', ['business']));
+    })
+    .leftJoin('stories as st', function joinStory() {
+      this.on('st.id', 'i.entity_id').andOn('i.entity_type', '=', trx.raw('?', ['story']));
+    })
+    .whereIn('i.entity_type', ['page', 'business', 'story'])
+    .orderBy([{ column: 'v.created_at', order: 'desc' }, { column: 'v.id', order: 'desc' }])
+    .limit(limit)
+    .select(
+      'v.id', 'v.version_number', 'v.body', 'v.created_at', 'v.published_at', 'i.slug', 'i.entity_type', 'i.entity_id',
+      'b.name as business_name', 'st.title as story_title',
+      'i.current_version_id', 'i.published_version_id', 'prev.body as previous_body',
+      'a.name as author_name', 'r.version_number as restored_from_number',
+    );
+}
+
 module.exports = {
-  findPageBySlug, lockById, createItem, updateItem, createVersion, getVersion, markVersionPublished,
-  listVersions, getPublishedPageBody, listPages,
+  findPageBySlug, findByEntity, lockById, createItem, updateItem, createVersion, getVersion, markVersionPublished, markDiscardedAfter,
+  listVersions, getPublishedPageBody, listPages, listRecentVersions,
 };

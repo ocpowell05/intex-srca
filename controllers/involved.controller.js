@@ -1,7 +1,7 @@
 /**
  * FILE: controllers/involved.controller.js — PAGE 4: Get Involved
  *
- * FUNCTIONS: showInvolved, submitInquiry
+ * FUNCTIONS: showInvolved, submitInquiry, renderInvolved (also used for Page 6 previews)
  * FUNCTIONS TO BUILD: listProjects, showProject, showApplyForm, submitApplication (university board;
  *                     public form, no login — the team is matched to a contact like an inquiry)
  *
@@ -16,8 +16,11 @@
  *               newsletter_opt_in, newsletter_opt_in_at }
  *   inquiries { contact_id, type, interest, pillar_key, message }
  *
+ * Page text is the PUBLISHED version from Site content (Page 6; fields in config/contentSections.js
+ * under 'involved'), falling back to the original text without a database. The form never changes.
+ *
  * MODELS: contact (via contactMatcher), inquiry, university, content
- * SERVICES: contactMatcher, formHelpers, email, triage (AI suggestions for staff, run after the redirect)
+ * SERVICES: contactMatcher, formHelpers, email, versioning, triage (AI suggestions for staff, run after the redirect)
  * VIEWS: views/public/involved/index.ejs (+ project board views when built)
  */
 
@@ -30,27 +33,13 @@ const { sendInquiryAutoReply, sendNewInquiryAlert } = require('../services/email
 const { runInBackground } = require('../services/triage.service');
 const { readValues, isOption, isEmail, isPhone, hasErrors } = require('../services/formHelpers');
 const { PILLARS, CONTACT_TYPES, INTERESTS } = require('../config/constants');
+const { getPublishedPage } = require('../services/versioning.service');
 
-// Based on the SRCA company profile. TODO: move to published content (Page 6) so staff can edit it.
+// The three "Where your help goes" cards: pillar (fixed) → content section with the card's text.
 const NEEDS = [
-  {
-    pillar: 'education',
-    title: 'Keeping children in school',
-    body: 'We pay tuition and provide uniforms and books, so children from families without a steady income can keep learning from nursery through Form 7.',
-    helps: ["Sponsor a student's tuition", 'Fund uniforms, books and supplies', 'Mentor a student'],
-  },
-  {
-    pillar: 'basic_needs',
-    title: 'Safe homes and clean water',
-    body: 'We repair homes for widows, elderly people and single parents, and install water tanks and washing sinks so families have safe water close to home.',
-    helps: ['Fund a water tank or washing sink', 'Support a home repair for a vulnerable family', 'Give to emergency relief after disasters'],
-  },
-  {
-    pillar: 'jobs',
-    title: 'Paid work that lasts',
-    body: 'Our projects hire local workers, so families earn a steady income and build skills to provide for themselves.',
-    helps: ['Fund paid work on SRCA projects', 'Share your skills or training', 'Help build long-term funding'],
-  },
+  { pillar: 'education', section: 'need_education' },
+  { pillar: 'basic_needs', section: 'need_basic_needs' },
+  { pillar: 'jobs', section: 'need_jobs' },
 ];
 
 // newsletter is the optional checkbox: 'yes' when ticked, '' otherwise.
@@ -104,12 +93,18 @@ function validate(values) {
   return errors;
 }
 
-function renderPage(res, { values = readValues({}, FIELDS), errors = {}, formError = null, submitted = false } = {}) {
+// content: the page text (published, or a draft for a Page 6 preview). preview: set only for previews.
+function renderPage(res, { content, preview = null, values = readValues({}, FIELDS), errors = {}, formError = null, submitted = false }) {
   res.render('public/involved/index', {
     title: 'Get Involved | Solomon Rise & Care Association',
     description: 'Give, volunteer, partner or sponsor a project with SRCA. Tell us how you would like to help and our team will reach out.',
     pillars: PILLARS,
-    needs: NEEDS,
+    content,
+    preview,
+    needs: NEEDS.map(({ pillar, section }) => {
+      const c = content[section];
+      return { pillar, title: c.title, body: c.body, helps: [c.help1, c.help2, c.help3] };
+    }),
     contactTypes: CONTACT_TYPES,
     interests: INTERESTS,
     orgLabel: orgLabelFor(values.type),
@@ -121,13 +116,18 @@ function renderPage(res, { values = readValues({}, FIELDS), errors = {}, formErr
   });
 }
 
+// Staff preview (controllers/cms.controller.js): the page with an empty form and the draft's text.
+function renderInvolved(req, res, { content, preview = null }) {
+  renderPage(res, { content, preview });
+}
+
 // GET /get-involved. ?type=, ?interest= and ?pillar= pre-fill the form (e.g. from a "Help with this" link).
-function showInvolved(req, res) {
+async function showInvolved(req, res) {
   const values = readValues({}, FIELDS);
   if (isOption(CONTACT_TYPES, req.query.type)) values.type = req.query.type;
   if (isOption(INTERESTS, req.query.interest)) values.interest = req.query.interest;
   if (isOption(PILLARS, req.query.pillar)) values.pillar = req.query.pillar;
-  renderPage(res, { values, submitted: req.query.submitted === '1' });
+  renderPage(res, { content: await getPublishedPage('involved'), values, submitted: req.query.submitted === '1' });
 }
 
 // POST /get-involved/inquiry (after spamGuard + inquiryLimiter)
@@ -136,6 +136,7 @@ async function submitInquiry(req, res) {
 
   if (req.rateLimited) {
     return renderPage(res.status(429), {
+      content: await getPublishedPage('involved'),
       values,
       formError: "You've sent several requests in a short time. Please wait 15 minutes and try again.",
     });
@@ -146,13 +147,14 @@ async function submitInquiry(req, res) {
   // The re-rendered form has a fresh form_started, so sending it again after a moment goes through.
   if (req.submittedTooFast) {
     return renderPage(res.status(422), {
+      content: await getPublishedPage('involved'),
       values,
       formError: 'Please check your details below, then select "Send my details" again.',
     });
   }
 
   const errors = validate(values);
-  if (hasErrors(errors)) return renderPage(res.status(422), { values, errors });
+  if (hasErrors(errors)) return renderPage(res.status(422), { content: await getPublishedPage('involved'), values, errors });
 
   let saved;
   try {
@@ -194,6 +196,7 @@ async function submitInquiry(req, res) {
   } catch (err) {
     console.error('Failed to save inquiry:', err);
     return renderPage(res.status(500), {
+      content: await getPublishedPage('involved'),
       values,
       formError: "We couldn't save your message just now. Please try again in a few minutes.",
     });
@@ -216,4 +219,4 @@ async function notifyAboutInquiry(contact, inquiry) {
   await sendNewInquiryAlert(recipients, contact, inquiry);
 }
 
-module.exports = { showInvolved, submitInquiry };
+module.exports = { showInvolved, submitInquiry, renderInvolved };

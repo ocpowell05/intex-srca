@@ -16,7 +16,8 @@
  *     the guardian's name + consent date — children without guardian consent cannot be public
  *   - The rule itself lives in models/consent.model.js (statusOf / whereUsableOnWebsite)
  *   - Every consent change is logged in consent_audit
- *   - Stories (Page 6 CMS) will use the same consents once the CMS is built.
+ *   - Stories (Page 6, controllers/cmsStory.controller.js) choose one of these consents. Withdrawing it here
+ *     hides the story too, straight away (the public story queries check the consent on every request).
  *
  * MODELS: consent
  * VIEWS: views/admin/consent/list.ejs, detail.ejs
@@ -291,7 +292,7 @@ const withdraw = consentAction(async (photo, reason, req) => {
   if (!reason) return { error: 'Give a reason for the withdrawal (for example, who asked and when).' };
   if (reason.length > 500) return { error: 'Keep the reason to 500 characters or fewer.' };
   return Consent.withdraw(photo.consent_id, reason, req.session.user.id, photo.id);
-}, (c) => `Consent withdrawn. Every photo covered by ${c.subject_name}’s consent is now hidden from the public site.`);
+}, (c) => `Consent withdrawn. Every photo and story covered by ${c.subject_name}’s consent is now hidden from the public site.`);
 
 const reinstate = consentAction(async (photo, reason, req) => {
   if (reason.length > 500) return { error: 'Keep the reason to 500 characters or fewer.' };

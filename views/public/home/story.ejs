@@ -2,8 +2,10 @@
   VIEW: views/public/home/story.ejs
   PAGE: 2 — Home (one success story)
   PURPOSE: A published story with valid consent, its text, and the photos that pass the consent rule.
-  DATA / LINKS: controllers/home.controller.js showStory → story { title, paragraphs, person_name, project_name,
-                project_province, published_at, photos[] }, pillar (optional). Links back to /#stories.
+  DATA / LINKS: controllers/home.controller.js showStory / renderStory → story { title, paragraphs, person_name,
+                project_name, project_province, published_at, photos[{ id, src, caption, alt_text }] }, pillar
+                (optional). Links back to /#stories.
+    preview  set only on a staff preview (controllers/cmsStory.controller.js): shows the preview banner
 %>
 <!doctype html>
 <html lang="en">
@@ -28,7 +30,7 @@
 
       <% if (story.photos.length > 0) { const lead = story.photos[0]; %>
         <figure class="story-page__figure">
-          <img src="/stories/photos/<%= lead.id %>" alt="<%= lead.alt_text || lead.caption || '' %>">
+          <img src="<%= lead.src %>" alt="<%= lead.alt_text || lead.caption || '' %>">
           <% if (lead.caption) { %><figcaption><%= lead.caption %></figcaption><% } %>
         </figure>
       <% } %>
@@ -42,7 +44,7 @@
           <% story.photos.slice(1).forEach((photo) => { %>
             <li>
               <figure>
-                <img src="/stories/photos/<%= photo.id %>" alt="<%= photo.alt_text || photo.caption || '' %>" loading="lazy">
+                <img src="<%= photo.src %>" alt="<%= photo.alt_text || photo.caption || '' %>" loading="lazy">
                 <% if (photo.caption) { %><figcaption><%= photo.caption %></figcaption><% } %>
               </figure>
             </li>

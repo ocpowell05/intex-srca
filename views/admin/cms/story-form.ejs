@@ -1,0 +1,180 @@
+<%#
+  VIEW: views/admin/cms/story-form.ejs
+  PAGE: 6 — Site Management, stories (editors and admins)
+  PURPOSE: Add a story (POST /admin/content/stories) or save a new draft version of one
+           (POST /admin/content/stories/:id): text, the person's consent and up to maxPhotos photos.
+  DATA / LINKS: controllers/cmsStory.controller.js showNew / createStory / showEdit / saveDraft
+    row        live stories row when editing, null when adding
+    values     { title, body (paragraphs split by blank lines), pillar_key, project_id, person_name, consent_id,
+                 photo_ids [ids], listed 'yes'|'no' }
+    errors     { field: message }
+    conflict   null, or the newer version someone else saved (nothing was saved)
+    baseVersionId, current, published, hasDraft
+    problems   why the latest draft can't be published yet ([] = it can)
+    consents   [{ id, subject_name, subject_is_minor, given_by_name, given_at, withdrawn_at, statusInfo }]
+    photos     [{ id, src (staff-only image), caption, alt_text, story_id, story_title, statusInfo }]
+    projects [{ value, label }], pillars, labels, max, maxPhotos, fmt
+  Photos and consents are recorded on the Photos & consent page (/admin/consent); this form only chooses them.
+%>
+<%
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const editing = Boolean(row);
+const base = editing ? `/admin/content/stories/${row.id}` : null;
+const action = editing ? base : '/admin/content/stories';
+const errorFields = Object.keys(errors);
+const withBlank = (blank, list) => [{ value: '', label: blank }, ...list];
+const pill = (s) => (s.usable ? (s.value === 'no_people' ? 'status-pill--muted' : '') : (s.value === 'withdrawn' ? 'status-pill--danger' : 'status-pill--warning'));
+const consentLabel = (c) => `${c.subject_name}${c.subject_is_minor ? ' (child)' : ''}, given ${fmt.calendarDate(c.given_at)} by ${c.given_by_name}: ${c.statusInfo.usable ? 'OK for the website' : c.statusInfo.label}`;
+const chosen = new Set(values.photo_ids);
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/admin/content/stories" class="crm-back"><%- icon('chevron-left') %>Stories</a>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Stories</p>
+            <h1 class="page-header__title"><%= editing ? row.title : 'Add a story' %></h1>
+            <p class="page-header__subtitle"><%= editing
+              ? 'Saving makes a new draft version. The public site changes only when a version is published.'
+              : 'It’s saved as a draft and stays off the public site until someone publishes it.' %></p>
+          </div>
+          <% if (editing) { %>
+            <div class="page-header__actions">
+              <a href="<%= base %>/versions" class="btn btn--outline btn--sm"><%- icon('clock') %>History</a>
+              <% if (row.published_at) { %><a href="/stories/<%= row.slug %>" class="btn btn--outline btn--sm" target="_blank" rel="noopener"><%- icon('house') %>Live page</a><% } %>
+            </div>
+          <% } %>
+        </header>
+
+        <%- include('../../partials/flash') %>
+
+        <% if (editing && current) { %>
+          <section class="card cms-status" aria-labelledby="status-heading">
+            <h2 id="status-heading" class="visually-hidden">Status</h2>
+            <div class="cms-status__text">
+              <p>
+                <% if (hasDraft) { %><span class="status-pill status-pill--warning"><span class="dot"></span>Unpublished changes</span><% } else { %><span class="status-pill"><span class="dot"></span>Published</span><% } %>
+                <% if (row.published_at) { %><span class="status-pill"><span class="dot"></span>Set to show on the website</span><% } else { %><span class="status-pill status-pill--muted"><span class="dot"></span>Hidden from the website</span><% } %>
+              </p>
+              <% if (hasDraft) { %>
+                <p>Version <%= current.version_number %> was saved <%= fmt.dateTime(current.created_at) %><%= current.author_name ? ` by ${current.author_name}` : '' %>. <%= published ? `The public site still uses version ${published.version_number}.` : 'No version has been published yet.' %></p>
+              <% } else { %>
+                <p>The public site uses version <%= current.version_number %><% if (published && published.published_at) { %>, published <%= fmt.dateTime(published.published_at) %><%= published.publisher_name ? ` by ${published.publisher_name}` : '' %><% } %>.</p>
+              <% } %>
+              <% if (problems.length) { %>
+                <div class="cms-problems">
+                  <p><strong>Before version <%= current.version_number %> can be published:</strong></p>
+                  <ul><% problems.forEach((p) => { %><li><%= p %></li><% }) %></ul>
+                </div>
+              <% } %>
+            </div>
+            <div class="cms-status__actions">
+              <a href="<%= base %>/preview" class="btn btn--outline btn--sm">Preview version <%= current.version_number %></a>
+              <% if (hasDraft && !problems.length) { %>
+                <form method="post" action="<%= base %>/publish" data-confirm="Publish version <%= current.version_number %>? It replaces what the public sees now.">
+                  <input type="hidden" name="version_id" value="<%= current.id %>">
+                  <button type="submit" class="btn btn--primary btn--sm">Publish version <%= current.version_number %></button>
+                </form>
+              <% } %>
+              <%- include('../../partials/cmsDiscard', { baseUrl: base, current, published }) %>
+            </div>
+          </section>
+        <% } %>
+
+        <div class="card crm-form cms-form">
+          <% if (conflict) { %>
+            <div class="flash flash--error" role="alert">
+              <%- icon('alert-circle', '') %>
+              <p>Not saved: <%= conflict.author_name || 'someone' %> saved version <%= conflict.version_number %> while you were editing. Your changes are still below. Check <a href="<%= base %>/preview?version=<%= conflict.id %>" target="_blank" rel="noopener">their version</a>, then save again to make yours the newest draft.</p>
+            </div>
+          <% } %>
+
+          <% if (errorFields.length) { %>
+            <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+              <p class="error-summary__title">Please fix <%= errorFields.length === 1 ? 'this' : 'these' %> before saving:</p>
+              <ul>
+                <% errorFields.forEach((f) => { %><li><a href="#<%= f %>"><%= labels[f] %>: <%= errors[f] %></a></li><% }) %>
+              </ul>
+            </div>
+          <% } %>
+
+          <form method="post" action="<%= action %>" class="form-stack" novalidate>
+            <% if (editing) { %><input type="hidden" name="base_version_id" value="<%= baseVersionId %>"><% } %>
+
+            <fieldset class="fieldset">
+              <legend class="field__label cms-section__title">The story</legend>
+              <p class="field__hint">Plain text. Leave a blank line between paragraphs; other formatting isn&rsquo;t kept.</p>
+              <%- include('../../partials/formField', { field: { name: 'title', label: labels.title, value: values.title, error: errors.title, required: true, maxlength: max.title, autocomplete: 'off' } }) %>
+              <%- include('../../partials/formField', { field: { name: 'body', label: labels.body, type: 'textarea', rows: 12, value: values.body, error: errors.body, required: true, maxlength: max.body, hint: `The first paragraph is the preview on the home page. Up to ${max.body.toLocaleString('en-AU')} characters.` } }) %>
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'person_name', label: labels.person_name, value: values.person_name, error: errors.person_name, maxlength: max.person_name, autocomplete: 'off', hint: 'Optional. For staff: who the story is about.' } }) %>
+                <%- include('../../partials/formField', { field: { name: 'pillar_key', label: labels.pillar_key, type: 'select', value: values.pillar_key, error: errors.pillar_key, options: withBlank('No pillar', pillars.map((p) => ({ value: p.key, label: p.label }))) } }) %>
+                <%- include('../../partials/formField', { field: { name: 'project_id', label: labels.project_id, type: 'select', value: values.project_id, error: errors.project_id, hint: 'Optional. Shown under the title.', options: withBlank('No project', projects.slice().sort((a, b) => a.label.localeCompare(b.label))) } }) %>
+              </div>
+            </fieldset>
+
+            <fieldset class="fieldset">
+              <legend class="field__label cms-section__title">Consent</legend>
+              <p class="field__hint">The person&rsquo;s recorded consent (for a child, a parent&rsquo;s or guardian&rsquo;s). Consents are recorded on the <a class="text-link" href="/admin/consent" target="_blank" rel="noopener">Photos &amp; consent</a> page. A draft can be saved without one, but it can&rsquo;t be published on the website until the consent is OK.</p>
+              <%- include('../../partials/formField', { field: { name: 'consent_id', label: labels.consent_id, type: 'select', value: values.consent_id, error: errors.consent_id, options: withBlank('Not chosen yet', consents.map((c) => ({ value: String(c.id), label: consentLabel(c) }))) } }) %>
+            </fieldset>
+
+            <fieldset class="fieldset" id="photo_ids">
+              <legend class="field__label cms-section__title">Photos</legend>
+              <p class="field__hint">Up to <%= maxPhotos %>. The first one (oldest) leads the story. Only photos whose consent covers the website can be published; each needs alt text. Upload and caption photos on the Photos &amp; consent page.</p>
+              <% if (errors.photo_ids) { %><p class="field__error"><%- icon('alert-circle', 'icon--xs') %><%= errors.photo_ids %></p><% } %>
+              <% if (!photos.length) { %>
+                <p class="cms-note">No photos in the library yet.</p>
+              <% } else { %>
+                <ul class="photo-grid cms-photo-pick" role="list">
+                  <% photos.forEach((p) => { const usedElsewhere = p.story_id && (!editing || p.story_id !== row.id); %>
+                    <li class="photo-tile">
+                      <label class="cms-photo-pick__label<%= usedElsewhere ? ' is-disabled' : '' %>">
+                        <img src="<%= p.src %>" alt="<%= p.alt_text || p.caption || '' %>" loading="lazy">
+                        <span class="checkbox">
+                          <input type="checkbox" name="photo_ids" value="<%= p.id %>"<% if (chosen.has(p.id)) { %> checked<% } %><% if (usedElsewhere && !chosen.has(p.id)) { %> disabled<% } %>>
+                          <span><%= p.caption || p.alt_text || `Photo ${p.id}` %></span>
+                        </span>
+                        <span class="status-pill <%= pill(p.statusInfo) %>"><%= p.statusInfo.label %></span>
+                        <% if (usedElsewhere) { %><span class="photo-tile__meta">In “<%= p.story_title %>”</span><% } %>
+                        <% if (!p.alt_text) { %><span class="photo-tile__meta">No alt text yet</span><% } %>
+                      </label>
+                    </li>
+                  <% }) %>
+                </ul>
+              <% } %>
+            </fieldset>
+
+            <fieldset class="fieldset">
+              <legend class="field__label cms-section__title">Website</legend>
+              <label class="checkbox cms-toggle">
+                <input type="checkbox" id="listed" name="listed" value="yes"<% if (values.listed === 'yes') { %> checked<% } %>>
+                <span>Show this story on the website <span class="checkbox__hint">Takes effect when this version is published. Untick and publish to take it off the site.</span></span>
+              </label>
+            </fieldset>
+
+            <div class="crm-form__actions">
+              <button type="submit" class="btn btn--primary"><%= editing ? 'Save draft' : 'Add as draft' %></button>
+              <a href="/admin/content/stories" class="btn btn--outline">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>
