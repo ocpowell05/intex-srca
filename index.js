@@ -17,7 +17,7 @@
  *   editor  → create and edit records (CRM, site content incl. publishing, consent, field entries)
  *   admin   → Everything, plus delete and CSV export
  *
- * ROUTE MOUNT MAP:
+ * ROUTE MOUNT MAP: (the sidebar pages below are mounted from config/staffMenu.js)
  *   /                 routes/home.routes.js       Page 2
  *   /login, /logout   routes/auth.routes.js       Page 1
  *   /about            routes/about.routes.js      About
@@ -45,6 +45,7 @@ const helmet = require('helmet');
 const { sameOrigin } = require('./middleware/sameOrigin');
 const { flash } = require('./middleware/flash');
 const { attachUser } = require('./middleware/auth');
+const { mountStaffPages } = require('./config/staffMenu');
 
 const app = express();
 
@@ -108,18 +109,13 @@ app.use(['/admin', '/staff', '/field', '/account', '/api'], (req, res, next) => 
   res.set('Cache-Control', 'no-store');
   next();
 });
-app.use('/admin/crm', require('./routes/crm.routes'));
-app.use('/admin/team', require('./routes/team.routes'));
+// Staff pages in the menu are mounted from config/staffMenu.js, which also draws the menu, so a menu
+// link only appears once its page exists. Add new staff menu pages there, not here.
+app.locals.staffMenu = mountStaffPages(app);
+// Staff pages that aren't in the sidebar menu:
 app.use('/account', require('./routes/account.routes'));
-app.use('/admin/projects', require('./routes/projects.routes'));
-app.use('/field', require('./routes/field.routes'));
 app.use('/api/sync', require('./routes/api/sync.routes'));
-app.use('/staff/review', require('./routes/review.routes'));
-app.use('/admin/consent', require('./routes/consent.routes'));
-app.use('/admin/updates', require('./routes/updates.routes'));
 app.use('/staff/guide', require('./routes/guide.routes'));
-app.use('/staff/results', require('./routes/results.routes'));
-app.use('/admin/content', require('./routes/cms.routes'));
 
 // No route matched.
 app.use((req, res) => {

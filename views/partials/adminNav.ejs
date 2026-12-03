@@ -1,7 +1,7 @@
 <%#
   VIEW: views/partials/adminNav.ejs
   PAGE: 5–10
-  PURPOSE: Staff sidebar (admin / editor / viewer). CRM, Projects, Site content, Consent, Field, Review,
+  PURPOSE: Staff sidebar (admin / editor / viewer), drawn from config/staffMenu.js. CRM, Projects, Site content, Consent, Field, Review,
            Results, Team access (admins only), Getting started, Change password, with badges for stale inquiries and
            pending reviews. Role-specific actions are hidden on each page, not here.
            public/js/admin-nav.js collapses it to icons on desktop and turns it into a pop-up menu on
@@ -20,25 +20,15 @@ const reviewBadgeLabel = [
   rc.waiting ? `${rc.waiting} waiting for review` : null,
   rc.conflicts ? `${rc.conflicts} ${rc.conflicts === 1 ? 'conflict' : 'conflicts'} to resolve` : null,
 ].filter(Boolean).join(', ');
-const navGroups = [
-  { heading: 'Workspace', items: [
-    { key: 'crm', label: 'Inquiries & contacts', href: '/admin/crm', icon: 'inbox', badge: locals.staleInquiryCount, badgeLabel: `${locals.staleInquiryCount} ${locals.staleInquiryCount === 1 ? 'contact needs' : 'contacts need'} a response` },
-    { key: 'projects', label: 'Projects', href: '/admin/projects', icon: 'folder' },
-    { key: 'content', label: 'Site content', href: '/admin/content', icon: 'file-text' },
-    { key: 'consent', label: 'Photos & consent', href: '/admin/consent', icon: 'shield-check' },
-    { key: 'updates', label: 'Donor updates', href: '/admin/updates', icon: 'mail' },
-  ] },
-  { heading: 'Field', items: [
-    { key: 'field', label: 'Field app', href: '/field', icon: 'map-pin' },
-    { key: 'review', label: 'Review queue', href: '/staff/review', icon: 'clipboard-check', badge: locals.pendingReviewCount, badgeLabel: reviewBadgeLabel },
-    { key: 'results', label: 'Results', href: '/staff/results', icon: 'chart' },
-  ] },
-];
-if (locals.can && can.admin) {
-  navGroups.push({ heading: 'Manage', items: [
-    { key: 'team', label: 'Team access', href: '/admin/team', icon: 'users' },
-  ] });
-}
+// Pages come from config/staffMenu.js (app.locals.staffMenu): only pages that exist in the code are listed.
+const BADGES = {
+  crm: { badge: locals.staleInquiryCount, badgeLabel: `${locals.staleInquiryCount} ${locals.staleInquiryCount === 1 ? 'contact needs' : 'contacts need'} a response` },
+  review: { badge: locals.pendingReviewCount, badgeLabel: reviewBadgeLabel },
+};
+const isAdmin = Boolean(locals.can && can.admin);
+const navGroups = (locals.staffMenu || [])
+  .filter((group) => !group.adminOnly || isAdmin)
+  .map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, ...(BADGES[item.key] || {}) })) }));
 -%>
 <%# No defer: applies the saved collapsed state before the sidebar is drawn (see the script). %>
 <script src="/js/admin-nav.js"></script>
