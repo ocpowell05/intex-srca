@@ -6,6 +6,10 @@
     locals.breadcrumbs  [{ label, href? }]; the last item is the current page
     res.locals.user     { name, email, role }
     res.locals.roleInfo { label, access } for the user's role (middleware/auth.js)
+  Until the person finishes or dismisses the tutorial (user.tutorialDone), a "New here?" banner sits
+  under the bar on every staff page except the guide itself. "Start the tour" needs JavaScript, so it
+  starts hidden and public/js/tour.js reveals it; "Dismiss" posts to /staff/guide/done.
+  Loads public/js/tour.js on every staff page: it runs the CRM tour when the URL has ?tour=…
 %>
 <% const crumbs = locals.breadcrumbs || []; %>
 <header class="admin-topbar">
@@ -33,3 +37,18 @@
     </div>
   <% } %>
 </header>
+<% if (locals.user && !user.tutorialDone && locals.activeNav !== 'guide') { %>
+  <div class="tutorial-banner" data-tutorial-banner>
+    <%- include('icon', { name: 'circle-help', cls: 'icon--sm' }) %>
+    <p class="tutorial-banner__text"><strong>New to the staff workspace?</strong> Take a short tour of the CRM, or read the guide to every area. Both stay under Getting started in the menu.</p>
+    <div class="tutorial-banner__actions">
+      <a href="/admin/crm?tour=board" class="btn btn--primary btn--sm" data-tour-start hidden>Start the tour</a>
+      <a href="/staff/guide" class="btn btn--outline btn--sm">Read the guide</a>
+      <form method="post" action="/staff/guide/done" class="inline-form">
+        <input type="hidden" name="return_to" value="<%= locals.currentPath || '' %>">
+        <button type="submit" class="link-button">Dismiss</button>
+      </form>
+    </div>
+  </div>
+<% } %>
+<script src="/js/tour.js" defer></script>

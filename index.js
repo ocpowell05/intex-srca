@@ -32,6 +32,7 @@
  *   /admin/consent    routes/consent.routes.js    Page 7
  *   /field            routes/field.routes.js      Page 8
  *   /staff/review     routes/review.routes.js     Page 9
+ *   /staff/guide      routes/guide.routes.js      Getting started guide + CRM tour (any staff)
  *   /staff/results    routes/results.routes.js    Page 10
  *   /api/sync         routes/api/sync.routes.js   Page 8 → 9
  */
@@ -112,6 +113,8 @@ app.use('/account', require('./routes/account.routes'));
 app.use('/admin/projects', require('./routes/projects.routes'));
 app.use('/staff/review', require('./routes/review.routes'));
 app.use('/admin/consent', require('./routes/consent.routes'));
+app.use('/staff/guide', require('./routes/guide.routes'));
+app.use('/staff/results', require('./routes/results.routes'));
 app.use('/admin/content', require('./routes/cms.routes'));
 
 // No route matched.

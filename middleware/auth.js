@@ -83,6 +83,7 @@ function signIn(req, user) {
       if (err) return reject(err);
       req.session.user = {
         id: user.id, name: user.name, email: user.email, role: user.role, mustChangePassword: Boolean(user.must_change_password),
+        tutorialDone: Boolean(user.tutorial_done_at),
       };
       req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve(returnTo)));
     });

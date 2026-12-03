@@ -7,7 +7,7 @@
  *
  * STORAGE: one content_items row per page (entity_type 'page', slug = the page key, e.g. 'home').
  *          Every save adds a content_versions row whose body is { section: { field: 'text' } }.
- *          db/seeds/07_site_content.js creates version 1 from the defaults below.
+ *          db/seeds/08_site_content.js creates version 1 from the defaults below.
  *
  * DEFAULTS: the text the page showed before it became editable. Public pages fall back to them when
  *           the database is unavailable or a field is missing (e.g. a field added after a version was
@@ -22,7 +22,7 @@
  * ADDING A PAGE: add it here, then give controllers/cms.controller.js a preview renderer for it.
  *
  * USED BY: services/versioning.service.js, controllers/cms.controller.js, the public controllers,
- *          db/seeds/07_site_content.js
+ *          db/seeds/08_site_content.js
  */
 
 const PAGES = {

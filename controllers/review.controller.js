@@ -27,6 +27,7 @@ const db = require('../config/db');
 const FieldEntry = require('../models/fieldEntry.model');
 const Conflict = require('../services/conflict.service');
 const Review = require('../services/reportReview.service');
+const Results = require('../services/resultsCalculator.service');
 const { sendPhoto } = require('../services/photoFile.service');
 const fmt = require('../services/formatters');
 const {
@@ -227,6 +228,8 @@ async function saveEdit(req, res) {
     const fresh = await FieldEntry.getById(entry.id);
     return renderEdit(res.status(409), { entry: fresh, values: editValues(fresh), stale: true });
   }
+  // An approved report just left the results (it's back to waiting for review).
+  if (entry.status === 'approved') await Results.recalculateQuietly();
   req.flash('success', entry.status === 'pending_review'
     ? 'Report updated. The earlier version is kept in its history.'
     : 'Report updated and moved back to waiting for review. The earlier version is kept in its history.');

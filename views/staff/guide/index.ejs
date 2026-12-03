@@ -1,0 +1,135 @@
+<%#
+  VIEW: views/staff/guide/index.ejs
+  PAGE: Getting started (any staff)
+  PURPOSE: The written tutorial for new staff: the CRM in depth, then the other areas, then their account.
+           Role-aware: steps a viewer can't take are described as such, and admin-only areas only show to admins.
+           Works without JavaScript; the "Start the tour" button (public/js/tour.js) needs it and starts hidden.
+  DATA / LINKS: controllers/guide.controller.js showGuide → statuses (CONTACT_STATUSES), staleDays.
+                POST /staff/guide/done ("Mark as done") while user.tutorialDone is false.
+%>
+<% const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls }); -%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <%- include('../../partials/flash') %>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Staff workspace</p>
+            <h1 class="page-header__title">Getting started</h1>
+            <p class="page-header__subtitle">How the staff workspace fits together, starting with the CRM, where most of the daily work happens.</p>
+          </div>
+          <div class="page-header__actions">
+            <a href="/admin/crm?tour=board" class="btn btn--dark btn--sm" data-tour-start hidden>Start the CRM tour</a>
+          </div>
+        </header>
+
+        <div class="guide">
+          <nav class="guide__toc" aria-labelledby="toc-heading">
+            <h2 id="toc-heading" class="guide__toc-title">On this page</h2>
+            <ol>
+              <li><a href="#access">Your access</a></li>
+              <li><a href="#first-day">A normal day</a></li>
+              <li><a href="#board">The CRM board</a></li>
+              <li><a href="#contact">A contact record</a></li>
+              <li><a href="#other-areas">Other areas</a></li>
+              <li><a href="#account">Your account</a></li>
+            </ol>
+          </nav>
+
+          <div class="guide__body">
+            <section id="access" aria-labelledby="access-heading">
+              <h2 id="access-heading">Your access</h2>
+              <p>You are signed in as <strong><%= roleInfo ? roleInfo.label : user.role %></strong>.
+                <% if (can.admin) { %>You can do everything: add and change records, delete them, export contacts, approve field reports, and manage who has access.
+                <% } else if (can.edit) { %>You can add and change records. Deleting, exporting, approving field reports and managing accounts are for admins.
+                <% } else { %>You can look at everything but not change it. If you need to update records, ask an admin to make you an editor.<% } %>
+              </p>
+              <p>Buttons you can&rsquo;t use are hidden, so other people&rsquo;s screens may show more than yours.</p>
+            </section>
+
+            <section id="first-day" aria-labelledby="first-day-heading">
+              <h2 id="first-day-heading">A normal day</h2>
+              <ol class="guide__steps">
+                <li>Open <a href="/admin/crm">Inquiries &amp; contacts</a>. The yellow number beside it in the menu counts contacts waiting on a reply.</li>
+                <li>Select <strong>Needs a response</strong> at the top of the board. These are inquiries nobody has answered after <%= staleDays %> business days.</li>
+                <li>Choose <strong>Mine</strong> in the owner filter to see the contacts you are responsible for.</li>
+                <li>Reply to people by email or phone, then record it on their contact page<%= can.edit ? '' : ' (editors and admins)' %>.</li>
+              </ol>
+            </section>
+
+            <section id="board" aria-labelledby="board-heading">
+              <h2 id="board-heading">The CRM board</h2>
+              <p>Everyone who contacts SRCA ends up here: donors, partners, volunteers and families. Messages sent through the website&rsquo;s Get Involved form arrive by themselves as <strong>New</strong>, and the admins get an email.</p>
+              <p>Each column is a stage in the relationship:</p>
+              <ol class="guide__stages" role="list">
+                <% statuses.forEach((s) => { %><li><span class="stage stage--<%= s.value %>"><span class="dot"></span><%= s.label %></span></li><% }) %>
+              </ol>
+              <% if (can.edit) { %>
+                <p>Drag a card to the next column when things move on. With a keyboard, focus a card and press <kbd>Alt</kbd> + arrow keys. You can also change the stage on the contact page.</p>
+              <% } %>
+              <p>A card shows the name, a phone number or email, the owner and how many days the contact has been in that column. A yellow edge means they are waiting on a reply.</p>
+              <p>Use the search box and filters to narrow the board by type, pillar or owner, and switch to <strong>Table</strong> to see the same contacts as rows.
+                <% if (can.edit) { %>Use <strong>Add contact</strong> for someone who phoned or met you in person.<% } %>
+                <% if (can.admin) { %><strong>Export CSV</strong> downloads the contacts you are looking at.<% } %>
+              </p>
+            </section>
+
+            <section id="contact" aria-labelledby="contact-heading">
+              <h2 id="contact-heading">A contact record</h2>
+              <p>Open any card to see everything about that person or organization.</p>
+              <dl class="guide__terms">
+                <div><dt>Inquiries</dt><dd>Every message they sent through the website.<% if (can.edit) { %> After you reply, select <strong>Mark as responded</strong> so they leave Needs a response.<% } %></dd></div>
+                <div><dt>Notes</dt><dd>Calls, meetings and next steps, so the team knows what happened.<% if (can.edit) { %> Tick <strong>I&rsquo;ve replied</strong> when you add a note about your reply, and open inquiries are marked as responded at the same time.<% } %></dd></div>
+                <div><dt>Pipeline</dt><dd>The stage and the owner, the person who follows up.<% if (can.edit) { %> When you assign an owner, they get an email.<% } %></dd></div>
+                <div><dt>Details and other contacts</dt><dd>Email, phone, type and pillar, plus more people at the same organization.</dd></div>
+                <div><dt>Giving</dt><dd>Gifts and pledges from donors and partners.</dd></div>
+                <div><dt>Activity</dt><dd>Every change to the record, who made it and when.</dd></div>
+              </dl>
+            </section>
+
+            <section id="other-areas" aria-labelledby="other-heading">
+              <h2 id="other-heading">Other areas</h2>
+              <dl class="guide__terms">
+                <div><dt><a href="/admin/projects">Projects</a></dt><dd>Each project&rsquo;s details, field reports and photos.<% if (can.edit) { %> Add a report from the office, with up to 6 photos.<% } %><% if (can.admin) { %> Admins choose which projects show on the website.<% } %></dd></div>
+                <div><dt><a href="/admin/consent">Photos &amp; consent</a></dt><dd>Every photo with its consent status. A photo of people only appears on the public website once someone&rsquo;s consent is recorded, and for a child, a parent&rsquo;s or guardian&rsquo;s.<% if (can.edit) { %> If someone asks for a photo to come down, withdraw the consent: every photo it covers is hidden right away.<% } %></dd></div>
+                <div><dt><a href="/staff/review">Review queue</a></dt><dd>Field reports waiting to be checked.<% if (can.admin) { %> Approve or reject them; a rejection needs a reason.<% } else if (can.edit) { %> Correct a report if something is wrong; an admin approves it.<% } %><% if (can.edit) { %> When two people changed the same report, compare both versions and keep one or merge them.<% } %></dd></div>
+                <div><dt><a href="/staff/results">Results</a></dt><dd>The numbers SRCA reports, such as people served and revenue at supported businesses, calculated only from approved field reports. They update by themselves after each review. Open a number to see the reports behind it.</dd></div>
+                <% if (can.admin) { %>
+                  <div><dt><a href="/admin/team">Team access</a></dt><dd>Add people, change their role, reset a password or authenticator, and deactivate accounts. New people get a temporary password that is shown once.</dd></div>
+                <% } %>
+              </dl>
+              <p class="muted">Site content and the field app are still being built.</p>
+            </section>
+
+            <section id="account" aria-labelledby="account-heading">
+              <h2 id="account-heading">Your account</h2>
+              <p>Every sign-in asks for a code from your authenticator app. If you lose your phone, use one of the recovery codes you saved, or ask an admin to reset your authenticator.</p>
+              <p>Change your password any time from <a href="/account/password">Change password</a> at the bottom of the menu. This guide stays under <strong>Getting started</strong>.</p>
+            </section>
+
+            <% if (!user.tutorialDone) { %>
+              <form method="post" action="/staff/guide/done" class="guide__done">
+                <input type="hidden" name="return_to" value="/admin/crm">
+                <button type="submit" class="btn btn--primary">Done, go to the CRM</button>
+                <span class="muted">Hides the &ldquo;New to the staff workspace?&rdquo; banner.</span>
+              </form>
+            <% } %>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,6 +1,135 @@
 <%#
   VIEW: views/staff/results/index.ejs
   PAGE: 10 — Result View
-  PURPOSE: Headline results with as-of dates and number of contributing approved entries.
-  DATA / LINKS: results.controller.js → Page 2
+  PURPOSE: Headline results calculated from approved field reports only: all of SRCA (stat cards), the same
+           numbers by pillar (table), and per business (table). Each number shows its as-of date, links to
+           its drill-down, and counts the reports behind it. Editors and admins can recalculate.
+  DATA / LINKS: controllers/results.controller.js index
+    headline [{ metric, result? }]   pillars [{ key, label, cells: [result?] }] (cells follow metrics)
+    businesses [{ id, name, cells: [result?] }] (cells follow businessMetrics)
+    result = headline_results row + { display, href, source_count }   hasResults   last { calculated_at, calculated_by_name }
+    locals.reviewCounts { waiting, conflicts } from crm.loadNavCounts: reports not counted yet
 %>
+<%
+const reports = (n) => `${n} ${n === 1 ? 'report' : 'reports'}`;
+const rc = locals.reviewCounts || { waiting: 0, conflicts: 0 };
+const notCounted = rc.waiting + rc.conflicts;
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <%- include('../../partials/flash') %>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Field reports</p>
+            <h1 class="page-header__title">Results</h1>
+            <p class="page-header__subtitle">Calculated only from approved field reports. Open a number to see the reports behind it.</p>
+          </div>
+          <% if (can.edit) { %>
+            <form method="post" action="/staff/results/recalculate" class="page-header__actions">
+              <button type="submit" class="btn btn--outline btn--sm">Recalculate now</button>
+            </form>
+          <% } %>
+        </header>
+
+        <div class="results-status" role="status">
+          <p>
+            <% if (last) { %>Last calculated <%= fmt.dateTime(last.calculated_at) %><%= last.calculated_by_name ? ` by ${last.calculated_by_name}` : ', automatically after a review' %>.
+            <% } else { %>Not calculated yet.<% } %>
+            Numbers update by themselves whenever a report is approved, rejected or reopened.
+          </p>
+          <% if (notCounted) { %>
+            <p><a href="/staff/review"><%= reports(notCounted) %> in the review queue</a> <%= notCounted === 1 ? 'isn’t' : 'aren’t' %> counted until approved.</p>
+          <% } %>
+        </div>
+
+        <% if (!hasResults) { %>
+          <p class="empty">No approved reports yet. Numbers appear here once an admin approves field reports in the <a href="/staff/review">Review queue</a>.</p>
+        <% } else { %>
+          <section aria-labelledby="all-heading">
+            <h2 id="all-heading" class="results-heading">All of SRCA</h2>
+            <div class="stat-grid results-headline">
+              <% headline.forEach(({ metric, result }) => { %>
+                <%- include('../../partials/statCard', { stat: result
+                  ? { label: metric.label, value: result.display, href: result.href, note: `As of ${fmt.calendarDate(result.as_of_date)} · ${reports(result.source_count)}` }
+                  : { label: metric.label, value: '0', note: 'No approved reports' } }) %>
+              <% }) %>
+            </div>
+          </section>
+
+          <section aria-labelledby="pillar-heading" class="results-section">
+            <h2 id="pillar-heading" class="results-heading">By pillar</h2>
+            <div class="table-wrap">
+              <table class="data-table results-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Pillar</th>
+                    <% metrics.forEach((m) => { %><th scope="col" class="results-table__num"><%= m.label %></th><% }) %>
+                  </tr>
+                </thead>
+                <tbody>
+                  <% pillars.forEach((p) => { %>
+                    <tr>
+                      <th scope="row"><span class="tag pillar-<%= p.key %>"><%= p.label %></span></th>
+                      <% p.cells.forEach((r) => { %>
+                        <td class="results-table__num">
+                          <% if (r) { %><a href="<%= r.href %>"><%= r.display %></a><span class="data-table__secondary">As of <%= fmt.calendarDate(r.as_of_date) %></span>
+                          <% } else { %><span class="muted" aria-hidden="true">&mdash;</span><span class="visually-hidden">None</span><% } %>
+                        </td>
+                      <% }) %>
+                    </tr>
+                  <% }) %>
+                </tbody>
+              </table>
+            </div>
+            <p class="muted results-footnote">A report counts toward the pillar of its project, or of its business.</p>
+          </section>
+
+          <section aria-labelledby="business-heading" class="results-section">
+            <h2 id="business-heading" class="results-heading">By business</h2>
+            <% if (!businesses.length) { %>
+              <p class="empty">No approved monthly figures from SRCA businesses yet.</p>
+            <% } else { %>
+              <div class="table-wrap">
+                <table class="data-table results-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Business</th>
+                      <% businessMetrics.forEach((m) => { %><th scope="col" class="results-table__num"><%= m.label %></th><% }) %>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% businesses.forEach((b) => { %>
+                      <tr>
+                        <th scope="row"><%= b.name %></th>
+                        <% b.cells.forEach((r, i) => { %>
+                          <td class="results-table__num">
+                            <% if (r) { %><a href="<%= r.href %>"><%= r.display %></a><span class="data-table__secondary">As of <%= fmt.calendarDate(r.as_of_date) %></span>
+                            <% } else { %><span class="muted"><%= businessMetrics[i].key === 'self_sustaining_pct' ? 'No target set' : '—' %></span><% } %>
+                          </td>
+                        <% }) %>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            <% } %>
+          </section>
+        <% } %>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

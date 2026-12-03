@@ -647,6 +647,7 @@ Login accounts for **staff and admins only**. There are no public accounts: dono
 | mfa_enrolled_at | timestamptz | yes | |
 | must_change_password | boolean | no | default false (migration 20261202000008). True after an admin creates the account or resets its password: once signed in (password + MFA), the person is sent to `/account/password` until they choose their own |
 | last_login_at | timestamptz | yes | |
+| tutorial_done_at | timestamptz | yes | migration 20261203000000. When the person finished or dismissed the staff tutorial (`/staff/guide`). While null, staff pages show a "New here?" banner |
 | created_at / updated_at | timestamptz | no | |
 
 #### `mfa_recovery_codes`

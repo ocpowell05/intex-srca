@@ -50,20 +50,20 @@ const kpis = [
           </div>
           <div class="page-header__actions">
             <% if (can.admin) { %>
-              <a href="<%= url({}, '/admin/crm/export.csv') %>" class="btn btn--outline btn--sm"><%- icon('download') %>Export CSV</a>
+              <a href="<%= url({}, '/admin/crm/export.csv') %>" class="btn btn--outline btn--sm" data-tour="export"><%- icon('download') %>Export CSV</a>
             <% } %>
             <% if (can.edit) { %>
-              <a href="/admin/crm/new<%= filters.type ? `?type=${filters.type}` : '' %>" class="btn btn--dark btn--sm"><%- icon('plus') %>Add contact</a>
+              <a href="/admin/crm/new<%= filters.type ? `?type=${filters.type}` : '' %>" class="btn btn--dark btn--sm" data-tour="add"><%- icon('plus') %>Add contact</a>
             <% } %>
           </div>
         </header>
 
-        <ul class="crm-kpis" role="list" aria-label="At a glance">
+        <ul class="crm-kpis" role="list" aria-label="At a glance" data-tour="kpis">
           <% kpis.forEach((k) => { %>
             <li class="crm-kpi"><span class="crm-kpi__value" data-kpi="<%= k.key %>"><%= k.value %></span> <%= k.label %></li>
           <% }) %>
           <li>
-            <a href="<%= url({ stale: !filters.stale }) %>" class="crm-kpi crm-kpi--link<%= summary.stale_count ? ' crm-kpi--warning' : '' %>"<% if (filters.stale) { %> aria-current="true"<% } %>
+            <a href="<%= url({ stale: !filters.stale }) %>" class="crm-kpi crm-kpi--link<%= summary.stale_count ? ' crm-kpi--warning' : '' %>" data-tour="stale"<% if (filters.stale) { %> aria-current="true"<% } %>
                title="<%= filters.stale ? 'Show all contacts' : 'Show only contacts with no reply after 5 business days' %>">
               <span class="crm-kpi__value" data-kpi="stale_count"><%= summary.stale_count %></span> Needs a response
               <% if (filters.stale) { %><%- icon('x', 'icon--xs') %><span class="visually-hidden">(showing only these; select to show all)</span><% } %>
@@ -72,7 +72,7 @@ const kpis = [
         </ul>
 
         <div class="crm-toolbar">
-          <form method="get" action="/admin/crm" class="crm-filters" role="search" data-crm-filters>
+          <form method="get" action="/admin/crm" class="crm-filters" role="search" data-crm-filters data-tour="filters">
             <% if (filters.view === 'table') { %><input type="hidden" name="view" value="table"><% } %>
             <% if (filters.stale) { %><input type="hidden" name="stale" value="1"><% } %>
             <div class="search-input crm-filters__search">
@@ -111,7 +111,7 @@ const kpis = [
 
           <div class="crm-toolbar__end">
             <p class="muted crm-count"><strong><%= contacts.length %></strong> <%= contacts.length === 1 ? 'contact' : 'contacts' %></p>
-            <div class="segmented" role="group" aria-label="Layout">
+            <div class="segmented" role="group" aria-label="Layout" data-tour="layout">
               <a href="<%= url({ view: 'board' }) %>" class="segmented__item"<% if (filters.view === 'board') { %> aria-current="page"<% } %>>Board</a>
               <a href="<%= url({ view: 'table' }) %>" class="segmented__item"<% if (filters.view === 'table') { %> aria-current="page"<% } %>>Table</a>
             </div>
@@ -122,7 +122,7 @@ const kpis = [
           <% if (can.edit) { %>
             <p class="crm-hint muted" id="crm-board-hint">Drag a card to another column to change its status (keyboard: Alt + arrow keys). Open a card for the full record.</p>
           <% } %>
-          <div class="crm-board"<% if (can.edit) { %> data-crm-board aria-describedby="crm-board-hint"<% } %>>
+          <div class="crm-board" data-tour="board"<% if (can.edit) { %> data-crm-board aria-describedby="crm-board-hint"<% } %>>
             <% columns.forEach((col) => { %>
               <section class="crm-column crm-column--<%= col.value %>" data-status="<%= col.value %>" data-label="<%= col.label %>" aria-labelledby="col-<%= col.value %>">
                 <header class="crm-column__head">

@@ -31,7 +31,7 @@ async function getPublishedPage(pageKey) {
 }
 
 // The page's content item, creating it with version 1 (the default text, published) if it doesn't
-// exist yet. db/seeds/07_site_content.js does the same on deploy; this covers a database that wasn't seeded.
+// exist yet. db/seeds/08_site_content.js does the same on deploy; this covers a database that wasn't seeded.
 async function ensurePageItem(pageKey) {
   if (!getPage(pageKey)) throw new Error(`Unknown page "${pageKey}"`);
   const existing = await Content.findPageBySlug(pageKey);

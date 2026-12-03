@@ -1,16 +1,17 @@
 /**
  * FILE: controllers/home.controller.js — PAGE 2: Home
  *
- * BUILT: showHome (with the Stories section), renderHome (also used for Page 6 previews), showStory,
- *        sendStoryPhoto
+ * BUILT: showHome (with the impact numbers and Stories sections), renderHome (also used for Page 6
+ *        previews), showStory, sendStoryPhoto
  * FUNCTIONS TO BUILD: showPillar, showMap, mapData
  *   - Page text is the PUBLISHED version from Site content (services/versioning.service.js,
  *     fields in config/contentSections.js); it falls back to the default text without a database
- *   - Load headline results + as-of dates (result.model.js, calculated by Page 10)
  *   - Map data: approved field entries with GPS + project/business details (Page 9)
  *
  * Stories and their photos come from models/story.model.js, which only returns published stories with
  * valid consent and photos that pass the website consent rule (Page 7).
+ * The impact numbers are the organization-wide headline results (models/result.model.js), which Page 10
+ * calculates from approved field reports only; each shows its as-of date.
  *
  * MODELS: content, organization, pillar, story, photo, consent, result, fieldEntry, business
  * VIEWS: views/public/home/*
@@ -18,6 +19,8 @@
 
 const { PILLARS } = require('../config/constants');
 const storyModel = require('../models/story.model');
+const Result = require('../models/result.model');
+const { METRICS } = require('../services/resultsCalculator.service');
 const fmt = require('../services/formatters');
 const { sendPhoto, storedFileExists } = require('../services/photoFile.service');
 const { getPublishedPage } = require('../services/versioning.service');
@@ -51,15 +54,34 @@ async function withFiles(story) {
   return { ...story, photos: story.photos.filter((p, i) => kept[i]) };
 }
 
+// Organization-wide results in the order Page 10 lists them, formatted for the public: whole numbers,
+// revenue in SBD without cents. Numbers that are zero are left out rather than shown as "0".
+async function loadImpact() {
+  const rows = await Result.getOrganizationWide();
+  return METRICS.map((m) => rows.find((r) => r.metric_key === m.key))
+    .filter((r) => r && Number(r.value) > 0)
+    .map((r) => ({
+      label: r.label,
+      value: `${r.unit === 'SBD' ? 'SBD ' : ''}${Math.round(Number(r.value)).toLocaleString('en-AU')}`,
+      asOf: fmt.calendarDate(r.as_of_date),
+    }));
+}
+
 // Renders the home page with the given text. Used for the public page (published text) and by
 // controllers/cms.controller.js for staff previews (a draft's text plus `preview` for the banner).
 async function renderHome(req, res, { content, preview = null }) {
-  // Public pages render without a database; the Stories section just shows its empty state.
+  // Public pages render without a database: each section falls back to empty (impact is then hidden).
   let stories = [];
+  let impact = [];
   try {
     stories = await Promise.all((await storyModel.listPublic(3)).map(withFiles));
   } catch (err) {
     console.error('Home page: could not load stories:', err.message);
+  }
+  try {
+    impact = await loadImpact();
+  } catch (err) {
+    console.error('Home page: could not load results:', err.message);
   }
   res.render('public/home/index', {
     title: `${SITE}: Rising Together, Caring Forever`,
@@ -69,6 +91,7 @@ async function renderHome(req, res, { content, preview = null }) {
     pillars: PILLARS,
     projects: SAMPLE_PROJECTS,
     stories: stories.map((s) => ({ ...s, excerpt: excerpt(s.body) })),
+    impact,
   });
 }
 
