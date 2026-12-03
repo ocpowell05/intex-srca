@@ -56,7 +56,7 @@ Every form works the same way:
 ## 5. Logins and roles
 
 - Only staff accounts exist, in three roles: `admin`, `editor`, `viewer` (`ROLES` in config/constants.js). There is no public sign-up. MFA is required for every account.
-  - **viewer**: read-only. **editor**: create and change records. **admin**: everything, plus delete, CSV export and publishing.
+  - **viewer**: read-only. **editor**: create and change records, and edit and publish site content. **admin**: everything, plus delete and CSV export.
 - **Session shape** (set only after the password *and* the MFA code pass):
   - `req.session.user = { id, name, email, role, mustChangePassword }`, available in every view as `user`
   - `req.session.mfaPending = { userId, expiresAt }`, set between the password step and the code step

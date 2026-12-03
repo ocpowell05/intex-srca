@@ -14,8 +14,8 @@
  * ROLES (enforced by middleware/auth.js). Only SRCA staff have accounts; the public never logs in.
  *   public  → Pages 2–4 (browse, inquiry form, university project board + application form)
  *   viewer  → read-only access to the staff pages
- *   editor  → create and edit records (CRM, content drafts, consent, field entries)
- *   admin   → Everything, plus delete, CSV export and publishing
+ *   editor  → create and edit records (CRM, site content incl. publishing, consent, field entries)
+ *   admin   → Everything, plus delete and CSV export
  *
  * ROUTE MOUNT MAP:
  *   /                 routes/home.routes.js       Page 2
@@ -112,6 +112,7 @@ app.use('/account', require('./routes/account.routes'));
 app.use('/admin/projects', require('./routes/projects.routes'));
 app.use('/staff/review', require('./routes/review.routes'));
 app.use('/admin/consent', require('./routes/consent.routes'));
+app.use('/admin/content', require('./routes/cms.routes'));
 
 // No route matched.
 app.use((req, res) => {

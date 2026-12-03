@@ -12,13 +12,13 @@
  *
  * ROLES (config/constants.js ROLES; res.locals.roleInfo has the current user's label): 'admin' | 'editor' | 'viewer'. The public never logs in.
  *   viewer  read-only everywhere
- *   editor  create and edit records, draft content
- *   admin   everything, plus delete, CSV export, publish
+ *   editor  create and edit records, edit and publish site content
+ *   admin   everything, plus delete, CSV export
  *
  * Shortcuts for routes:
  *   ANY_STAFF = requireRole('admin', 'editor', 'viewer')   whole staff router
- *   CAN_EDIT  = requireRole('admin', 'editor')             create / change records
- *   ADMIN     = requireRole('admin')                       delete, export, publish
+ *   CAN_EDIT  = requireRole('admin', 'editor')             create / change records, publish site content
+ *   ADMIN     = requireRole('admin')                       delete, export
  *
  * USAGE:  router.use(ANY_STAFF);
  *         router.post('/:id/notes', CAN_EDIT, c.addNote);
