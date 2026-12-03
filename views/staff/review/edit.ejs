@@ -1,0 +1,88 @@
+<%#
+  VIEW: views/staff/review/edit.ejs
+  PAGE: 9 — Review & Conflicts
+  PURPOSE: Correct a report's values (editors and admins). Which fields show depends on the report
+           type. The previous values are kept in the report's history, and saving moves the report
+           back to waiting for review. The hidden version stops two people overwriting each other.
+  DATA / LINKS: controllers/review.controller.js showEdit / saveEdit → POST /staff/review/:id/edit
+    entry   place { label, href }   values (strings)   errors { field: message }
+    stale   true if someone else saved a newer version (the form now shows their values)
+    editable [field keys for this report type]   entryTypes, fmt
+%>
+<%
+const errorFields = Object.keys(errors);
+const LABELS = { recorded_at: 'Recorded at', period_month: 'Month covered', people_served: 'People served', employees: 'Employees', hours: 'Hours', monthly_revenue: 'Monthly revenue', note: 'Note' };
+const has = (f) => editable.includes(f);
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/staff/review/<%= entry.id %>" class="crm-back"><%- include('../../partials/icon', { name: 'chevron-left', cls: 'icon--sm' }) %>Back to report</a>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow"><%= place.label %></p>
+            <h1 class="page-header__title">Edit <%= fmt.label(entryTypes, entry.entry_type).toLowerCase() %> report #<%= entry.id %></h1>
+            <p class="page-header__subtitle">Saving keeps the current values in the report&rsquo;s history<%= entry.status !== 'pending_review' ? ' and moves it back to waiting for review' : '' %>.</p>
+          </div>
+        </header>
+
+        <div class="card crm-form">
+          <% if (stale) { %>
+            <div class="flash flash--error" role="alert">
+              <%- include('../../partials/icon', { name: 'alert-circle' }) %>
+              <p>Someone else saved changes to this report while you were editing. The form now shows their version; make your changes again if they&rsquo;re still needed.</p>
+            </div>
+          <% } %>
+          <% if (errorFields.length) { %>
+            <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+              <p class="error-summary__title">Please fix <%= errorFields.length === 1 ? 'this' : 'these' %> before saving:</p>
+              <ul>
+                <% errorFields.forEach((f) => { %><li><a href="#<%= f %>"><%= LABELS[f] %>: <%= errors[f] %></a></li><% }) %>
+              </ul>
+            </div>
+          <% } %>
+
+          <form method="post" action="/staff/review/<%= entry.id %>/edit" class="form-stack" novalidate>
+            <input type="hidden" name="version" value="<%= values.version %>">
+            <div class="form-row report-form__row">
+              <%- include('../../partials/formField', { field: { name: 'recorded_at', label: 'Recorded at', type: 'datetime-local', value: values.recorded_at, error: errors.recorded_at, required: true, hint: 'Solomon Islands time.' } }) %>
+              <% if (has('people_served')) { %>
+                <%- include('../../partials/formField', { field: { name: 'people_served', label: 'People served', type: 'number', value: values.people_served, error: errors.people_served, required: entry.entry_type === 'people_served', autocomplete: 'off' } }) %>
+              <% } %>
+              <% if (has('period_month')) { %>
+                <%- include('../../partials/formField', { field: { name: 'period_month', label: 'Month covered', type: 'month', value: values.period_month, error: errors.period_month, required: true } }) %>
+              <% } %>
+              <%- include('../../partials/formField', { field: { name: 'hours', label: 'Hours', value: values.hours, error: errors.hours, autocomplete: 'off', maxlength: 8 } }) %>
+            </div>
+            <% if (has('employees') || has('monthly_revenue')) { %>
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'employees', label: 'Employees', type: 'number', value: values.employees, error: errors.employees, autocomplete: 'off' } }) %>
+                <%- include('../../partials/formField', { field: { name: 'monthly_revenue', label: 'Monthly revenue (SBD)', value: values.monthly_revenue, error: errors.monthly_revenue, autocomplete: 'off', maxlength: 14 } }) %>
+              </div>
+            <% } %>
+            <%- include('../../partials/formField', { field: { name: 'note', label: 'Note', type: 'textarea', rows: 5, value: values.note, error: errors.note, required: entry.entry_type === 'visit', maxlength: 2000 } }) %>
+
+            <div class="crm-form__actions">
+              <button type="submit" class="btn btn--primary">Save changes</button>
+              <a href="/staff/review/<%= entry.id %>" class="btn btn--outline">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

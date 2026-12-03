@@ -1,0 +1,236 @@
+<%#
+  VIEW: views/admin/projects/detail.ejs
+  PAGE: Project management
+  PURPOSE: One project: its details, and every field report that has synced for it (newest first)
+           with the report's photos. Photos attached to the project but not to a report are listed
+           after the reports. Viewers read; editors edit, change status and add reports; admins also
+           approve, reject or reopen reports and can delete a project with no reports.
+  DATA / LINKS: controllers/projects.controller.js showProject
+    project      projects row
+    reports      field_entries rows (+ recorded_by_name, reviewed_by_name, photos[])
+    otherPhotos  photos rows with no report on this project
+    stats        { reports, waiting, photos, lastReportAt }
+    pillars, provinces, projectStatuses, entryTypes, entryStatuses, fmt
+    Photo files: GET /admin/projects/:id/photos/:photoId (staff only)
+%>
+<%
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const pillar = pillars.find((p) => p.key === project.pillar_key);
+const photoUrl = (p) => `/admin/projects/${project.id}/photos/${p.id}`;
+const photoAlt = (p) => p.alt_text || p.caption || 'Photo from the field';
+const STATUS_PILL = { pending_review: 'status-pill--warning', approved: '', rejected: 'status-pill--danger', conflict: 'status-pill--danger' };
+const hasCoords = project.lat != null && project.lng != null;
+// Only the figures a report actually has (a site visit may have none).
+const figures = (r) => [
+  ['People served', r.people_served],
+  ['Employees', r.employees],
+  ['Hours', r.hours == null ? null : Number(r.hours)],
+  ['Monthly revenue', r.monthly_revenue == null ? null : fmt.money(r.monthly_revenue)],
+].filter(([, v]) => v != null);
+-%>
+<%# One photo tile, used under reports and in "Other photos". %>
+<% const photoTile = (p) => { %>
+  <li>
+    <figure class="photo-tile">
+      <a href="<%= photoUrl(p) %>" target="_blank" rel="noopener" data-photo-viewer data-caption="<%= p.caption || '' %>" aria-label="View photo full size<%= p.caption ? `: ${p.caption}` : '' %>">
+        <img src="<%= photoUrl(p) %>" alt="<%= photoAlt(p) %>" loading="lazy">
+      </a>
+      <figcaption>
+        <% if (p.caption) { %><span><%= p.caption %></span><% } %>
+        <span class="photo-tile__meta"><%= fmt.dateTime(p.taken_at || p.created_at) %><% if (p.uploaded_by_name) { %> &middot; <%= p.uploaded_by_name %><% } %></span>
+        <% if (p.shows_people && !p.consent_id) { %><span class="tag tag--accent">No consent on file</span><% } %>
+      </figcaption>
+    </figure>
+  </li>
+<% } %>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/admin/projects" class="crm-back"><%- icon('chevron-left') %>All projects</a>
+        <%- include('../../partials/flash') %>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow"><%= pillar ? pillar.label : project.pillar_key %></p>
+            <h1 class="page-header__title"><%= project.name %></h1>
+            <p class="page-header__subtitle project-subtitle">
+              <span><%- icon('map-pin', 'icon--xs') %><%= project.province %></span>
+              <span class="status-pill<%= project.status === 'completed' ? ' status-pill--muted' : '' %>"><%= fmt.label(projectStatuses, project.status) %></span>
+              <span class="muted"><%= project.published_at ? 'On the website' : 'Not on the website' %></span>
+            </p>
+          </div>
+          <% if (can.edit) { %>
+            <div class="page-header__actions">
+              <a href="/admin/projects/<%= project.id %>/edit" class="btn btn--dark">Edit project</a>
+            </div>
+          <% } %>
+        </header>
+
+        <ul class="crm-kpis project-stats" role="list" aria-label="At a glance">
+          <li class="crm-kpi"><span class="crm-kpi__value"><%= stats.reports %></span> field <%= stats.reports === 1 ? 'report' : 'reports' %></li>
+          <li class="crm-kpi<%= stats.waiting ? ' crm-kpi--warning' : '' %>"><span class="crm-kpi__value"><%= stats.waiting %></span> waiting for review</li>
+          <li class="crm-kpi"><span class="crm-kpi__value"><%= stats.photos %></span> <%= stats.photos === 1 ? 'photo' : 'photos' %></li>
+          <li class="crm-kpi">Last report: <span class="crm-kpi__value"><%= stats.lastReportAt ? fmt.shortDate(stats.lastReportAt) : 'none yet' %></span></li>
+        </ul>
+
+        <div class="crm-detail">
+          <div class="crm-detail__main">
+            <section class="card crm-section" aria-labelledby="summary-heading">
+              <h2 id="summary-heading" class="crm-section__title">Summary</h2>
+              <p class="project-summary"><%= project.summary %></p>
+            </section>
+
+            <section class="card crm-section" aria-labelledby="reports-heading">
+              <div class="crm-section__head">
+                <h2 id="reports-heading" class="crm-section__title">Field reports <span class="crm-section__count"><%= reports.length %></span></h2>
+                <% if (can.edit) { %>
+                  <a href="/admin/projects/<%= project.id %>/reports/new" class="btn btn--outline btn--sm"><%- icon('plus') %>Add report</a>
+                <% } %>
+              </div>
+              <% if (!reports.length) { %>
+                <p class="empty">No reports yet. When field staff save a report for this project in the field app, it appears here as soon as their phone is back online and syncs.<% if (can.edit) { %> You can also <a href="/admin/projects/<%= project.id %>/reports/new">add one yourself</a>.<% } %></p>
+              <% } else { %>
+                <ol class="report-list" role="list">
+                  <% reports.forEach((r) => { const figs = figures(r); %>
+                    <li class="report" id="report-<%= r.id %>">
+                      <div class="report__head">
+                        <h3 class="report__title"><%= fmt.label(entryTypes, r.entry_type) %></h3>
+                        <span class="status-pill <%= STATUS_PILL[r.status] || '' %>"><%= fmt.label(entryStatuses, r.status) %></span>
+                      </div>
+                      <p class="report__meta">
+                        <%= r.recorded_by_name || 'Unknown staff member' %> &middot; recorded <%= fmt.dateTime(r.recorded_at) %>
+                        <span title="When the report reached the server">&middot; synced <%= fmt.dateTime(r.received_at) %></span>
+                      </p>
+                      <p class="report__links">
+                        <a href="/staff/review/<%= r.id %>">Details &amp; history</a>
+                        <% if (can.edit && r.status !== 'conflict') { %><a href="/staff/review/<%= r.id %>/edit">Edit</a><% } %>
+                        <% if (r.status === 'conflict') { %><a href="/staff/review/<%= r.id %>" class="report__links-warn">Resolve the conflict</a><% } %>
+                      </p>
+                      <% if (figs.length) { %>
+                        <dl class="report__figures">
+                          <% figs.forEach(([label, value]) => { %><div><dt><%= label %></dt><dd><%= value %></dd></div><% }) %>
+                        </dl>
+                      <% } %>
+                      <% if (r.note) { %><p class="report__note"><%= r.note %></p><% } %>
+                      <% if (r.status === 'rejected' && r.rejection_reason) { %>
+                        <p class="report__review">Rejected<% if (r.reviewed_by_name) { %> by <%= r.reviewed_by_name %><% } %>: <%= r.rejection_reason %></p>
+                      <% } else if (r.status === 'approved' && r.reviewed_by_name) { %>
+                        <p class="report__review">Approved by <%= r.reviewed_by_name %> <%= fmt.shortDate(r.reviewed_at) %></p>
+                      <% } %>
+                      <% if (r.photos.length) { %>
+                        <ul class="photo-grid" role="list" aria-label="Photos from this report">
+                          <% r.photos.forEach((p) => photoTile(p)) %>
+                        </ul>
+                      <% } %>
+                      <% if (can.admin) { %>
+                        <%# Review (admins). Conflicts need both versions compared, which the review queue will do. %>
+                        <div class="report__actions">
+                          <% if (r.status === 'pending_review') { %>
+                            <form method="post" action="/admin/projects/<%= project.id %>/reports/<%= r.id %>/approve" class="inline-form">
+                              <button type="submit" class="btn btn--primary btn--sm"><%- icon('check') %>Approve</button>
+                            </form>
+                            <details class="report__reject">
+                              <summary class="btn btn--outline btn--sm">Reject…</summary>
+                              <form method="post" action="/admin/projects/<%= project.id %>/reports/<%= r.id %>/reject" class="report__reject-form">
+                                <label class="field__label" for="reason-<%= r.id %>">Why is it rejected?</label>
+                                <textarea class="input" id="reason-<%= r.id %>" name="reason" rows="2" maxlength="500" required></textarea>
+                                <button type="submit" class="btn btn--danger btn--sm">Reject report</button>
+                              </form>
+                            </details>
+                          <% } else if (r.status === 'approved' || r.status === 'rejected') { %>
+                            <form method="post" action="/admin/projects/<%= project.id %>/reports/<%= r.id %>/reopen" class="inline-form">
+                              <button type="submit" class="link-button report__reopen">Reopen for review</button>
+                            </form>
+                          <% } else if (r.status === 'conflict') { %>
+                            <p class="report__review">This report has a sync conflict. Resolve it first, then review it.</p>
+                          <% } %>
+                        </div>
+                      <% } %>
+                    </li>
+                  <% }) %>
+                </ol>
+              <% } %>
+            </section>
+
+            <% if (otherPhotos.length) { %>
+              <section class="card crm-section" aria-labelledby="photos-heading">
+                <div class="crm-section__head">
+                  <h2 id="photos-heading" class="crm-section__title">Other photos <span class="crm-section__count"><%= otherPhotos.length %></span></h2>
+                </div>
+                <p class="muted project-note">Photos added to the project without a report.</p>
+                <ul class="photo-grid" role="list">
+                  <% otherPhotos.forEach((p) => photoTile(p)) %>
+                </ul>
+              </section>
+            <% } %>
+          </div>
+
+          <aside class="crm-detail__side">
+            <section class="card crm-section" aria-labelledby="details-heading">
+              <h2 id="details-heading" class="crm-section__title">Details</h2>
+              <% if (can.edit) { %>
+                <%# Saves as soon as the choice changes (public/js/crm.js data-autosubmit). %>
+                <form method="post" action="/admin/projects/<%= project.id %>/status" class="crm-inline-field project-status-form" data-autosubmit>
+                  <label for="project-status" class="field__label">Status</label>
+                  <div class="crm-inline-field__row">
+                    <select id="project-status" name="status" class="input">
+                      <% projectStatuses.forEach((s) => { %><option value="<%= s.value %>"<% if (project.status === s.value) { %> selected<% } %>><%= s.label %></option><% }) %>
+                    </select>
+                    <button type="submit" class="btn btn--outline btn--sm" data-js-hide>Save</button>
+                  </div>
+                </form>
+              <% } %>
+              <dl class="crm-facts">
+                <div><dt>Pillar</dt><dd><span class="tag pillar-<%= project.pillar_key %>"><%= pillar ? pillar.label : project.pillar_key %></span></dd></div>
+                <div><dt>Province</dt><dd><%= fmt.label(provinces, project.province) %></dd></div>
+                <% if (!can.edit) { %><div><dt>Status</dt><dd><%= fmt.label(projectStatuses, project.status) %></dd></div><% } %>
+                <div><dt>Dates</dt><dd>
+                  <% if (project.start_date || project.end_date) { %>
+                    <%= project.start_date ? fmt.calendarDate(project.start_date) : 'Not set' %> to <%= project.end_date ? fmt.calendarDate(project.end_date) : 'ongoing' %>
+                  <% } else { %><span class="muted">Not set</span><% } %>
+                </dd></div>
+                <div><dt>Location</dt><dd>
+                  <% if (hasCoords) { %>
+                    <%= Number(project.lat) %>, <%= Number(project.lng) %><br>
+                    <a href="https://www.openstreetmap.org/?mlat=<%= Number(project.lat) %>&amp;mlon=<%= Number(project.lng) %>#map=12/<%= Number(project.lat) %>/<%= Number(project.lng) %>" target="_blank" rel="noopener">Open in OpenStreetMap</a>
+                  <% } else { %><span class="muted">No map pin yet</span><% } %>
+                </dd></div>
+                <div><dt>Website</dt><dd><%= project.published_at ? `Shown since ${fmt.date(project.published_at)}` : 'Not shown' %></dd></div>
+                <div><dt>Created</dt><dd><%= fmt.date(project.created_at) %></dd></div>
+                <div><dt>Last updated</dt><dd><%= fmt.dateTime(project.updated_at) %></dd></div>
+              </dl>
+            </section>
+
+            <% if (can.admin) { %>
+              <section class="card crm-section crm-danger" aria-labelledby="danger-heading">
+                <h2 id="danger-heading" class="crm-section__title">Delete project</h2>
+                <% if (stats.reports) { %>
+                  <p class="muted">This project has field reports, so it can&rsquo;t be deleted. Set its status to Completed instead; its reports stay on record.</p>
+                <% } else { %>
+                  <p class="muted">Removes this project. Field staff will no longer see it in the field app. This can&rsquo;t be undone.</p>
+                  <form method="post" action="/admin/projects/<%= project.id %>/delete" data-confirm="Delete <%= project.name %>? This can't be undone.">
+                    <button type="submit" class="btn btn--danger btn--sm">Delete project</button>
+                  </form>
+                <% } %>
+              </section>
+            <% } %>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+  <script src="/js/photo-viewer.js" defer></script>
+</body>
+</html>

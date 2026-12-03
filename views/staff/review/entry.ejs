@@ -1,6 +1,189 @@
 <%#
   VIEW: views/staff/review/entry.ejs
   PAGE: 9 — Review & Conflicts
-  PURPOSE: Entry detail with photos, consent status, GPS; approve/reject/edit.
-  DATA / LINKS: Approve → Page 10 → Pages 2/3
+  PURPOSE: One report: its values, note, photos (with consent status), location and change history.
+           Admins approve / reject / reopen; editors and admins edit it, or resolve its sync conflict.
+  DATA / LINKS: controllers/review.controller.js show. Approve → Page 10 (TODO) → Pages 2/3
+    entry (+ project_name, business_name, recorded_by_name, reviewed_by_name)   place { label, href }
+    photos   revisions (+ changed_by_name)   conflictId (open conflict, if any)   unconsented (count)
+    fields (services/conflict.service.js FIELDS)   entryTypes, entryStatuses, fmt
 %>
+<%
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const STATUS_PILL = { pending_review: 'status-pill--warning', approved: '', rejected: 'status-pill--danger', conflict: 'status-pill--danger' };
+const SOURCE = { sync: 'Replaced by a synced edit from the field app', staff_edit: 'Edited in the office', conflict_resolution: 'Replaced when a conflict was resolved' };
+// "November 2026" from a Date (database) or "2026-11-01" (a saved version), without time-zone shifts.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthLabel = (v) => {
+  const [y, m] = v instanceof Date ? [v.getFullYear(), v.getMonth() + 1] : String(v).split('-').map(Number);
+  return `${MONTHS[m - 1]} ${y}`;
+};
+const show = (key, v) => {
+  if (v == null || v === '') return null;
+  if (key === 'recorded_at') return fmt.dateTime(v);
+  if (key === 'period_month') return monthLabel(v);
+  if (key === 'monthly_revenue') return fmt.money(v);
+  if (key === 'entry_type') return fmt.label(entryTypes, v);
+  if (key === 'hours' || key === 'lat' || key === 'lng') return String(Number(v));
+  return String(v);
+};
+const FIGURES = ['people_served', 'employees', 'hours', 'monthly_revenue', 'period_month'];
+const figs = fields.filter((f) => FIGURES.includes(f.key) && entry[f.key] != null);
+const photoUrl = (p) => `/staff/review/${entry.id}/photos/${p.id}`;
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/staff/review<%= entry.status === 'conflict' ? '?tab=conflicts' : '' %>" class="crm-back"><%- icon('chevron-left') %>Review queue</a>
+        <%- include('../../partials/flash') %>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow"><% if (place.href) { %><a href="<%= place.href %>" class="review-eyebrow-link"><%= place.label %></a><% } else { %><%= place.label %><% } %></p>
+            <h1 class="page-header__title"><%= fmt.label(entryTypes, entry.entry_type) %> <span class="muted">#<%= entry.id %></span></h1>
+            <p class="page-header__subtitle project-subtitle">
+              <span class="status-pill <%= STATUS_PILL[entry.status] || '' %>"><%= fmt.label(entryStatuses, entry.status) %></span>
+              <span><%= entry.recorded_by_name || 'Unknown staff member' %> &middot; recorded <%= fmt.dateTime(entry.recorded_at) %></span>
+            </p>
+          </div>
+          <div class="page-header__actions">
+            <% if (entry.status === 'conflict' && conflictId && can.edit) { %>
+              <a href="/staff/review/conflicts/<%= conflictId %>" class="btn btn--dark">Resolve conflict</a>
+            <% } else if (entry.status !== 'conflict' && can.edit) { %>
+              <a href="/staff/review/<%= entry.id %>/edit" class="btn btn--outline">Edit report</a>
+            <% } %>
+          </div>
+        </header>
+
+        <% if (entry.status === 'conflict') { %>
+          <div class="flash flash--error review-banner" role="status">
+            <%- icon('alert-circle') %>
+            <p>A phone sent changes to this report after it had already changed here. <% if (conflictId) { %><a href="/staff/review/conflicts/<%= conflictId %>">Compare the two versions</a> and choose what to keep.<% } else { %>The conflict record is missing; ask an admin to check the sync.<% } %></p>
+          </div>
+        <% } %>
+
+        <div class="crm-detail">
+          <div class="crm-detail__main">
+            <section class="card crm-section" aria-labelledby="report-heading">
+              <h2 id="report-heading" class="crm-section__title">Report</h2>
+              <% if (figs.length) { %>
+                <dl class="report__figures">
+                  <% figs.forEach((f) => { %><div><dt><%= f.label %></dt><dd><%= show(f.key, entry[f.key]) %></dd></div><% }) %>
+                </dl>
+              <% } %>
+              <% if (entry.note) { %><p class="report__note"><%= entry.note %></p><% } else { %><p class="empty">No note.</p><% } %>
+              <% if (entry.status === 'rejected' && entry.rejection_reason) { %>
+                <p class="report__review">Rejected<% if (entry.reviewed_by_name) { %> by <%= entry.reviewed_by_name %><% } %> <%= fmt.shortDate(entry.reviewed_at) %>: <%= entry.rejection_reason %></p>
+              <% } else if (entry.status === 'approved') { %>
+                <p class="report__review">Approved<% if (entry.reviewed_by_name) { %> by <%= entry.reviewed_by_name %><% } %> <%= fmt.shortDate(entry.reviewed_at) %></p>
+              <% } %>
+
+              <% if (can.admin) { %>
+                <div class="report__actions">
+                  <% if (entry.status === 'pending_review') { %>
+                    <form method="post" action="/staff/review/<%= entry.id %>/approve" class="inline-form">
+                      <button type="submit" class="btn btn--primary btn--sm"><%- icon('check') %>Approve</button>
+                    </form>
+                    <details class="report__reject">
+                      <summary class="btn btn--outline btn--sm">Reject…</summary>
+                      <form method="post" action="/staff/review/<%= entry.id %>/reject" class="report__reject-form">
+                        <label class="field__label" for="reason">Why is it rejected?</label>
+                        <textarea class="input" id="reason" name="reason" rows="2" maxlength="500" required></textarea>
+                        <button type="submit" class="btn btn--danger btn--sm">Reject report</button>
+                      </form>
+                    </details>
+                  <% } else if (entry.status === 'approved' || entry.status === 'rejected') { %>
+                    <form method="post" action="/staff/review/<%= entry.id %>/reopen" class="inline-form">
+                      <button type="submit" class="link-button report__reopen">Reopen for review</button>
+                    </form>
+                  <% } %>
+                </div>
+              <% } %>
+            </section>
+
+            <section class="card crm-section" aria-labelledby="photos-heading">
+              <div class="crm-section__head">
+                <h2 id="photos-heading" class="crm-section__title">Photos <span class="crm-section__count"><%= photos.length %></span></h2>
+              </div>
+              <% if (unconsented) { %>
+                <p class="review-consent"><%- icon('alert-circle', 'icon--xs') %><%= unconsented %> <%= unconsented === 1 ? 'photo shows' : 'photos show' %> people without a consent form on file. <%= unconsented === 1 ? 'It' : 'They' %> can&rsquo;t appear on the public site until consent is recorded; the report&rsquo;s figures can still be approved.</p>
+              <% } %>
+              <% if (!photos.length) { %>
+                <p class="empty">No photos with this report.</p>
+              <% } else { %>
+                <ul class="photo-grid" role="list">
+                  <% photos.forEach((p) => { %>
+                    <li>
+                      <figure class="photo-tile">
+                        <a href="<%= photoUrl(p) %>" target="_blank" rel="noopener" data-photo-viewer data-caption="<%= p.caption || '' %>" aria-label="View photo full size<%= p.caption ? `: ${p.caption}` : '' %>">
+                          <img src="<%= photoUrl(p) %>" alt="<%= p.alt_text || p.caption || 'Photo from the field' %>" loading="lazy">
+                        </a>
+                        <figcaption>
+                          <% if (p.caption) { %><span><%= p.caption %></span><% } %>
+                          <span class="photo-tile__meta"><%= fmt.dateTime(p.taken_at || p.created_at) %></span>
+                          <% if (p.shows_people && !p.consent_id) { %><span class="tag tag--accent">No consent on file</span><% } %>
+                        </figcaption>
+                      </figure>
+                    </li>
+                  <% }) %>
+                </ul>
+              <% } %>
+            </section>
+
+            <section class="card crm-section" aria-labelledby="history-heading">
+              <h2 id="history-heading" class="crm-section__title">History</h2>
+              <ol class="review-history" role="list">
+                <li><strong>Version <%= entry.version %> (current)</strong> <span class="muted">&middot; last changed <%= fmt.dateTime(entry.updated_at) %></span></li>
+                <% revisions.forEach((r) => { %>
+                  <li>
+                    <details>
+                      <summary><strong>Version <%= r.version %></strong> <span class="muted">&middot; <%= SOURCE[r.source] || r.source %><% if (r.changed_by_name) { %> by <%= r.changed_by_name %><% } %>, <%= fmt.dateTime(r.changed_at) %></span></summary>
+                      <dl class="crm-facts review-history__values">
+                        <% fields.forEach((f) => { const v = show(f.key, r.data[f.key]); if (v != null) { %><div><dt><%= f.label %></dt><dd><%= v %></dd></div><% } }) %>
+                      </dl>
+                    </details>
+                  </li>
+                <% }) %>
+                <li><span class="muted">Received <%= fmt.dateTime(entry.received_at) %></span></li>
+              </ol>
+            </section>
+          </div>
+
+          <aside class="crm-detail__side">
+            <section class="card crm-section" aria-labelledby="details-heading">
+              <h2 id="details-heading" class="crm-section__title">Details</h2>
+              <dl class="crm-facts">
+                <div><dt><%= entry.project_id ? 'Project' : 'Business' %></dt><dd><% if (place.href) { %><a href="<%= place.href %>"><%= place.label %></a><% } else { %><%= place.label %><% } %></dd></div>
+                <div><dt>Recorded by</dt><dd><%= entry.recorded_by_name || 'Unknown' %></dd></div>
+                <div><dt>Recorded</dt><dd><%= fmt.dateTime(entry.recorded_at) %></dd></div>
+                <div><dt>Synced</dt><dd><%= fmt.dateTime(entry.received_at) %></dd></div>
+                <div><dt>Location</dt><dd>
+                  <% if (entry.lat != null && entry.lng != null) { %>
+                    <%= Number(entry.lat) %>, <%= Number(entry.lng) %>
+                    <% if (entry.gps_source || entry.gps_accuracy_m != null) { %><br><span class="muted"><%= entry.gps_source === 'manual' ? 'Entered by hand' : 'From the phone' %><% if (entry.gps_accuracy_m != null) { %>, within <%= Math.round(Number(entry.gps_accuracy_m)) %> m<% } %></span><% } %>
+                    <br><a href="https://www.openstreetmap.org/?mlat=<%= Number(entry.lat) %>&amp;mlon=<%= Number(entry.lng) %>#map=14/<%= Number(entry.lat) %>/<%= Number(entry.lng) %>" target="_blank" rel="noopener">Open in OpenStreetMap</a>
+                  <% } else { %><span class="muted">No location</span><% } %>
+                </dd></div>
+                <div><dt>Version</dt><dd><%= entry.version %></dd></div>
+              </dl>
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+  <script src="/js/photo-viewer.js" defer></script>
+</body>
+</html>

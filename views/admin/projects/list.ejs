@@ -1,0 +1,122 @@
+<%#
+  VIEW: views/admin/projects/list.ejs
+  PAGE: Project management
+  PURPOSE: Every SRCA project in one table: pillar, province, status, how many field reports and
+           photos it has (and how many reports wait for review), and when the last report came in.
+           Filter by status, pillar, province or a search. Editors and admins add projects here.
+  DATA / LINKS: controllers/projects.controller.js showList, public/js/crm.js (filters apply on change)
+    projects  rows from Project.getAll (+ report_count, pending_count, photo_count, last_report_at)
+    filters   { status, pillar, province, q }   hasFilters
+    pillars, provinces, projectStatuses, fmt
+%>
+<% const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls }); -%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <%- include('../../partials/flash') %>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Project management</p>
+            <h1 class="page-header__title">Projects</h1>
+            <p class="page-header__subtitle">Field staff choose a project in the field app, and their reports and photos appear on its page once they sync.</p>
+          </div>
+          <% if (can.edit) { %>
+            <div class="page-header__actions">
+              <a href="/admin/projects/new" class="btn btn--dark btn--sm"><%- icon('plus') %>New project</a>
+            </div>
+          <% } %>
+        </header>
+
+        <div class="crm-toolbar">
+          <form method="get" action="/admin/projects" class="crm-filters" role="search" data-crm-filters>
+            <div class="search-input crm-filters__search">
+              <%- icon('search') %>
+              <label for="project-q" class="visually-hidden">Search projects</label>
+              <input id="project-q" type="search" name="q" value="<%= filters.q %>" class="input" placeholder="Search projects…" maxlength="100">
+            </div>
+            <label class="visually-hidden" for="project-status">Status</label>
+            <select id="project-status" name="status" class="input">
+              <option value="">All statuses</option>
+              <% projectStatuses.forEach((s) => { %><option value="<%= s.value %>"<% if (filters.status === s.value) { %> selected<% } %>><%= s.label %></option><% }) %>
+            </select>
+            <label class="visually-hidden" for="project-pillar">Pillar</label>
+            <select id="project-pillar" name="pillar" class="input">
+              <option value="">All pillars</option>
+              <% pillars.forEach((p) => { %><option value="<%= p.key %>"<% if (filters.pillar === p.key) { %> selected<% } %>><%= p.label %></option><% }) %>
+            </select>
+            <label class="visually-hidden" for="project-province">Province</label>
+            <select id="project-province" name="province" class="input">
+              <option value="">All provinces</option>
+              <% provinces.forEach((p) => { %><option value="<%= p.value %>"<% if (filters.province === p.value) { %> selected<% } %>><%= p.label %></option><% }) %>
+            </select>
+            <button type="submit" class="btn btn--primary btn--sm" data-js-hide>Apply</button>
+            <% if (hasFilters) { %><a href="/admin/projects" class="link-button crm-filters__clear">Clear</a><% } %>
+          </form>
+          <div class="crm-toolbar__end">
+            <p class="muted crm-count"><strong><%= projects.length %></strong> <%= projects.length === 1 ? 'project' : 'projects' %></p>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Project</th>
+                <th scope="col">Pillar</th>
+                <th scope="col">Status</th>
+                <th scope="col">Field reports</th>
+                <th scope="col">Photos</th>
+                <th scope="col">Last report</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!projects.length) { %>
+                <tr>
+                  <td colspan="6" class="empty">
+                    <% if (hasFilters) { %>
+                      No projects match these filters. <a href="/admin/projects">Show all projects</a>
+                    <% } else if (can.edit) { %>
+                      No projects yet. <a href="/admin/projects/new">Create the first one</a> so field staff can report on it.
+                    <% } else { %>
+                      No projects yet.
+                    <% } %>
+                  </td>
+                </tr>
+              <% } %>
+              <% projects.forEach((p) => { %>
+                <tr>
+                  <td>
+                    <a href="/admin/projects/<%= p.id %>" class="data-table__primary"><%= p.name %></a>
+                    <span class="data-table__secondary"><%= p.province %><% if (p.published_at) { %> &middot; On website<% } %></span>
+                  </td>
+                  <td><span class="tag pillar-<%= p.pillar_key %>"><%= fmt.shortPillar(p.pillar_key) %></span></td>
+                  <td><span class="status-pill<%= p.status === 'completed' ? ' status-pill--muted' : '' %>"><%= fmt.label(projectStatuses, p.status) %></span></td>
+                  <td class="data-table__nowrap">
+                    <%= p.report_count %>
+                    <% if (p.pending_count) { %><span class="status-pill status-pill--warning project-waiting"><%= p.pending_count %> to review</span><% } %>
+                  </td>
+                  <td><%= p.photo_count %></td>
+                  <td class="data-table__nowrap"><%= p.last_report_at ? fmt.shortDate(p.last_report_at) : '' %><% if (!p.last_report_at) { %><span class="muted">None yet</span><% } %></td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

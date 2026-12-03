@@ -27,6 +27,7 @@
  *   /admin/crm        routes/crm.routes.js        Page 5
  *   /admin/team       routes/team.routes.js       Team access (admin)
  *   /account          routes/account.routes.js    Own password (any staff)
+ *   /admin/projects   routes/projects.routes.js   Project management (field reports + photos)
  *   /admin/content    routes/cms.routes.js        Page 6
  *   /admin/consent    routes/consent.routes.js    Page 7
  *   /field            routes/field.routes.js      Page 8
@@ -108,6 +109,8 @@ app.use(['/admin', '/staff', '/field', '/account'], (req, res, next) => {
 app.use('/admin/crm', require('./routes/crm.routes'));
 app.use('/admin/team', require('./routes/team.routes'));
 app.use('/account', require('./routes/account.routes'));
+app.use('/admin/projects', require('./routes/projects.routes'));
+app.use('/staff/review', require('./routes/review.routes'));
 
 // No route matched.
 app.use((req, res) => {

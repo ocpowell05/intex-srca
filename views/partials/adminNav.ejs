@@ -1,26 +1,35 @@
 <%#
   VIEW: views/partials/adminNav.ejs
   PAGE: 5–10
-  PURPOSE: Staff sidebar (admin / editor / viewer). CRM, Site content, Consent, Field, Review, Results,
-           Team access (admins only), Change password,
-           with badges for stale inquiries and pending reviews. Role-specific actions are hidden on
-           each page, not here.
+  PURPOSE: Staff sidebar (admin / editor / viewer). CRM, Projects, Site content, Consent, Field, Review,
+           Results, Team access (admins only), Change password, with badges for stale inquiries and
+           pending reviews. Role-specific actions are hidden on each page, not here.
+           public/js/admin-nav.js collapses it to icons on desktop and turns it into a pop-up menu on
+           small screens (button in adminTopbar.ejs).
   DATA / LINKS:
-    locals.activeNav           'crm' | 'content' | 'consent' | 'field' | 'review' | 'results' | 'team'
+    locals.activeNav           'crm' | 'projects' | 'content' | 'consent' | 'field' | 'review' | 'results' | 'team'
     can.admin                  shows the Manage group (Team access); the routes enforce it too
     locals.staleInquiryCount   number (optional badge)
     locals.pendingReviewCount  number (optional badge)
+    locals.reviewCounts        { waiting, conflicts } → the review badge's label ("2 waiting for review, 1 conflict")
 %>
 <%
+// What the review badge counts, for its tooltip and screen readers.
+const rc = locals.reviewCounts || { waiting: locals.pendingReviewCount || 0, conflicts: 0 };
+const reviewBadgeLabel = [
+  rc.waiting ? `${rc.waiting} waiting for review` : null,
+  rc.conflicts ? `${rc.conflicts} ${rc.conflicts === 1 ? 'conflict' : 'conflicts'} to resolve` : null,
+].filter(Boolean).join(', ');
 const navGroups = [
   { heading: 'Workspace', items: [
-    { key: 'crm', label: 'Inquiries & contacts', href: '/admin/crm', icon: 'inbox', badge: locals.staleInquiryCount },
+    { key: 'crm', label: 'Inquiries & contacts', href: '/admin/crm', icon: 'inbox', badge: locals.staleInquiryCount, badgeLabel: `${locals.staleInquiryCount} ${locals.staleInquiryCount === 1 ? 'contact needs' : 'contacts need'} a response` },
+    { key: 'projects', label: 'Projects', href: '/admin/projects', icon: 'folder' },
     { key: 'content', label: 'Site content', href: '/admin/content', icon: 'file-text' },
     { key: 'consent', label: 'Consent', href: '/admin/consent', icon: 'shield-check' },
   ] },
   { heading: 'Field', items: [
     { key: 'field', label: 'Field app', href: '/field', icon: 'map-pin' },
-    { key: 'review', label: 'Review queue', href: '/staff/review', icon: 'clipboard-check', badge: locals.pendingReviewCount },
+    { key: 'review', label: 'Review queue', href: '/staff/review', icon: 'clipboard-check', badge: locals.pendingReviewCount, badgeLabel: reviewBadgeLabel },
     { key: 'results', label: 'Results', href: '/staff/results', icon: 'chart' },
   ] },
 ];
@@ -30,10 +39,12 @@ if (locals.can && can.admin) {
   ] });
 }
 -%>
-<aside class="admin-sidebar">
+<%# No defer: applies the saved collapsed state before the sidebar is drawn (see the script). %>
+<script src="/js/admin-nav.js"></script>
+<aside class="admin-sidebar" id="admin-sidebar" aria-label="Staff menu">
   <a href="/admin/crm" class="admin-brand">
     <img src="/images/srca-mark.png" alt="" width="40" height="40">
-    <span>
+    <span class="admin-brand__text">
       <span class="admin-brand__name">Solomon Rise &amp; Care</span>
       <span class="admin-brand__sub">Staff workspace</span>
     </span>
@@ -44,10 +55,10 @@ if (locals.can && can.admin) {
       <ul class="admin-nav" role="list">
         <% group.items.forEach((item) => { const active = locals.activeNav === item.key; %>
           <li>
-            <a href="<%= item.href %>" class="admin-nav__link"<% if (active) { %> aria-current="page"<% } %>>
+            <a href="<%= item.href %>" class="admin-nav__link" title="<%= item.label %>"<% if (active) { %> aria-current="page"<% } %>>
               <%- include('icon', { name: item.icon }) %>
-              <span><%= item.label %></span>
-              <% if (item.badge) { %><span class="badge"><%= item.badge %></span><% } %>
+              <span class="admin-nav__label"><%= item.label %></span>
+              <% if (item.badge) { %><span class="badge" title="<%= item.badgeLabel %>" aria-hidden="true"><%= item.badge %></span><span class="visually-hidden">(<%= item.badgeLabel %>)</span><% } %>
             </a>
           </li>
         <% }) %>
@@ -55,10 +66,10 @@ if (locals.can && can.admin) {
     <% }) %>
   </nav>
   <div class="admin-sidebar__footer">
-    <a href="/account/password" class="admin-nav__link"><%- include('icon', { name: 'key-round' }) %><span>Change password</span></a>
-    <a href="/" class="admin-nav__link"><%- include('icon', { name: 'house' }) %><span>Public site</span></a>
+    <a href="/account/password" class="admin-nav__link" title="Change password"><%- include('icon', { name: 'key-round' }) %><span class="admin-nav__label">Change password</span></a>
+    <a href="/" class="admin-nav__link" title="Public site"><%- include('icon', { name: 'house' }) %><span class="admin-nav__label">Public site</span></a>
     <form method="post" action="/logout">
-      <button type="submit" class="admin-nav__link"><%- include('icon', { name: 'log-out' }) %><span>Log out</span></button>
+      <button type="submit" class="admin-nav__link" title="Log out"><%- include('icon', { name: 'log-out' }) %><span class="admin-nav__label">Log out</span></button>
     </form>
   </div>
 </aside>

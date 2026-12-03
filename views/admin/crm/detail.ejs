@@ -65,7 +65,8 @@ function describe(a) {
             </p>
           </div>
           <div class="page-header__actions">
-            <% if (contact.email) { %><a href="mailto:<%= contact.email %>" class="btn btn--outline"><%- icon('mail') %>Email</a><% } %>
+            <%# Jumps to the Details section, where the email and phone (and the Email button) are. %>
+            <a href="#details" class="btn btn--outline"><%- icon('phone') %>Contact</a>
             <% if (can.edit) { %><a href="/admin/crm/<%= contact.id %>/edit" class="btn btn--dark">Edit details</a><% } %>
           </div>
         </header>
@@ -252,7 +253,7 @@ function describe(a) {
             </section>
 
             <%# ---------- Details ---------- %>
-            <section class="card crm-section" aria-labelledby="details-heading">
+            <section id="details" class="card crm-section crm-details" aria-labelledby="details-heading">
               <h2 id="details-heading" class="crm-section__title">Details</h2>
               <dl class="crm-facts">
                 <div><dt>Name</dt><dd><%= fullName %></dd></div>
@@ -263,6 +264,9 @@ function describe(a) {
                 <div><dt>Last contacted</dt><dd><%= contact.last_contacted_at ? fmt.date(contact.last_contacted_at) : 'Not yet' %></dd></div>
                 <div><dt>In the CRM since</dt><dd><%= fmt.date(contact.created_at) %></dd></div>
               </dl>
+              <% if (contact.email) { %>
+                <a href="mailto:<%= contact.email %>" class="btn btn--outline btn--sm crm-details__email"><%- icon('mail') %>Email <%= contact.first_name %></a>
+              <% } %>
             </section>
 
             <%# ---------- Additional people ---------- %>
