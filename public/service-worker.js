@@ -5,7 +5,9 @@
  *   - On install, saves the app shell (3 pages, CSS, JS, icon) on the phone.
  *   - Pages and files: served from the phone first (instant, works offline), then refreshed from
  *     the server in the background when there is a signal.
- *   - /field/lookups.json: network first (fresh project list), falls back to the saved copy.
+ *   - /field/lookups.json: network first (fresh project list), falls back to the saved copy. It is not
+ *     pre-cached on install, so a database hiccup can never stop the app from installing; app.js also
+ *     keeps a copy in IndexedDB.
  *   - Never touches POST requests or /api/* — syncing is done by public/js/field/sync.js.
  *
  * UPDATING: change CACHE_VERSION whenever any file in SHELL changes. Phones pick up the new
@@ -18,7 +20,6 @@ const SHELL = [
   '/field',
   '/field/new',
   '/field/queue',
-  '/field/lookups.json',
   '/css/styles.css',
   '/css/field.css',
   '/js/field/app.js',
