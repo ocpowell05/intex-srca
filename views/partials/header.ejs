@@ -4,8 +4,10 @@
   PURPOSE: Public site header: logo + publicNav. Staff/admin pages use adminNav + adminTopbar instead,
            and the field app uses fieldHeader.
   DATA / LINKS: res.locals.user (set by middleware/auth.js attachUser) drives the nav links
+                locals.preview (staff previews of a draft, Page 6) adds partials/previewBanner above it
 %>
 <a class="skip-link" href="#main">Skip to content</a>
+<% if (locals.preview) { %><%- include('previewBanner') %><% } %>
 <header class="site-header">
   <div class="container site-header__inner">
     <%# The full logo file's tagline is too small to read at header size, so the name is real text. %>

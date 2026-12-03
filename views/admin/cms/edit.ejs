@@ -1,6 +1,123 @@
 <%#
   VIEW: views/admin/cms/edit.ejs
-  PAGE: 6 — Site Management
-  PURPOSE: Edit form; saves as draft. Publish button shown to admin only. Warns about media missing consent.
-  DATA / LINKS: Page 7 consent check
+  PAGE: 6 — Site Management (editors and admins)
+  PURPOSE: The fixed text fields for one page, grouped by section. Saving makes a new draft version;
+           Preview / Publish / History act on the latest version.
+  DATA / LINKS: controllers/cms.controller.js showEdit / saveDraft
+    pageKey, page (config/contentSections.js), values { section: { field: text } }, errors { inputName: message }
+    baseVersionId  the version this edit started from (hidden field; versioning.saveDraft checks it)
+    conflict       null, or the newer version someone else saved (nothing was saved)
+    current, published  content_versions rows (+ author_name, publisher_name); hasDraft
+    inputName(section, field), fmt
 %>
+<%
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const labels = {};
+page.sections.forEach((s) => s.fields.forEach((f) => { labels[inputName(s, f)] = `${s.label}: ${f.label}`; }));
+const errorFields = Object.keys(errors);
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/admin/content" class="crm-back"><%- icon('chevron-left') %>Site content</a>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Site content</p>
+            <h1 class="page-header__title"><%= page.label %></h1>
+            <p class="page-header__subtitle">Change the words only. The layout, photos and buttons stay the same. Plain text: line breaks and formatting aren&rsquo;t kept.</p>
+          </div>
+          <div class="page-header__actions">
+            <a href="/admin/content/<%= pageKey %>/versions" class="btn btn--outline btn--sm"><%- icon('clock') %>History</a>
+            <a href="<%= page.path %>" class="btn btn--outline btn--sm" target="_blank" rel="noopener"><%- icon('house') %>Live page</a>
+          </div>
+        </header>
+
+        <%- include('../../partials/flash') %>
+
+        <section class="card cms-status" aria-labelledby="status-heading">
+          <h2 id="status-heading" class="visually-hidden">Status</h2>
+          <div class="cms-status__text">
+            <% if (hasDraft) { %>
+              <p><span class="status-pill status-pill--warning"><span class="dot"></span>Unpublished changes</span></p>
+              <p>Version <%= current.version_number %> was saved <%= fmt.dateTime(current.created_at) %><%= current.author_name ? ` by ${current.author_name}` : '' %>. The public page still shows version <%= published ? published.version_number : '–' %>.</p>
+            <% } else { %>
+              <p><span class="status-pill"><span class="dot"></span>Published</span></p>
+              <p>The public page shows version <%= current.version_number %><% if (published && published.published_at) { %>, published <%= fmt.dateTime(published.published_at) %><%= published.publisher_name ? ` by ${published.publisher_name}` : '' %><% } %>.</p>
+            <% } %>
+          </div>
+          <div class="cms-status__actions">
+            <a href="/admin/content/<%= pageKey %>/preview" class="btn btn--outline btn--sm">Preview version <%= current.version_number %></a>
+            <% if (hasDraft) { %>
+              <form method="post" action="/admin/content/<%= pageKey %>/publish" data-confirm="Publish version <%= current.version_number %>? It replaces what the public sees now.">
+                <input type="hidden" name="version_id" value="<%= current.id %>">
+                <button type="submit" class="btn btn--primary btn--sm">Publish version <%= current.version_number %></button>
+              </form>
+            <% } %>
+          </div>
+        </section>
+
+        <div class="card crm-form cms-form">
+          <% if (conflict) { %>
+            <div class="flash flash--error" role="alert">
+              <%- icon('alert-circle', '') %>
+              <p>Not saved: <%= conflict.author_name || 'someone' %> saved version <%= conflict.version_number %> while you were editing. Your text is still below. Check <a href="/admin/content/<%= pageKey %>/preview?version=<%= conflict.id %>" target="_blank" rel="noopener">their version</a>, then save again to make yours the newest draft.</p>
+            </div>
+          <% } %>
+
+          <% if (errorFields.length) { %>
+            <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+              <p class="error-summary__title">Please fix <%= errorFields.length === 1 ? 'this' : 'these' %> before saving:</p>
+              <ul>
+                <% errorFields.forEach((name) => { %><li><a href="#<%= name %>"><%= labels[name] %>: <%= errors[name] %></a></li><% }) %>
+              </ul>
+            </div>
+          <% } %>
+
+          <form method="post" action="/admin/content/<%= pageKey %>" class="form-stack" novalidate>
+            <input type="hidden" name="base_version_id" value="<%= baseVersionId %>">
+
+            <% page.sections.forEach((s) => { %>
+              <fieldset class="fieldset">
+                <legend class="field__label cms-section__title"><%= s.label %></legend>
+                <p class="field__hint"><%= s.hint %></p>
+                <% s.fields.forEach((f) => { const name = inputName(s, f); %>
+                  <%- include('../../partials/formField', { field: {
+                    name,
+                    label: f.label,
+                    type: f.type === 'text' ? 'textarea' : 'text',
+                    rows: f.rows,
+                    value: values[s.key][f.key],
+                    error: errors[name],
+                    required: true,
+                    maxlength: f.maxLength,
+                    hint: `Up to ${f.maxLength} characters.`,
+                  } }) %>
+                <% }) %>
+              </fieldset>
+            <% }) %>
+
+            <div class="crm-form__actions">
+              <button type="submit" class="btn btn--primary">Save draft</button>
+              <a href="/admin/content" class="btn btn--outline">Cancel</a>
+            </div>
+            <p class="field__hint">Saving doesn&rsquo;t change the public site. Preview the draft, then publish it.</p>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

@@ -919,7 +919,7 @@ The team emails its report, and a staff member enters it in the CRM. A milestone
 
 1. A save writes a new `content_versions` row (JSON of the whole record) under the record's `content_items` row. A new record also creates its live row with `published_at = NULL`, so it stays hidden but photos and consent can attach to it.
 2. "Submit for review" sets `content_items.status = 'ready'`.
-3. "Publish" (admin only) checks consent on attached photos and stories, copies the version's JSON into the live row, sets `published_at`, and points `published_version_id` at that version.
+3. "Publish" (editors and admins) checks consent on attached photos and stories, copies the version's JSON into the live row, sets `published_at`, and points `published_version_id` at that version.
 4. "Restore" creates a new version copied from an old one (`restored_from_version_id`), so history is never rewritten.
 
 Public queries always filter `published_at IS NOT NULL`.

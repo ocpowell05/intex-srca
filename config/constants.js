@@ -63,11 +63,11 @@ const INTERESTS = [
 
 // Staff login roles (users.role). Enforced by middleware/auth.js; the public never logs in.
 //   viewer  read-only: sees the CRM and records, changes nothing
-//   editor  day-to-day staff: edits contacts, notes, statuses, owners; drafts site content
-//   admin   everything an editor can do, plus deleting records, CSV export and publishing
+//   editor  day-to-day staff: edits contacts, notes, statuses, owners; edits and publishes site content
+//   admin   everything an editor can do, plus deleting records, CSV export and managing team accounts
 const ROLES = [
   { value: 'admin', label: 'Admin', access: 'Admin access', description: 'Everything an editor can do, plus deleting records, CSV export and managing team accounts.' },
-  { value: 'editor', label: 'Editor', access: 'Editor access', description: 'Adds and updates contacts, notes, statuses and owners. Can’t delete or export.' },
+  { value: 'editor', label: 'Editor', access: 'Editor access', description: 'Adds and updates contacts, notes, statuses and owners, and edits and publishes site content. Can’t delete or export.' },
   { value: 'viewer', label: 'Viewer', access: 'View-only access', description: 'Can look at everything in the workspace but can’t change anything.' },
 ];
 

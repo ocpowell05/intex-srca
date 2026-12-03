@@ -1,0 +1,46 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Website, Lite CRM and offline field app for the Solomon Rise & Care Association (SRCA). Node.js 20+, Express 5, EJS, PostgreSQL via Knex (CommonJS). Hosted on AWS Elastic Beanstalk (`srca-prod`, `ap-southeast-2`) with Amazon RDS for PostgreSQL 17.
+
+## Commands
+
+```sh
+npm run dev               # node --watch index.js → http://localhost:3000
+npm start                 # node index.js
+npm run migrate           # knex migrate:latest
+npm run migrate:rollback
+npm run seed              # 01_admin_user (from ADMIN_* in .env) + 02_demo_crm (local-only demo accounts and CRM data)
+npx knex seed:run --specific=02_demo_crm.js
+```
+
+There is no test suite, linter or build step (`npm test` is a placeholder). Verify changes by running the app.
+
+Local setup: `createdb intex_srca`, copy `.env.example` to `.env`, fill in `DB_*`, `MFA_ENCRYPTION_KEY` (64 hex chars) and `ADMIN_*`. Public pages render without a database; sessions, forms and staff pages need it. Demo logins (`demo-admin|editor|viewer@srca.test`, password `DEMO_PASSWORD` or `srca-demo-2026`) only seed against a localhost database, never in production. Every account must enroll an authenticator app (MFA) on first sign-in.
+
+## Deploys and the database
+
+- Every push to `main` deploys automatically (`.github/workflows/deploy.yml`, GitHub OIDC → Beanstalk). On the server, `.ebextensions/01-migrate.config` runs `knex migrate:latest --env production` and the admin seed before the new version goes live; a failed migration fails the deploy.
+- The production RDS database already exists and holds live data. Never create a new one. Change schema only by **adding** a migration in `db/migrations/`; never edit one that has already run. Don't add accounts with SQL or seeds on production (admins use `/admin/team`).
+- Production connects to RDS over verified TLS using `db/certs/rds-global-bundle.pem` (see `knexfile.js`). `DB_SSL=true` enables TLS locally.
+- `db/ERD.md` is the target schema; column names in code must match it exactly. It also contains the AWS database brief for infrastructure changes.
+
+## Architecture
+
+`docs/CONVENTIONS.md` is the authoritative coding standard (request flow, model signatures, forms, roles, errors, views, page-to-page data contracts). Read it before building a page. `controllers/involved.controller.js` is the reference implementation.
+
+- **Layers:** `routes/` (URLs + middleware only) → `controllers/` (validate, call models/services, render or redirect) → `models/` (the only code that calls Knex; each function takes `trx = db` as its last argument so controllers can wrap multi-table writes in `db.transaction`).
+- **Pages are numbered** (Page 1 login … Page 10 results). The ROUTE MOUNT MAP comment at the top of `index.js` maps each URL prefix to its router. Some files for unbuilt pages (field, results, `api/sync`, and services like `conflict`, `resultsCalculator`) are still **stubs with only a header comment** describing the planned behavior, and their routers are not yet mounted in `index.js`. Check a file's header before assuming it works. Mount new routers above the 404 handler.
+- **Site content (Page 6):** editable public text is defined in `config/contentSections.js` (fixed sections and fields per page, length limits, and the original text as defaults). Pages read it with `versioning.getPublishedPage(key)`, which falls back to the defaults without a database; views print it with `<%= %>`. Every save inserts a `content_versions` row, publish points `content_items.published_version_id` at the latest version, and restore copies an old version into a new draft. `db/seeds/08_site_content.js` runs on every deploy to create version 1 of any new page. Staff previews render the real public view through the page's render function (e.g. `home.controller.js renderHome`) with `preview` set.
+- **File header comments** (`FILE: … PURPOSE: … USED BY:`) describe each file's role and its links to other pages; keep them accurate when changing a file.
+- **Option lists** (`PILLARS`, `CONTACT_TYPES`, `CONTACT_STATUSES`, `INTERESTS`, `ROLES`, …) live in `config/constants.js`. Migrations build DB CHECK constraints from them, so adding a value requires both editing the list and a new migration updating the CHECK. Never hard-code these values in views.
+- **Auth:** staff-only accounts with three roles (`admin`, `editor`, `viewer`); the public never logs in. Password + TOTP MFA (secrets encrypted with `services/secretBox.service.js`; changing `MFA_ENCRYPTION_KEY` breaks enrolled users). `req.session.user` is set only after both steps pass. Protect routes with `ANY_STAFF` / `CAN_EDIT` / `ADMIN` from `middleware/auth.js`; views get `user` and `can.edit` / `can.admin` from `attachUser` for hiding buttons. Accounts with `mustChangePassword` are forced to `/account/password` by `requireLogin`/`requireRole`.
+- **Sessions** are stored in Postgres (`user_sessions`, connect-pg-simple), `saveUninitialized: false` so public visitors get no cookie.
+- **Security:** `middleware/sameOrigin.js` rejects cross-site POSTs (no CSRF tokens needed). Helmet CSP in `index.js` lists every external origin (unpkg/Leaflet, Google Fonts, OSM tiles); add new outside sources there or the browser blocks them. Public forms need a rate limiter plus `spamGuard` and its honeypot/`form_started` fields. Staff paths (`/admin`, `/staff`, `/field`, `/account`) are sent `Cache-Control: no-store`.
+- **Forms:** `readValues(req.body, FIELDS)` → errors object → re-render with status 422, or save and `res.redirect(303, …)`. Staff pages use `req.flash`; public pages use a query flag (e.g. `?submitted=1`).
+- **Errors:** Express 5 forwards rejected async handlers to the error handler in `index.js`; don't wrap handlers in try/catch unless the page can recover.
+- **Background job:** `services/staleInquiry.job.js` (node-cron) flags inquiries with no staff response after `STALE_AFTER_BUSINESS_DAYS`, counted in `Pacific/Guadalcanal` time.
+- **Views:** `views/public/`, `views/admin/`, `views/staff/`, `views/errors/`, shared `views/partials/`. Reuse partials (`formField`, `flash`, `icon`, `statCard`, …) and classes in `public/css/styles.css`. Escape with `<%= %>`; use `<%- %>` only for `include`.

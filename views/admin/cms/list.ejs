@@ -1,6 +1,88 @@
 <%#
   VIEW: views/admin/cms/list.ejs
   PAGE: 6 — Site Management
-  PURPOSE: All editable content with status (draft/ready/published).
-  DATA / LINKS: cms.controller.js
+  PURPOSE: Every editable page with whether it has unpublished changes. Viewers see this list only;
+           the Edit / Preview / History links show for editors and admins (the routes enforce it too).
+  DATA / LINKS: controllers/cms.controller.js showList
+    pages [{ key, label, path, summary, hasDraft, currentNumber, publishedNumber, savedAt, authorName, publishedAt }]
+    fmt
 %>
+<% const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls }); -%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Workspace</p>
+            <h1 class="page-header__title">Site content</h1>
+            <p class="page-header__subtitle">Change the words on the public site. Edits are saved as drafts and go live only when an editor or admin publishes them. Every version is kept.</p>
+          </div>
+        </header>
+
+        <%- include('../../partials/flash') %>
+
+        <% if (!can.edit) { %>
+          <p class="cms-note">You have view-only access, so you can see what&rsquo;s editable but not open or change it.</p>
+        <% } %>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Page</th>
+                <th scope="col">Status</th>
+                <th scope="col">Last saved</th>
+                <% if (can.edit) { %><th scope="col"><span class="visually-hidden">Actions</span></th><% } %>
+              </tr>
+            </thead>
+            <tbody>
+              <% pages.forEach((p) => { %>
+                <tr>
+                  <td>
+                    <span class="data-table__primary"><% if (can.edit) { %><a href="/admin/content/<%= p.key %>/edit"><%= p.label %></a><% } else { %><%= p.label %><% } %></span>
+                    <span class="data-table__secondary"><%= p.summary %></span>
+                  </td>
+                  <td class="data-table__nowrap">
+                    <% if (p.hasDraft) { %>
+                      <span class="status-pill status-pill--warning"><span class="dot"></span>Unpublished changes</span>
+                    <% } else { %>
+                      <span class="status-pill"><span class="dot"></span>Published</span>
+                    <% } %>
+                    <% if (p.publishedNumber) { %><span class="data-table__secondary">Live: version <%= p.publishedNumber %></span><% } %>
+                  </td>
+                  <td class="data-table__nowrap">
+                    <% if (p.savedAt) { %>
+                      <%= fmt.dateTime(p.savedAt) %>
+                      <span class="data-table__secondary"><%= p.authorName || 'Original site text' %></span>
+                    <% } else { %>
+                      <span class="data-table__secondary">Original site text</span>
+                    <% } %>
+                  </td>
+                  <% if (can.edit) { %>
+                    <td class="data-table__nowrap cms-actions">
+                      <a class="btn btn--outline btn--sm" href="/admin/content/<%= p.key %>/edit"><%- icon('file-text') %>Edit</a>
+                      <a class="text-link" href="/admin/content/<%= p.key %>/preview">Preview</a>
+                      <a class="text-link" href="/admin/content/<%= p.key %>/versions">History</a>
+                    </td>
+                  <% } %>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+</body>
+</html>
