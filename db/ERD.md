@@ -1051,7 +1051,7 @@ Annual reports, governance documents and financial statements, downloadable from
 | type | varchar(20) | no | CHECK `annual_report`, `governance`, `financial` |
 | year | int | yes | required for annual reports |
 | description | text | yes | |
-| file_path | varchar(500) | no | |
+| file_path | varchar(500) | no | relative to the `uploads/` folder (e.g. `field/2026/12/abc.jpg`). Staff see images through `/admin/projects/:id/photos/:photoId`, which only serves finished images inside `uploads/` |
 | mime_type | varchar(100) | no | PDF |
 | size_bytes | int | no | |
 | uploaded_by | int | yes | → users, SET NULL |
@@ -1193,8 +1193,8 @@ Created when an incoming edit's base version doesn't match the server version. B
 | id | serial PK | | |
 | entry_id | int | no | → field_entries, **CASCADE** |
 | base_version | int | no | the version the phone started from |
-| version_a | jsonb | no | the server's copy |
-| version_b | jsonb | no | the incoming copy |
+| version_a | jsonb | no | the server's copy, in the shape of `snapshot()` in `services/conflict.service.js` (the report fields only), so the review queue can compare it |
+| version_b | jsonb | no | the incoming copy, same shape |
 | detected_at | timestamptz | no | |
 | resolved_by | int | yes | → users, SET NULL |
 | resolved_at | timestamptz | yes | null = still open (shown in the review queue) |

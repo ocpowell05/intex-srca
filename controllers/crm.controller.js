@@ -2,7 +2,7 @@
  * FILE: controllers/crm.controller.js — PAGE 5: Lite CRM
  *
  * FUNCTIONS:
- *   loadNavCounts                          sidebar badge (contacts needing a response)
+ *   loadNavCounts                          sidebar badges (contacts needing a response, reports to review)
  *   showBoard                              board (by status) or table; filters: type, status, pillar, owner, search, needs-response
  *   exportCsv (admin)                      same filters, as a CSV download
  *   showNewContact, createContact          add a contact by hand (editor+)
@@ -27,6 +27,7 @@
 
 const db = require('../config/db');
 const Contact = require('../models/contact.model');
+const FieldEntry = require('../models/fieldEntry.model');
 const Inquiry = require('../models/inquiry.model');
 const User = require('../models/user.model');
 const Holiday = require('../models/holiday.model');
@@ -58,7 +59,11 @@ function backTo(req, fallback) {
 // ---------- sidebar badge ----------
 
 async function loadNavCounts(req, res, next) {
-  res.locals.staleInquiryCount = await Contact.countNeedingResponse();
+  const [stale, reports] = await Promise.all([Contact.countNeedingResponse(), FieldEntry.countByTab()]);
+  res.locals.staleInquiryCount = stale;
+  // "Review queue" badge: reports waiting for review plus sync conflicts, with the split for its label.
+  res.locals.reviewCounts = { waiting: reports.pending_review, conflicts: reports.conflict };
+  res.locals.pendingReviewCount = reports.pending_review + reports.conflict;
   next();
 }
 

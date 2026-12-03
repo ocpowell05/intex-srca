@@ -30,4 +30,21 @@ const isEmail = (value) => EMAIL_RE.test(value);
 const isPhone = (value) => PHONE_RE.test(value);
 const hasErrors = (errors) => Object.keys(errors).length > 0;
 
-module.exports = { EMAIL_RE, PHONE_RE, readValues, isOption, isEmail, isPhone, hasErrors };
+// <input type="datetime-local"> values in Solomon Islands time (Pacific/Guadalcanal is UTC+11 all
+// year, no daylight saving), so staff type and see local times wherever the server runs.
+const SB_OFFSET = '+11:00';
+const dateTimeInputFmt = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Pacific/Guadalcanal', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+});
+// Date (default now) → "2026-12-03T10:05" for the input's value.
+const toDateTimeInput = (value = new Date()) => dateTimeInputFmt.format(new Date(value)).replace(' ', 'T');
+// "2026-12-03T10:05" → Date, or null if it isn't in that form or isn't a real time.
+function parseDateTimeInput(value) {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const d = new Date(`${value}:00${SB_OFFSET}`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+module.exports = {
+  EMAIL_RE, PHONE_RE, readValues, isOption, isEmail, isPhone, hasErrors, toDateTimeInput, parseDateTimeInput,
+};

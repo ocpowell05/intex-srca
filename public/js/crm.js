@@ -2,6 +2,8 @@
  * FILE: public/js/crm.js  (runs in the BROWSER)
  *
  * PURPOSE: Page 5 — the CRM's interactive parts. Every form still works without JavaScript.
+ *          The project pages (views/admin/projects/*) load it too for the generic parts below
+ *          (filters, confirm, error summary); the board code only runs where [data-crm-board] exists.
  *   [data-crm-board]    drag a card to another column to change the contact's status
  *                       (mouse: press and drag; touch: press and hold, then drag;
  *                        keyboard: focus a card and press Alt + Left/Right arrow).

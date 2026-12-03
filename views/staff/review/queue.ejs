@@ -1,6 +1,127 @@
 <%#
   VIEW: views/staff/review/queue.ejs
   PAGE: 9 — Review & Conflicts
-  PURPOSE: Pending field entries and open conflicts.
-  DATA / LINKS: review.controller.js ← Page 8 sync
+  PURPOSE: Field reports by review status: Waiting for review (oldest first), Conflicts (a phone sent
+           an edit to a report that had changed since), Approved, Rejected. Filter by project.
+  DATA / LINKS: controllers/review.controller.js queue ← Page 8 sync and office-added reports
+    tabs [{ key, status, label, count }]   tab (current)   entries (+ project_name, business_name,
+    recorded_by_name, photo_count; conflict_id + detected_at on the Conflicts tab)
+    projects [{ id, name }]   projectId   placeOf(entry) → { label, href }   entryTypes, entryStatuses, fmt
 %>
+<%
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const tabUrl = (key) => `/staff/review?tab=${key}${projectId ? `&project=${projectId}` : ''}`;
+const figures = (e) => [
+  e.people_served != null ? `${e.people_served} people` : null,
+  e.employees != null ? `${e.employees} employees` : null,
+  e.hours != null ? `${Number(e.hours)} h` : null,
+  e.monthly_revenue != null ? fmt.money(e.monthly_revenue) : null,
+].filter(Boolean).join(' · ');
+const EMPTY = {
+  pending: 'Nothing is waiting for review. New reports from the field app and the project pages show up here.',
+  conflicts: 'No conflicts. A conflict appears when a phone sends an edit to a report that was changed in the office in the meantime.',
+  approved: 'No approved reports yet.',
+  rejected: 'No rejected reports.',
+};
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <%- include('../../partials/flash') %>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Field reports</p>
+            <h1 class="page-header__title">Review queue</h1>
+            <p class="page-header__subtitle">Only approved reports count toward the results shown on the public site.</p>
+          </div>
+        </header>
+
+        <%# What the sidebar badge counts, spelled out: reports waiting for review plus conflicts to resolve. %>
+        <% const waiting = tabs.find((t) => t.key === 'pending').count; const conflicts = tabs.find((t) => t.key === 'conflicts').count; %>
+        <div class="review-summary<%= waiting + conflicts ? '' : ' review-summary--clear' %>" role="status">
+          <% if (waiting + conflicts) { %>
+            <p><strong><%= waiting + conflicts %> <%= waiting + conflicts === 1 ? 'report needs' : 'reports need' %> attention:</strong></p>
+            <ul class="review-summary__list" role="list">
+              <% if (waiting) { %><li><a href="<%= tabUrl('pending') %>"><%= waiting %> waiting for review</a> <span class="muted">(<%= can.admin ? `approve or reject ${waiting === 1 ? 'it' : 'them'}` : `an admin approves or rejects ${waiting === 1 ? 'it' : 'these'}` %>)</span></li><% } %>
+              <% if (conflicts) { %><li><a href="<%= tabUrl('conflicts') %>" class="review-summary__warn"><%= conflicts %> <%= conflicts === 1 ? 'conflict' : 'conflicts' %> to resolve</a> <span class="muted">(a phone and the office changed the same report; choose what to keep)</span></li><% } %>
+            </ul>
+          <% } else { %>
+            <p><%- icon('check-circle') %>Nothing needs attention right now.</p>
+          <% } %>
+        </div>
+
+        <div class="crm-toolbar">
+          <nav class="segmented review-tabs" aria-label="Report status">
+            <% tabs.forEach((t) => { %>
+              <a href="<%= tabUrl(t.key) %>" class="segmented__item<%= t.key === 'conflicts' && t.count ? ' review-tabs__warn' : '' %>"<% if (t.key === tab.key) { %> aria-current="page"<% } %>>
+                <%= t.label %> <span class="review-tabs__count"><%= t.count %></span>
+              </a>
+            <% }) %>
+          </nav>
+          <form method="get" action="/staff/review" class="crm-filters" data-crm-filters>
+            <input type="hidden" name="tab" value="<%= tab.key %>">
+            <label class="visually-hidden" for="review-project">Project</label>
+            <select id="review-project" name="project" class="input">
+              <option value="">All projects</option>
+              <% projects.forEach((p) => { %><option value="<%= p.id %>"<% if (projectId === p.id) { %> selected<% } %>><%= p.name %></option><% }) %>
+            </select>
+            <button type="submit" class="btn btn--primary btn--sm" data-js-hide>Apply</button>
+          </form>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Report</th>
+                <th scope="col">Project</th>
+                <th scope="col">Recorded</th>
+                <th scope="col">Figures</th>
+                <th scope="col">Photos</th>
+                <th scope="col"><%= tab.key === 'pending' || tab.key === 'conflicts' ? (tab.key === 'conflicts' ? 'Conflict found' : 'Synced') : 'Reviewed' %></th>
+              </tr>
+            </thead>
+            <tbody>
+              <% if (!entries.length) { %>
+                <tr><td colspan="6" class="empty"><%= EMPTY[tab.key] %></td></tr>
+              <% } %>
+              <% entries.forEach((e) => { const place = placeOf(e); %>
+                <tr>
+                  <td>
+                    <a href="<%= tab.key === 'conflicts' && e.conflict_id ? `/staff/review/conflicts/${e.conflict_id}` : `/staff/review/${e.id}` %>" class="data-table__primary">
+                      <%= fmt.label(entryTypes, e.entry_type) %> #<%= e.id %>
+                    </a>
+                    <span class="data-table__secondary review-note"><%= e.note ? (e.note.length > 90 ? `${e.note.slice(0, 90)}…` : e.note) : '' %></span>
+                  </td>
+                  <td><% if (place.href) { %><a href="<%= place.href %>"><%= place.label %></a><% } else { %><%= place.label %><% } %></td>
+                  <td class="data-table__nowrap"><%= fmt.shortDate(e.recorded_at) %><span class="data-table__secondary"><%= e.recorded_by_name || 'Unknown' %></span></td>
+                  <td><%= figures(e) %><% if (!figures(e)) { %><span class="muted">None</span><% } %></td>
+                  <td><%= e.photo_count %></td>
+                  <td class="data-table__nowrap">
+                    <% if (tab.key === 'pending') { %><%= fmt.shortDate(e.received_at) %>
+                    <% } else if (tab.key === 'conflicts') { %><%= e.detected_at ? fmt.shortDate(e.detected_at) : '' %> <a href="<%= e.conflict_id ? `/staff/review/conflicts/${e.conflict_id}` : `/staff/review/${e.id}` %>">Compare</a>
+                    <% } else { %><%= fmt.shortDate(e.reviewed_at) %><span class="data-table__secondary"><%= e.reviewed_by_name || '' %></span><% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

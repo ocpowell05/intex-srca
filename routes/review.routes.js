@@ -1,17 +1,46 @@
 /**
  * FILE: routes/review.routes.js — PAGE 9: Record Conflict Handler + Review Before Publishing
- * ACCESS: staff, admin
+ * ACCESS: viewer (read only) | editor (+ edit reports, resolve conflicts) | admin (+ approve / reject / reopen)
  *
- * ROUTES:
- *   GET  /staff/review                  → queue: pending entries + open conflicts
- *   GET  /staff/review/:id              → entry detail (data, photos, consent status, GPS on map)
- *   POST /staff/review/:id/approve      → approve → feeds Page 10 results, Page 2 pillars + map
- *   POST /staff/review/:id/reject       → reject with reason
- *   POST /staff/review/:id/edit         → correct entry before approving
- *   GET  /staff/review/conflicts/:id    → side-by-side compare of both versions
- *   POST /staff/review/conflicts/:id/resolve → keep A, keep B, or merge field-by-field
+ * ROUTES (any staff role):
+ *   GET  /staff/review                         → queue: ?tab=pending|conflicts|approved|rejected, ?project=id
+ *   GET  /staff/review/:id                     → report detail (values, photos + consent status, location, history)
+ *   GET  /staff/review/:id/photos/:photoId     → the report's image file
+ *   GET  /staff/review/conflicts/:conflictId   → side-by-side compare of both versions
+ *
+ * ROUTES (editor + admin):
+ *   GET  /staff/review/:id/edit | POST /staff/review/:id/edit → correct a report (back to waiting for review)
+ *   POST /staff/review/conflicts/:conflictId/resolve        → keep A, keep B, or merge field by field
+ *
+ * ROUTES (admin only):
+ *   POST /staff/review/:id/approve | reject (reason required) | reopen
  *
  * HANDLER: controllers/review.controller.js
- * SERVICES: services/conflict.service.js, services/resultsCalculator.service.js (recalc on approve)
- * DATA FROM: Page 8 (sync) | SENDS TO: Page 10, Page 2, Page 3
+ * SERVICES: services/conflict.service.js, services/reportReview.service.js
+ *           (TODO Page 10: services/resultsCalculator.service.js recalculates on approve)
+ * DATA FROM: Page 8 (sync) and office staff (project page) | SENDS TO: Page 10, Page 2, Page 3
  */
+
+const express = require('express');
+const review = require('../controllers/review.controller');
+const { loadNavCounts } = require('../controllers/crm.controller');
+const { ANY_STAFF, CAN_EDIT, ADMIN } = require('../middleware/auth');
+
+const router = express.Router();
+
+router.use(ANY_STAFF, loadNavCounts);
+
+// Fixed paths before /:id so "conflicts" isn't read as an id.
+router.get('/', review.queue);
+router.get('/conflicts/:conflictId', review.showConflict);
+router.post('/conflicts/:conflictId/resolve', CAN_EDIT, review.resolveConflict);
+
+router.get('/:id', review.show);
+router.get('/:id/photos/:photoId', review.photo);
+router.get('/:id/edit', CAN_EDIT, review.showEdit);
+router.post('/:id/edit', CAN_EDIT, review.saveEdit);
+router.post('/:id/approve', ADMIN, review.approve);
+router.post('/:id/reject', ADMIN, review.reject);
+router.post('/:id/reopen', ADMIN, review.reopen);
+
+module.exports = router;

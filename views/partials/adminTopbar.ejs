@@ -9,7 +9,14 @@
 %>
 <% const crumbs = locals.breadcrumbs || []; %>
 <header class="admin-topbar">
-  <nav aria-label="Breadcrumb">
+  <%# Desktop: collapses the sidebar (left of the bar). Small screens: "Menu" button on the right that
+      opens the links below the bar, like the public site. public/js/admin-nav.js; hidden until it runs. %>
+  <button type="button" class="admin-menu-toggle" data-admin-menu aria-controls="admin-sidebar" aria-expanded="true" aria-label="Collapse sidebar" hidden>
+    <span class="admin-menu-toggle__open"><%- include('icon', { name: 'menu', cls: 'icon--sm' }) %></span>
+    <span class="admin-menu-toggle__close"><%- include('icon', { name: 'x', cls: 'icon--sm' }) %></span>
+    <span data-admin-menu-label></span>
+  </button>
+  <nav aria-label="Breadcrumb" class="admin-topbar__crumbs">
     <ol class="breadcrumbs">
       <% crumbs.forEach((c, i) => { const last = i === crumbs.length - 1; %>
         <li><% if (c.href && !last) { %><a href="<%= c.href %>"><%= c.label %></a><% } else { %><span<% if (last) { %> aria-current="page"<% } %>><%= c.label %></span><% } %></li>

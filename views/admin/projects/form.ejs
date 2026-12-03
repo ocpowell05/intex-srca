@@ -1,0 +1,106 @@
+<%#
+  VIEW: views/admin/projects/form.ejs
+  PAGE: Project management
+  PURPOSE: Add a project (POST /admin/projects) or edit one (POST /admin/projects/:id). Editors and admins.
+           Only admins see the "Show on website" box; for editors the project keeps its current setting.
+  DATA / LINKS: controllers/projects.controller.js showNew / showEdit / createProject / updateProject
+    project  row when editing, null when adding
+    values   { name, pillar_key, province, summary, status, start_date, end_date, lat, lng, published } (strings)
+    errors   { field: message }
+    pillars, provinces, projectStatuses
+%>
+<%
+const editing = Boolean(project);
+const action = editing ? `/admin/projects/${project.id}` : '/admin/projects';
+const backHref = editing ? `/admin/projects/${project.id}` : '/admin/projects';
+const errorFields = Object.keys(errors);
+const LABELS = { name: 'Project name', pillar_key: 'Pillar', province: 'Province', summary: 'Summary', status: 'Status', start_date: 'Start date', end_date: 'End date', lat: 'Latitude', lng: 'Longitude' };
+const withBlank = (blank, list) => [{ value: '', label: blank }, ...list];
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="<%= backHref %>" class="crm-back"><%- include('../../partials/icon', { name: 'chevron-left', cls: 'icon--sm' }) %><%= editing ? 'Back to project' : 'All projects' %></a>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Project management</p>
+            <h1 class="page-header__title"><%= editing ? 'Edit project' : 'New project' %></h1>
+            <p class="page-header__subtitle"><%= editing ? project.name : 'Once it’s saved, field staff can choose it in the field app and attach reports and photos.' %></p>
+          </div>
+        </header>
+
+        <div class="card crm-form">
+          <% if (errorFields.length) { %>
+            <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+              <p class="error-summary__title">Please fix <%= errorFields.length === 1 ? 'this' : 'these' %> before saving:</p>
+              <ul>
+                <% errorFields.forEach((f) => { %><li><a href="#<%= f %>"><%= LABELS[f] %>: <%= errors[f] %></a></li><% }) %>
+              </ul>
+            </div>
+          <% } %>
+
+          <form method="post" action="<%= action %>" class="form-stack" novalidate>
+            <fieldset class="fieldset">
+              <legend class="crm-section__title">About the project</legend>
+              <%- include('../../partials/formField', { field: { name: 'name', label: 'Project name', value: values.name, error: errors.name, required: true, maxlength: 200, autocomplete: 'off', hint: 'Field staff pick the project by this name, so make it easy to recognize (e.g. “Auki Clean Water Project”).' } }) %>
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'pillar_key', label: 'Pillar', type: 'select', value: values.pillar_key, error: errors.pillar_key, required: true, options: withBlank('Choose…', pillars.map((p) => ({ value: p.key, label: p.label }))) } }) %>
+                <%- include('../../partials/formField', { field: { name: 'province', label: 'Province', type: 'select', value: values.province, error: errors.province, required: true, options: withBlank('Choose…', provinces) } }) %>
+              </div>
+              <%- include('../../partials/formField', { field: { name: 'summary', label: 'Summary', type: 'textarea', rows: 4, value: values.summary, error: errors.summary, required: true, maxlength: 2000, hint: 'A few sentences on what the project does and who it helps. Up to 2,000 characters.' } }) %>
+            </fieldset>
+
+            <fieldset class="fieldset">
+              <legend class="crm-section__title">Status and dates</legend>
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'status', label: 'Status', type: 'select', value: values.status, error: errors.status, required: true, options: projectStatuses } }) %>
+                <%- include('../../partials/formField', { field: { name: 'start_date', label: 'Start date', type: 'date', value: values.start_date, error: errors.start_date } }) %>
+                <%- include('../../partials/formField', { field: { name: 'end_date', label: 'End date', type: 'date', value: values.end_date, error: errors.end_date } }) %>
+              </div>
+            </fieldset>
+
+            <fieldset class="fieldset">
+              <legend class="crm-section__title">Location</legend>
+              <p class="field__hint">Optional. Where the project is, for its pin on the website map. In Google Maps, right-click the spot and click the numbers to copy them (latitude first).</p>
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'lat', label: 'Latitude', value: values.lat, error: errors.lat, maxlength: 12, autocomplete: 'off', placeholder: 'e.g. -8.7700' } }) %>
+                <%- include('../../partials/formField', { field: { name: 'lng', label: 'Longitude', value: values.lng, error: errors.lng, maxlength: 12, autocomplete: 'off', placeholder: 'e.g. 160.7000' } }) %>
+              </div>
+            </fieldset>
+
+            <fieldset class="fieldset">
+              <legend class="crm-section__title">Website</legend>
+              <% if (can.admin) { %>
+                <label class="checkbox">
+                  <input type="checkbox" name="published" value="yes"<% if (values.published === 'yes') { %> checked<% } %>>
+                  <span>Show this project on the public website <span class="checkbox__hint">Leave unticked while the project is being set up. (The home page map still shows sample projects; it will use this setting once it reads from the database.)</span></span>
+                </label>
+              <% } else { %>
+                <p class="muted"><%= editing && project.published_at ? 'This project is shown on the public website.' : 'This project isn’t on the public website.' %> Only an admin can change that.</p>
+              <% } %>
+            </fieldset>
+
+            <div class="crm-form__actions">
+              <button type="submit" class="btn btn--primary"><%= editing ? 'Save changes' : 'Create project' %></button>
+              <a href="<%= backHref %>" class="btn btn--outline">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

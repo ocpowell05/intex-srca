@@ -39,7 +39,7 @@
   --jobs: #3d8a22;
   --jobs-ink: #2c6818;
 
-  --font-display: 'Newsreader', Georgia, serif;
+  --font-display: 'Literata', Georgia, serif;
   --font-body: 'Public Sans', system-ui, sans-serif;
 
   --radius-sm: 8px;
@@ -451,14 +451,62 @@ textarea.input { resize: vertical; min-height: 6rem; }
 
 @media (max-width: 900px) {
   .admin-shell { grid-template-columns: minmax(0, 1fr); }
-  .admin-sidebar { gap: 0.75rem; padding: 0.75rem 1rem; }
-  .admin-sidebar nav { display: flex; gap: 0.25rem; overflow-x: auto; }
-  .admin-nav__heading { display: none; }
-  .admin-nav { flex-direction: row; }
-  .admin-nav__link { white-space: nowrap; }
-  .admin-sidebar__footer { display: flex; gap: 0.25rem; margin-top: 0; padding-top: 0.5rem; }
   .admin-topbar, .admin-content { padding-inline: 1.25rem; }
   .admin-content { padding-block: 1.75rem; }
+}
+/* Small screens without JavaScript: the sidebar becomes a strip above the page. */
+@media (max-width: 900px) {
+  html:not(.admin-js) .admin-sidebar { gap: 0.75rem; padding: 0.75rem 1rem; }
+  html:not(.admin-js) .admin-sidebar nav { display: flex; gap: 0.25rem; overflow-x: auto; }
+  html:not(.admin-js) .admin-nav__heading { display: none; }
+  html:not(.admin-js) .admin-nav { flex-direction: row; }
+  html:not(.admin-js) .admin-nav__link { white-space: nowrap; }
+  html:not(.admin-js) .admin-sidebar__footer { display: flex; gap: 0.25rem; margin-top: 0; padding-top: 0.5rem; }
+}
+
+/* Sidebar button in the top bar (public/js/admin-nav.js). Desktop: icon-only collapse button on the
+   left. Small screens (data-mode="menu"): "Menu" / "Close" on the right, like the public site. */
+.admin-menu-toggle {
+  display: inline-flex; align-items: center; gap: 0.5rem; flex: none; padding: 0.5rem;
+  border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+  font-weight: 600; font-size: 0.875rem; color: var(--ink); cursor: pointer;
+}
+.admin-menu-toggle:hover { border-color: var(--primary); color: var(--primary); }
+.admin-menu-toggle > span { display: inline-flex; align-items: center; }
+.admin-menu-toggle > span:empty { display: none; }
+.admin-menu-toggle__close { display: none !important; }
+.admin-menu-toggle[data-mode="menu"] { order: 3; padding: 0.5rem 0.875rem; border-radius: 999px; }
+.admin-menu-toggle[data-mode="menu"][aria-expanded="true"] .admin-menu-toggle__open { display: none; }
+.admin-menu-toggle[data-mode="menu"][aria-expanded="true"] .admin-menu-toggle__close { display: inline-flex !important; }
+.admin-topbar__crumbs { flex: 1; min-width: 0; }
+
+/* Desktop: collapsed to icons */
+@media (min-width: 901px) {
+  .admin-sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .admin-collapsed .admin-shell { grid-template-columns: 4.5rem 1fr; }
+  .admin-collapsed .admin-sidebar { padding-inline: 0.625rem; }
+  .admin-collapsed .admin-brand { justify-content: center; padding: 0; }
+  .admin-collapsed .admin-brand__text, .admin-collapsed .admin-nav__label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;
+  }
+  .admin-collapsed .admin-nav__heading { height: 1px; margin: 0.75rem 0.5rem; padding: 0; overflow: hidden; color: transparent; background: rgba(255, 255, 255, 0.15); }
+  .admin-collapsed .admin-nav__link { position: relative; justify-content: center; padding-inline: 0; }
+  .admin-collapsed .admin-nav__link .icon { width: 1.25rem; height: 1.25rem; }
+  .admin-collapsed .admin-nav__link .badge { position: absolute; top: 0.125rem; right: 0.25rem; min-width: 1.125rem; height: 1.125rem; padding: 0 0.25rem; font-size: 0.625rem; }
+}
+
+/* 900px and narrower with JavaScript: the links open as a panel below the top bar (the script sets
+   its top), like the public site's menu. The panel shows only the links, not the brand. */
+@media (max-width: 900px) {
+  .admin-js .admin-sidebar {
+    display: none; position: absolute; left: 0; right: 0; z-index: 1100;
+    gap: 0.75rem; padding: 0.75rem 1rem 1.25rem; box-shadow: 0 16px 32px rgba(21, 41, 43, 0.25);
+  }
+  .admin-js .admin-sidebar.is-open { display: flex; }
+  .admin-js .admin-sidebar .admin-brand { display: none; }
+  .admin-js .admin-nav__heading { margin-top: 0.75rem; }
+  .admin-js .admin-nav__link { padding-block: 0.75rem; font-size: 1rem; }
+  .admin-js .admin-sidebar__footer { margin-top: 0.5rem; }
 }
 
 /* ========== 6. Field layout (mobile-first) ==========
@@ -923,6 +971,10 @@ body.crm-is-dragging, body.crm-is-dragging * { cursor: grabbing !important; user
 .crm-facts { display: flex; flex-direction: column; gap: 0.75rem; margin: 0; }
 .crm-facts dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
 .crm-facts dd { margin: 0.125rem 0 0; overflow-wrap: anywhere; }
+/* Contact page "Details": the header's Contact button jumps here (#details), which outlines it */
+.crm-details { scroll-margin-top: 1.5rem; }
+.crm-details:target { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(11, 93, 99, 0.18); }
+.crm-details__email { margin-top: 1.25rem; }
 
 .person { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; font-size: 0.9375rem; }
 .person__title, .person__line { display: block; font-size: 0.875rem; color: var(--muted); }
@@ -1014,6 +1066,105 @@ a.person__line { color: var(--primary); }
   .team-menu__panel { position: static; width: auto; margin-top: 0.375rem; box-shadow: none; }
   .crm-list > li.inquiry-item--stale { margin-inline: -1.25rem; padding-inline: 1.25rem; }
 }
+
+/* --- Project management (views/admin/projects/*). Reuses the CRM's toolbar, table, sections and facts. --- */
+.project-subtitle { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.project-subtitle > span:first-child { display: inline-flex; align-items: center; gap: 0.25rem; }
+.project-stats { margin-bottom: 1.5rem; }
+.project-summary { margin-top: 0.75rem; white-space: pre-line; }
+.project-note { margin-bottom: 1rem; font-size: 0.875rem; }
+.project-waiting { margin-left: 0.375rem; font-size: 0.75rem; padding: 0.125rem 0.5rem; }
+
+.report-list { display: flex; flex-direction: column; }
+.report { padding-block: 1.25rem; border-top: 1px solid var(--border); }
+.report:first-child { padding-top: 0.25rem; border-top: 0; }
+.report__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.report__title { font-family: var(--font-body); font-size: 1rem; font-weight: 700; }
+.report__meta { margin-top: 0.25rem; font-size: 0.8125rem; color: var(--muted); }
+.report__figures { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: 0.875rem 0 0; }
+.report__figures dt { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.report__figures dd { margin: 0.125rem 0 0; font-size: 1.0625rem; font-weight: 600; }
+.report__note { margin-top: 0.75rem; white-space: pre-line; }
+.report__review { margin-top: 0.5rem; font-size: 0.8125rem; color: var(--muted); }
+.report__links { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin-top: 0.375rem; font-size: 0.8125rem; }
+.report__links a { font-weight: 600; }
+.report__links-warn { color: var(--danger); }
+
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+.photo-tile { margin: 0; }
+.photo-tile img {
+  display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover;
+  border-radius: var(--radius-sm); background: var(--band);
+}
+.photo-tile a:hover img { outline: 2px solid var(--primary); outline-offset: 2px; }
+.photo-tile figcaption { display: flex; flex-direction: column; align-items: flex-start; gap: 0.25rem; margin-top: 0.375rem; font-size: 0.8125rem; color: var(--ink); }
+.photo-tile__meta { color: var(--muted); font-size: 0.75rem; }
+.project-status-form { margin-bottom: 1.25rem; }
+.report { scroll-margin-top: 1.5rem; }
+/* The report the page just returned to after adding or reviewing it */
+.report:target { margin-inline: -0.75rem; padding-inline: 0.75rem; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.report__actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; margin-top: 1rem; }
+.report__reject summary { list-style: none; }
+.report__reject summary::-webkit-details-marker { display: none; }
+.report__reject[open] summary { background: var(--band); }
+.report__reject-form { display: flex; flex-direction: column; gap: 0.5rem; width: min(26rem, 100%); margin-top: 0.75rem; }
+.report__reject-form .btn { align-self: flex-start; }
+.report__reopen { font-size: 0.875rem; color: var(--primary); }
+.report-form__lost { color: var(--warning); font-weight: 600; }
+/* The date-and-time box needs more room than the two number boxes beside it. */
+@media (min-width: 720px) { .report-form__row { grid-template-columns: minmax(15rem, 1.5fr) 1fr 1fr; } }
+
+/* --- Review queue (views/staff/review/*). Reuses the CRM table/sections and the project report styles. --- */
+.review-summary { margin-bottom: 1.25rem; padding: 0.875rem 1.125rem; border: 1px solid #f1d9a6; border-radius: var(--radius); background: var(--warning-bg); font-size: 0.9375rem; }
+.review-summary p { display: flex; align-items: center; gap: 0.5rem; }
+.review-summary__list { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.375rem; }
+.review-summary__list a { font-weight: 600; }
+.review-summary__warn { color: var(--danger); }
+.review-summary--clear { border-color: #cfe4d4; background: var(--success-bg); color: var(--success); }
+.review-tabs { flex-wrap: wrap; }
+.review-tabs__count { margin-left: 0.25rem; padding: 0 0.4375rem; border-radius: 999px; background: #eef0ec; font-size: 0.75rem; color: var(--muted); }
+.review-tabs__warn .review-tabs__count { background: var(--danger-bg); color: var(--danger); font-weight: 700; }
+.review-note { max-width: 28rem; }
+.review-eyebrow-link { color: inherit; text-decoration: none; }
+.review-eyebrow-link:hover { text-decoration: underline; }
+.review-banner { margin-bottom: 1.5rem; }
+.review-consent { display: flex; gap: 0.375rem; align-items: flex-start; margin-bottom: 0.75rem; padding: 0.625rem 0.75rem; border-radius: var(--radius-sm); background: var(--warning-bg); color: var(--warning); font-size: 0.875rem; }
+.review-consent .icon { margin-top: 0.2rem; }
+.review-history { display: flex; flex-direction: column; gap: 0.625rem; margin-top: 1rem; font-size: 0.9375rem; }
+.review-history summary { cursor: pointer; }
+.review-history__values { margin: 0.75rem 0 0.25rem 1rem; }
+
+.conflict-card { padding: 0; overflow: hidden; }
+.conflict-table-wrap { border: 0; border-radius: 0; }
+.conflict-table th[scope="row"] { width: 12rem; background: none; font-size: 0.875rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink); white-space: nowrap; }
+.conflict-table td, .conflict-table th[scope="row"] { vertical-align: top; }
+.conflict-row--same { color: var(--muted); }
+.conflict-row--diff { background: color-mix(in srgb, var(--accent) 9%, white); }
+.conflict-badge { display: block; margin-top: 0.25rem; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--warning); }
+.conflict-pick { display: flex; gap: 0.5rem; align-items: flex-start; cursor: pointer; }
+.conflict-pick input { margin-top: 0.3rem; accent-color: var(--primary); flex: none; }
+.conflict-pick span, .conflict-value { white-space: pre-line; overflow-wrap: anywhere; }
+.conflict-pick:has(input:checked) span { font-weight: 600; color: var(--ink); }
+.conflict-actions { padding: 1.25rem 1.5rem 1.5rem; border-top: 1px solid var(--border); }
+.conflict-actions .crm-form__actions { flex-wrap: wrap; margin-top: 1rem; }
+
+/* Full-size photo over the page (public/js/photo-viewer.js) */
+.photo-viewer {
+  width: 100vw; max-width: 100vw; height: 100vh; max-height: 100vh; margin: 0; padding: 0;
+  border: 0; background: transparent; overflow: hidden;
+}
+.photo-viewer::backdrop { background: rgba(10, 22, 24, 0.88); }
+.photo-viewer__figure {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem;
+  width: 100%; height: 100%; margin: 0; padding: 4rem 1.25rem 2rem;
+}
+.photo-viewer__figure img { max-width: 100%; max-height: calc(100vh - 8rem); object-fit: contain; border-radius: var(--radius-sm); }
+.photo-viewer__figure figcaption { color: #fff; font-size: 0.9375rem; text-align: center; }
+.photo-viewer__close {
+  position: fixed; top: 1rem; right: 1rem; display: inline-flex; padding: 0.625rem;
+  border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #fff; cursor: pointer;
+}
+.photo-viewer__close:hover { background: rgba(255, 255, 255, 0.26); }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

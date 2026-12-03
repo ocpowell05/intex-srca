@@ -83,6 +83,33 @@ const STALE_AFTER_BUSINESS_DAYS = 5;
 // SRCA works on Solomon Islands time; business days and "today" are counted in this zone.
 const TIME_ZONE = 'Pacific/Guadalcanal';
 
+// Solomon Islands provinces plus Honiara (projects.province). Same list as the CHECK in
+// db/migrations/20261202000002_create_site_content_tables.js.
+const PROVINCES = [
+  'Central', 'Choiseul', 'Guadalcanal', 'Isabel', 'Makira-Ulawa', 'Malaita',
+  'Rennell and Bellona', 'Temotu', 'Western', 'Honiara',
+].map((p) => ({ value: p, label: p === 'Honiara' ? 'Honiara (Capital Territory)' : p }));
+
+// projects.status (CHECK in the same migration).
+const PROJECT_STATUSES = [
+  { value: 'active', label: 'Active' },
+  { value: 'completed', label: 'Completed' },
+];
+
+// field_entries.entry_type and .status: reports synced from the field app (Pages 8 → 9).
+const FIELD_ENTRY_TYPES = [
+  { value: 'visit', label: 'Site visit' },
+  { value: 'people_served', label: 'People served' },
+  { value: 'business_metrics', label: 'Business figures' },
+];
+const FIELD_ENTRY_STATUSES = [
+  { value: 'pending_review', label: 'Waiting for review' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'rejected', label: 'Rejected' },
+  { value: 'conflict', label: 'Conflict' },
+];
+
 module.exports = {
   PILLARS, CONTACT_TYPES, CONTACT_STATUSES, INTERESTS, ROLES, DONATION_KINDS, STALE_AFTER_BUSINESS_DAYS, TIME_ZONE,
+  PROVINCES, PROJECT_STATUSES, FIELD_ENTRY_TYPES, FIELD_ENTRY_STATUSES,
 };

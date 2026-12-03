@@ -1,6 +1,108 @@
 <%#
   VIEW: views/staff/review/conflict-compare.ejs
   PAGE: 9 — Review & Conflicts
-  PURPOSE: Side-by-side versions A and B; choose one or merge field-by-field.
-  DATA / LINKS: services/conflict.service.js
+  PURPOSE: Side-by-side versions A (the office's copy) and B (the copy a phone sent); choose one or
+           merge field-by-field. Differences are highlighted. Both copies stay on record either way,
+           and the report then waits for review. Editors and admins resolve; viewers can look.
+  DATA / LINKS: services/conflict.service.js; POST /staff/review/conflicts/:id/resolve
+    conflict (version_a, version_b, base_version, detected_at, resolved_*)   entry   place
+    rows [{ key, label, a, b, differs }]   entryTypes, fmt
 %>
+<%
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const show = (key, v) => {
+  if (v == null || v === '') return '—';
+  if (key === 'recorded_at') return fmt.dateTime(v);
+  if (key === 'period_month') { const [y, m] = String(v).split('-').map(Number); return `${MONTHS[m - 1]} ${y}`; }
+  if (key === 'monthly_revenue') return fmt.money(v);
+  if (key === 'entry_type') return fmt.label(entryTypes, v);
+  return String(v);
+};
+const diffs = rows.filter((r) => r.differs);
+const resolved = Boolean(conflict.resolved_at);
+const canResolve = can.edit && !resolved;
+const RESOLUTION = { keep_a: 'kept the office copy', keep_b: 'kept the phone copy', merge: 'merged the two copies' };
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/staff/review?tab=conflicts" class="crm-back"><%- icon('chevron-left') %>Conflicts</a>
+        <%- include('../../partials/flash') %>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow"><%= place.label %></p>
+            <h1 class="page-header__title">Conflict on <a href="/staff/review/<%= entry.id %>" class="review-eyebrow-link">report #<%= entry.id %></a></h1>
+            <p class="page-header__subtitle">
+              <% if (resolved) { %>
+                Resolved <%= fmt.dateTime(conflict.resolved_at) %><% if (conflict.resolved_by_name) { %> by <%= conflict.resolved_by_name %><% } %>: <%= RESOLUTION[conflict.resolution] || conflict.resolution %>.
+              <% } else { %>
+                Found <%= fmt.dateTime(conflict.detected_at) %>. The phone started from version <%= conflict.base_version %>, but the report had changed since. Nothing was overwritten.
+              <% } %>
+            </p>
+          </div>
+        </header>
+
+        <form method="post" action="/staff/review/conflicts/<%= conflict.id %>/resolve" class="card crm-section conflict-card">
+          <div class="table-wrap conflict-table-wrap">
+            <table class="data-table conflict-table">
+              <thead>
+                <tr>
+                  <th scope="col">Field</th>
+                  <th scope="col">A: office copy</th>
+                  <th scope="col">B: phone copy</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% rows.forEach((r) => { %>
+                  <tr class="<%= r.differs ? 'conflict-row--diff' : 'conflict-row--same' %>">
+                    <th scope="row"><%= r.label %><% if (r.differs) { %><span class="conflict-badge">Different</span><% } %></th>
+                    <% ['a', 'b'].forEach((side) => { %>
+                      <td class="conflict-cell">
+                        <% if (r.differs && canResolve) { %>
+                          <label class="conflict-pick">
+                            <input type="radio" name="pick_<%= r.key %>" value="<%= side %>"<% if (side === 'b') { %> checked<% } %>>
+                            <span><%= show(r.key, r[side]) %></span>
+                          </label>
+                        <% } else { %>
+                          <span class="conflict-value"><%= show(r.key, r[side]) %></span>
+                        <% } %>
+                      </td>
+                    <% }) %>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+
+          <% if (canResolve) { %>
+            <div class="conflict-actions">
+              <p class="muted"><%= diffs.length %> <%= diffs.length === 1 ? 'field differs' : 'fields differ' %>. Pick a value for each and merge, or keep one copy as it is. Both copies stay on record, and the report goes back to waiting for review.</p>
+              <div class="crm-form__actions">
+                <button type="submit" name="choice" value="merge" class="btn btn--primary">Merge selected values</button>
+                <button type="submit" name="choice" value="keep_b" class="btn btn--outline">Keep phone copy (B)</button>
+                <button type="submit" name="choice" value="keep_a" class="btn btn--outline">Keep office copy (A)</button>
+              </div>
+            </div>
+          <% } else if (!resolved) { %>
+            <p class="muted conflict-actions">An editor or admin needs to resolve this conflict.</p>
+          <% } %>
+        </form>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

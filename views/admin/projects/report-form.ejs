@@ -1,0 +1,96 @@
+<%#
+  VIEW: views/admin/projects/report-form.ejs
+  PAGE: Project management
+  PURPOSE: Office staff add a report to a project (POST /admin/projects/:id/reports, multipart), for
+           visits they made themselves or details phoned in from the field. Up to 6 photos. The report
+           waits for review like one synced from the field app. Editors and admins.
+  DATA / LINKS: controllers/projects.controller.js showNewReport / createReport; middleware/upload.js
+    project     projects row
+    values      { entry_type, recorded_at (YYYY-MM-DDTHH:MM, Solomon Islands time), people_served, hours, note, no_people }
+    errors      { field: message }   photosLost  true if photos were chosen but the form had errors
+    reportTypes, maxPhotos
+%>
+<%
+const errorFields = Object.keys(errors);
+const LABELS = { entry_type: 'Type', recorded_at: 'When', people_served: 'People served', hours: 'Hours', note: 'Note', photos: 'Photos' };
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/admin/projects/<%= project.id %>" class="crm-back"><%- include('../../partials/icon', { name: 'chevron-left', cls: 'icon--sm' }) %>Back to project</a>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow"><%= project.name %></p>
+            <h1 class="page-header__title">Add a report</h1>
+            <p class="page-header__subtitle">For a visit you made, or details phoned in from the field. It waits for review like reports from the field app.</p>
+          </div>
+        </header>
+
+        <div class="card crm-form">
+          <% if (errorFields.length) { %>
+            <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+              <p class="error-summary__title">Please fix <%= errorFields.length === 1 ? 'this' : 'these' %> before saving:</p>
+              <ul>
+                <% errorFields.forEach((f) => { %><li><a href="#<%= f === 'entry_type' ? 'entry_type-' + reportTypes[0].value : f %>"><%= LABELS[f] %>: <%= errors[f] %></a></li><% }) %>
+              </ul>
+            </div>
+          <% } %>
+
+          <form method="post" action="/admin/projects/<%= project.id %>/reports" enctype="multipart/form-data" class="form-stack" novalidate>
+            <fieldset class="fieldset<%= errors.entry_type ? ' field--error' : '' %>">
+              <legend class="field__label">What kind of report?<span class="field__required" aria-hidden="true"> *</span></legend>
+              <div class="choice-group">
+                <% reportTypes.forEach((t) => { %>
+                  <label class="choice">
+                    <input type="radio" name="entry_type" id="entry_type-<%= t.value %>" value="<%= t.value %>"<% if (values.entry_type === t.value) { %> checked<% } %>>
+                    <span><%= t.label %></span>
+                  </label>
+                <% }) %>
+              </div>
+              <% if (errors.entry_type) { %><p class="field__error"><%- include('../../partials/icon', { name: 'alert-circle', cls: 'icon--xs' }) %><%= errors.entry_type %></p><% } %>
+            </fieldset>
+
+            <div class="form-row report-form__row">
+              <%- include('../../partials/formField', { field: { name: 'recorded_at', label: 'When', type: 'datetime-local', value: values.recorded_at, error: errors.recorded_at, required: true, hint: 'Solomon Islands time.' } }) %>
+              <%- include('../../partials/formField', { field: { name: 'people_served', label: 'People served', type: 'number', value: values.people_served, error: errors.people_served, hint: 'Required for a People served report.', autocomplete: 'off' } }) %>
+              <%- include('../../partials/formField', { field: { name: 'hours', label: 'Hours worked', value: values.hours, error: errors.hours, hint: 'Optional, e.g. 7.5', autocomplete: 'off', maxlength: 7 } }) %>
+            </div>
+
+            <%- include('../../partials/formField', { field: { name: 'note', label: 'Note', type: 'textarea', rows: 5, value: values.note, error: errors.note, required: true, maxlength: 2000, hint: 'What was done, who it helped, and anything the office should follow up on.' } }) %>
+
+            <fieldset class="fieldset<%= errors.photos ? ' field--error' : '' %>">
+              <legend class="field__label">Photos</legend>
+              <p class="field__hint" id="photos-hint">Optional. Up to <%= maxPhotos %> JPEG, PNG or WebP photos, 10 MB each.</p>
+              <% if (photosLost) { %><p class="field__hint report-form__lost">Your photos weren’t saved because of the problem above. Please choose them again.</p><% } %>
+              <input class="input" type="file" id="photos" name="photos" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="photos-hint<%= errors.photos ? ' photos-error' : '' %>"<% if (errors.photos) { %> aria-invalid="true"<% } %>>
+              <% if (errors.photos) { %><p class="field__error" id="photos-error"><%- include('../../partials/icon', { name: 'alert-circle', cls: 'icon--xs' }) %><%= errors.photos %></p><% } %>
+              <label class="checkbox">
+                <input type="checkbox" name="no_people" value="yes"<% if (values.no_people === 'yes') { %> checked<% } %>>
+                <span>None of these photos show people <span class="checkbox__hint">For buildings, tanks and the like. Photos of people need a consent form on file before they can be used publicly.</span></span>
+              </label>
+            </fieldset>
+
+            <div class="crm-form__actions">
+              <button type="submit" class="btn btn--primary">Add report</button>
+              <a href="/admin/projects/<%= project.id %>" class="btn btn--outline">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>
