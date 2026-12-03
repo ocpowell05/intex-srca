@@ -2,18 +2,19 @@
  * FILE: controllers/cms.controller.js — PAGE 6: Site Management
  *
  * FUNCTIONS:
- *   showList                 every editable page with its status (any staff; viewers see only this)
+ *   showList                 every editable page with its status, plus recent changes across all pages
+ *                            (any staff; viewers see only this)
  *   showEdit, saveDraft      fixed fields per section; every save is a new version (editor+)
  *   preview                  the real public template with a version's text (editor+)
  *   publish                  makes the latest version live (editor+)
  *   showVersions, restore    history; restoring copies an old version into a new draft (editor+)
  *
- * Built so far: page text (config/contentSections.js, starting with the home page).
+ * Built so far: page text (config/contentSections.js) for the Home, About and Get Involved pages.
  * Still to build: business profiles, result labels, stories (see db/ERD.md "How CMS editing works").
  *
  * MODELS: content        SERVICES: versioning
  * VIEWS: views/admin/cms/{list,edit,versions}.ejs; previews render the public view with `preview` set
- * PUBLISHES TO: Pages 2, 3, 4
+ * PUBLISHES TO: Page 2 (home), About, Page 4 (get involved)
  */
 
 const Content = require('../models/content.model');
@@ -21,6 +22,8 @@ const versioning = require('../services/versioning.service');
 const sections = require('../config/contentSections');
 const fmt = require('../services/formatters');
 const { renderHome } = require('./home.controller');
+const { renderAbout } = require('./about.controller');
+const { renderInvolved } = require('./involved.controller');
 
 const SITE = 'Solomon Rise & Care Association';
 const LIST_URL = '/admin/content';
@@ -28,10 +31,13 @@ const LIST_URL = '/admin/content';
 // How to draw each page for a preview: the same function the public route uses.
 const PREVIEW_RENDERERS = {
   home: renderHome,
+  about: renderAbout,
+  involved: renderInvolved,
 };
 
 const notFound = (res) => res.status(404).render('errors/404', { title: `Page not found | ${SITE}` });
 const editUrl = (key) => `${LIST_URL}/${key}/edit`;
+const RECENT_CHANGES = 15; // rows in the "Recent changes" table on the content list
 const positiveInt = (value) => (/^\d{1,9}$/.test(String(value)) && Number(value) > 0 ? Number(value) : null);
 
 // GET /admin/content
@@ -53,11 +59,24 @@ async function showList(req, res) {
       publishedAt: item?.published_at ?? null,
     };
   });
+  // Every page's saves in one list, so staff can see which page each change was made on.
+  // Pages no longer in config/contentSections.js are skipped.
+  const recentChanges = (await Content.listRecentPageVersions(RECENT_CHANGES))
+    .filter((v) => sections.getPage(v.slug))
+    .map((v) => ({
+      ...v,
+      pageKey: v.slug,
+      pageLabel: sections.getPage(v.slug).label,
+      changes: v.version_number === 1 ? null : sections.changedFields(v.slug, v.previous_body, v.body),
+      isLatest: v.id === v.current_version_id,
+      isLive: v.id === v.published_version_id,
+    }));
   res.render('admin/cms/list', {
     title: `Site content | ${SITE}`,
     activeNav: 'content',
     breadcrumbs: [{ label: 'Site content' }],
     pages,
+    recentChanges,
     fmt,
   });
 }

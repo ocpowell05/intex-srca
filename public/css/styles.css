@@ -1329,6 +1329,8 @@ kbd {
 .cms-form .flash { margin-bottom: 1.5rem; }
 .cms-section__title { font-family: var(--font-display); font-size: 1.125rem; }
 .cms-change-list { margin: 0; padding-left: 1.125rem; font-size: 0.875rem; }
+.cms-recent { margin-top: 2.5rem; }
+.cms-recent__title { font-size: 1.25rem; margin-bottom: 0.25rem; }
 .cms-change-note { margin: 0 0 0.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--primary); }
 
 @media (prefers-reduced-motion: reduce) {

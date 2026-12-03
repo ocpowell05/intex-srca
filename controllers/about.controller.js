@@ -1,57 +1,40 @@
 /**
  * FILE: controllers/about.controller.js — About SRCA
  *
- * FUNCTIONS: showAbout
+ * FUNCTIONS: showAbout, renderAbout (also used for Page 6 previews)
  * VIEWS: views/public/about/index.ejs
  *
- * Copy comes from the SRCA company profile and the founders' bio supplied by SRCA.
- * TODO: move to published content (Page 6) so staff can edit it.
+ * Page text is the PUBLISHED version from Site content (Page 6; fields in config/contentSections.js
+ * under 'about'), falling back to the original text without a database. Photos, their alt text and the
+ * layout stay fixed here; staff edit only the words.
  */
 
-// Mission program areas, each shown with a photo from SRCA.
+const { getPublishedPage } = require('../services/versioning.service');
+
+// The four "What we do" cards: each card's text comes from the content section named here.
 const WORK = [
-  {
-    title: 'Education support',
-    body: 'Tuition, uniforms and books for children and youth from nursery to Form 7, plus mentoring for students.',
-    image: '/images/work-education.jpg',
-    alt: 'Students in green school uniforms gathered outside their school with visitors',
-  },
-  {
-    title: 'Safe homes',
-    body: 'Repairs that turn shelters into safe, dignified homes for widows, the elderly and single parents.',
-    image: '/images/work-housing.jpg',
-    alt: 'A repaired home on stilts with a new blue wall, porch and water tank',
-  },
-  {
-    title: 'Clean water',
-    body: 'Water tanks, washing sinks and sanitation so families have safe water close to home.',
-    image: '/images/work-water.jpg',
-    alt: 'Children and adults standing in front of a large new rainwater tank',
-  },
-  {
-    title: 'Local jobs',
-    body: 'We hire local Church members to work on our projects, so the work provides both an income and a chance to serve.',
-    image: '/images/work-jobs.jpg',
-    alt: 'A local work crew in front of a new bathroom and water tank they built',
-  },
+  { section: 'work_education', image: '/images/work-education.jpg', alt: 'Students in green school uniforms gathered outside their school with visitors' },
+  { section: 'work_housing', image: '/images/work-housing.jpg', alt: 'A repaired home on stilts with a new blue wall, porch and water tank' },
+  { section: 'work_water', image: '/images/work-water.jpg', alt: 'Children and adults standing in front of a large new rainwater tank' },
+  { section: 'work_jobs', image: '/images/work-jobs.jpg', alt: 'A local work crew in front of a new bathroom and water tank they built' },
 ];
 
-const VALUES = [
-  { name: 'Faith in action', body: 'Our faith in Jesus Christ moves us to serve others.' },
-  { name: 'Compassion', body: 'We listen with empathy and act with respect.' },
-  { name: 'Integrity', body: 'Honesty and accountability guide all decisions.' },
-  { name: 'Self-reliance', body: 'We build capacity for families to sustain their own progress.' },
-  { name: 'Family-centred support', body: 'Strong families are the foundation of strong communities.' },
-];
-
-// GET /about
-function showAbout(req, res) {
+// Renders the About page with the given text. Used for the public page (published text) and by
+// controllers/cms.controller.js for staff previews (a draft's text plus `preview` for the banner).
+function renderAbout(req, res, { content, preview = null }) {
   res.render('public/about/index', {
     title: 'About | Solomon Rise & Care Association',
     description: 'Meet the founders and team of Solomon Rise and Care Association, a charitable trust in Honiara helping Solomon Islands families with education, safe homes and clean water.',
-    work: WORK,
-    values: VALUES,
+    content,
+    preview,
+    work: WORK.map((w) => ({ ...w, title: content[w.section].title, body: content[w.section].body })),
+    values: [1, 2, 3, 4, 5].map((n) => ({ name: content.values[`v${n}_name`], body: content.values[`v${n}_body`] })),
   });
 }
 
-module.exports = { showAbout };
+// GET /about
+async function showAbout(req, res) {
+  renderAbout(req, res, { content: await getPublishedPage('about') });
+}
+
+module.exports = { showAbout, renderAbout };

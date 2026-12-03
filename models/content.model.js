@@ -97,7 +97,28 @@ function listPages(trx = db) {
     );
 }
 
+// The most recent saves across every page, newest first, for the "Recent changes" table on the content
+// list. Each row carries the page slug and the body of the version before it (previous_body, null for
+// version 1) so the controller can say what changed.
+function listRecentPageVersions(limit, trx = db) {
+  return trx(`${VERSIONS} as v`)
+    .join(`${ITEMS} as i`, 'i.id', 'v.content_item_id')
+    .leftJoin(`${VERSIONS} as prev`, function joinPrevious() {
+      this.on('prev.content_item_id', 'v.content_item_id').andOn('prev.version_number', '=', trx.raw('v.version_number - 1'));
+    })
+    .leftJoin('users as a', 'a.id', 'v.author_id')
+    .leftJoin(`${VERSIONS} as r`, 'r.id', 'v.restored_from_version_id')
+    .where('i.entity_type', 'page')
+    .orderBy([{ column: 'v.created_at', order: 'desc' }, { column: 'v.id', order: 'desc' }])
+    .limit(limit)
+    .select(
+      'v.id', 'v.version_number', 'v.body', 'v.created_at', 'v.published_at', 'i.slug',
+      'i.current_version_id', 'i.published_version_id', 'prev.body as previous_body',
+      'a.name as author_name', 'r.version_number as restored_from_number',
+    );
+}
+
 module.exports = {
   findPageBySlug, lockById, createItem, updateItem, createVersion, getVersion, markVersionPublished,
-  listVersions, getPublishedPageBody, listPages,
+  listVersions, getPublishedPageBody, listPages, listRecentPageVersions,
 };

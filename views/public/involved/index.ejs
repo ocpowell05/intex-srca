@@ -4,6 +4,10 @@
   PURPOSE: Current needs people can help with, plus the inquiry form (name, email and/or phone,
            who they are, how they want to help). Submits to POST /get-involved/inquiry → CRM (Page 5).
   DATA / LINKS: controllers/involved.controller.js (needs, option lists, values, errors, submitted)
+    content  staff-edited plain text from Site content (Page 6, config/contentSections.js 'involved').
+             Always print it with the escaping tag, never the raw one.
+    needs    [{ pillar, title, body, helps[] }] (text from content)
+    preview  set only on a staff preview (controllers/cms.controller.js): shows the preview banner
 %>
 <%
 const pillarByKey = Object.fromEntries(pillars.map((p) => [p.key, p]));
@@ -22,9 +26,9 @@ const errorTarget = (field) => (field === 'type' ? 'type-' + contactTypes[0].val
   <main id="main">
     <section class="page-hero">
       <div class="container">
-        <p class="hero__eyebrow">Get involved</p>
-        <h1 class="page-hero__title">Help meet real needs across the Solomon Islands.</h1>
-        <p class="page-hero__lead">Give, volunteer, partner or sponsor a project. Tell us how you'd like to help and our team will reach out to find the right fit.</p>
+        <p class="hero__eyebrow"><%= content.hero.eyebrow %></p>
+        <h1 class="page-hero__title"><%= content.hero.title %></h1>
+        <p class="page-hero__lead"><%= content.hero.lead %></p>
         <div class="hero__actions">
           <a href="#inquiry" class="btn btn--accent">Tell us how you'd like to help</a>
           <a href="#needs" class="btn btn--ghost-light">See where your help goes</a>
@@ -33,9 +37,9 @@ const errorTarget = (field) => (field === 'type' ? 'type-' + contactTypes[0].val
     </section>
 
     <section id="needs" class="section container" aria-labelledby="needs-heading">
-      <p class="eyebrow">Where your help goes</p>
-      <h2 id="needs-heading" class="section-title">What your support makes possible</h2>
-      <p class="lead needs__intro">Leaders and volunteers in local congregations know the families in their area and help us reach those who need it most. Most of the families we serve are members of The Church of Jesus Christ of Latter-day Saints, and we also help neighbors in the wider community when local Church leaders ask us to.</p>
+      <p class="eyebrow"><%= content.needs.eyebrow %></p>
+      <h2 id="needs-heading" class="section-title"><%= content.needs.title %></h2>
+      <p class="lead needs__intro"><%= content.needs.lead %></p>
 
       <ul class="card-grid needs" role="list">
         <% needs.forEach((need) => { const pillar = pillarByKey[need.pillar]; %>
@@ -60,15 +64,15 @@ const errorTarget = (field) => (field === 'type' ? 'type-' + contactTypes[0].val
     <section id="inquiry" class="section section--band" aria-labelledby="inquiry-heading">
       <div class="container inquiry">
         <div class="inquiry__intro">
-          <p class="eyebrow">Reach out</p>
-          <h2 id="inquiry-heading" class="section-title">Tell us how you'd like to help</h2>
-          <p class="lead">Share a few details and a member of our team will contact you.</p>
+          <p class="eyebrow"><%= content.inquiry.eyebrow %></p>
+          <h2 id="inquiry-heading" class="section-title"><%= content.inquiry.title %></h2>
+          <p class="lead"><%= content.inquiry.lead %></p>
 
-          <h3 class="inquiry__steps-heading">What happens next</h3>
+          <h3 class="inquiry__steps-heading"><%= content.inquiry.steps_heading %></h3>
           <ol class="steps" role="list">
-            <li><strong>We read every message.</strong> Your details go straight to our team.</li>
-            <li><strong>We reach out.</strong> Someone from SRCA contacts you by email or phone.</li>
-            <li><strong>We find the right fit.</strong> Together we match your help to a current need.</li>
+            <li><strong><%= content.inquiry.step1_title %></strong> <%= content.inquiry.step1_body %></li>
+            <li><strong><%= content.inquiry.step2_title %></strong> <%= content.inquiry.step2_body %></li>
+            <li><strong><%= content.inquiry.step3_title %></strong> <%= content.inquiry.step3_body %></li>
           </ol>
         </div>
 
