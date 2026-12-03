@@ -1,6 +1,76 @@
 <%#
   VIEW: views/staff/results/detail.ejs
-  PAGE: 10 — Result View
-  PURPOSE: Drill-down: approved entries making up one metric.
-  DATA / LINKS: fieldEntry.model.js
+  PAGE: 10 — Result View (drill-down)
+  PURPOSE: One headline number: its value, scope (all of SRCA, a pillar or a business), as-of date, how it
+           is counted, and every approved report behind it, each linking to the report in the review queue.
+  DATA / LINKS: controllers/results.controller.js drillDown
+    result (headline_results row + display, business_name, calculated_by_name)   how   scope
+    sources [field entry + project_name, business_name, recorded_by_name, adds]   entryTypes, fmt
 %>
+<% const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls }); -%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/staff/results" class="crm-back"><%- icon('chevron-left') %>All results</a>
+        <%- include('../../partials/flash') %>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow"><%= scope %></p>
+            <h1 class="page-header__title"><%= result.label %>: <%= result.display %></h1>
+            <p class="page-header__subtitle">As of <%= fmt.calendarDate(result.as_of_date) %>, the date of the latest approved report included.</p>
+          </div>
+        </header>
+
+        <dl class="crm-facts results-facts">
+          <div><dt>How it&rsquo;s counted</dt><dd><%= how %></dd></div>
+          <div><dt>Calculated</dt><dd><%= fmt.dateTime(result.calculated_at) %><%= result.calculated_by_name ? ` by ${result.calculated_by_name}` : ', automatically' %></dd></div>
+        </dl>
+
+        <section aria-labelledby="sources-heading" class="results-section">
+          <h2 id="sources-heading" class="results-heading">Reports behind this number <span class="crm-section__count"><%= sources.length %></span></h2>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Report</th>
+                  <th scope="col">Project or business</th>
+                  <th scope="col">Recorded</th>
+                  <th scope="col" class="results-table__num">Adds</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% if (!sources.length) { %>
+                  <tr><td colspan="4" class="empty">No reports are linked to this number. Recalculate to rebuild it.</td></tr>
+                <% } %>
+                <% sources.forEach((e) => { %>
+                  <tr>
+                    <td>
+                      <a href="/staff/review/<%= e.id %>" class="data-table__primary"><%= fmt.label(entryTypes, e.entry_type) %> #<%= e.id %></a>
+                      <% if (e.status !== 'approved') { %><span class="status-pill status-pill--warning">No longer approved; recalculate</span><% } %>
+                    </td>
+                    <td><%= e.project_name || e.business_name || '' %><% if (e.period_month) { %><span class="data-table__secondary">Figures for <%= new Date(e.period_month).toLocaleDateString('en-AU', { month: 'long', year: 'numeric' }) %></span><% } %></td>
+                    <td class="data-table__nowrap"><%= fmt.date(e.recorded_at) %><span class="data-table__secondary"><%= e.recorded_by_name || 'Unknown' %></span></td>
+                    <td class="results-table__num"><%= e.adds %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

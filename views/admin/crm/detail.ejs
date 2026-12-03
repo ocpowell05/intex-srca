@@ -71,7 +71,7 @@ function describe(a) {
           </div>
         </header>
 
-        <ol class="stepper" role="list" aria-label="Relationship stage">
+        <ol class="stepper" role="list" aria-label="Relationship stage" data-tour="stage">
           <% statuses.forEach((s, i) => { %>
             <li class="stepper__step<%= i < stageIndex ? ' is-done' : '' %><%= i === stageIndex ? ' is-current' : '' %>"<% if (i === stageIndex) { %> aria-current="step"<% } %>><%= s.label %></li>
           <% }) %>
@@ -81,7 +81,7 @@ function describe(a) {
           <div class="crm-detail__main">
 
             <%# ---------- Inquiries ---------- %>
-            <section id="inquiries" class="card crm-section" aria-labelledby="inquiries-heading">
+            <section id="inquiries" data-tour="inquiries" class="card crm-section" aria-labelledby="inquiries-heading">
               <header class="crm-section__head">
                 <h2 id="inquiries-heading" class="crm-section__title">Inquiries <span class="crm-section__count"><%= inquiries.length %></span></h2>
               </header>
@@ -122,7 +122,7 @@ function describe(a) {
             </section>
 
             <%# ---------- Notes ---------- %>
-            <section id="notes" class="card crm-section" aria-labelledby="notes-heading">
+            <section id="notes" data-tour="notes" class="card crm-section" aria-labelledby="notes-heading">
               <header class="crm-section__head">
                 <h2 id="notes-heading" class="crm-section__title">Notes <span class="crm-section__count"><%= notes.length %></span></h2>
               </header>
@@ -159,7 +159,7 @@ function describe(a) {
             </section>
 
             <%# ---------- Giving ---------- %>
-            <section id="giving" class="card crm-section" aria-labelledby="giving-heading">
+            <section id="giving" data-tour="giving" class="card crm-section" aria-labelledby="giving-heading">
               <header class="crm-section__head">
                 <h2 id="giving-heading" class="crm-section__title">Giving</h2>
               </header>
@@ -203,7 +203,7 @@ function describe(a) {
             </section>
 
             <%# ---------- Timeline ---------- %>
-            <section id="timeline" class="card crm-section" aria-labelledby="timeline-heading">
+            <section id="timeline" data-tour="activity" class="card crm-section" aria-labelledby="timeline-heading">
               <header class="crm-section__head">
                 <h2 id="timeline-heading" class="crm-section__title">Activity</h2>
               </header>
@@ -221,7 +221,7 @@ function describe(a) {
 
           <aside class="crm-detail__side">
             <%# ---------- Stage + owner ---------- %>
-            <section class="card crm-section" aria-labelledby="manage-heading">
+            <section class="card crm-section" aria-labelledby="manage-heading" data-tour="pipeline">
               <h2 id="manage-heading" class="crm-section__title">Pipeline</h2>
               <% if (can.edit) { %>
                 <form method="post" action="/admin/crm/<%= contact.id %>/status" class="crm-inline-field" data-autosubmit>
@@ -253,7 +253,7 @@ function describe(a) {
             </section>
 
             <%# ---------- Details ---------- %>
-            <section id="details" class="card crm-section crm-details" aria-labelledby="details-heading">
+            <section id="details" data-tour="details" class="card crm-section crm-details" aria-labelledby="details-heading">
               <h2 id="details-heading" class="crm-section__title">Details</h2>
               <dl class="crm-facts">
                 <div><dt>Name</dt><dd><%= fullName %></dd></div>

@@ -2,12 +2,12 @@
   VIEW: views/partials/adminNav.ejs
   PAGE: 5–10
   PURPOSE: Staff sidebar (admin / editor / viewer). CRM, Projects, Site content, Consent, Field, Review,
-           Results, Team access (admins only), Change password, with badges for stale inquiries and
+           Results, Team access (admins only), Getting started, Change password, with badges for stale inquiries and
            pending reviews. Role-specific actions are hidden on each page, not here.
            public/js/admin-nav.js collapses it to icons on desktop and turns it into a pop-up menu on
            small screens (button in adminTopbar.ejs).
   DATA / LINKS:
-    locals.activeNav           'crm' | 'projects' | 'content' | 'consent' | 'field' | 'review' | 'results' | 'team'
+    locals.activeNav           'crm' | 'projects' | 'content' | 'consent' | 'field' | 'review' | 'results' | 'team' | 'guide'
     can.admin                  shows the Manage group (Team access); the routes enforce it too
     locals.staleInquiryCount   number (optional badge)
     locals.pendingReviewCount  number (optional badge)
@@ -49,7 +49,7 @@ if (locals.can && can.admin) {
       <span class="admin-brand__sub">Staff workspace</span>
     </span>
   </a>
-  <nav aria-label="Staff">
+  <nav aria-label="Staff" data-tour="nav">
     <% navGroups.forEach((group) => { %>
       <p class="admin-nav__heading"><%= group.heading %></p>
       <ul class="admin-nav" role="list">
@@ -66,6 +66,7 @@ if (locals.can && can.admin) {
     <% }) %>
   </nav>
   <div class="admin-sidebar__footer">
+    <a href="/staff/guide" class="admin-nav__link" title="Getting started"<% if (locals.activeNav === 'guide') { %> aria-current="page"<% } %>><%- include('icon', { name: 'circle-help' }) %><span class="admin-nav__label">Getting started</span></a>
     <a href="/account/password" class="admin-nav__link" title="Change password"><%- include('icon', { name: 'key-round' }) %><span class="admin-nav__label">Change password</span></a>
     <a href="/" class="admin-nav__link" title="Public site"><%- include('icon', { name: 'house' }) %><span class="admin-nav__label">Public site</span></a>
     <form method="post" action="/logout">
