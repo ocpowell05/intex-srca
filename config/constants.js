@@ -78,6 +78,14 @@ const DONATION_KINDS = [
 ];
 
 // Business days without a staff response before an inquiry is flagged (Page 5).
+// AI triage (services/triage.service.js): how promising an inquiry looks. Same list as the CHECKs in
+// db/migrations/20261203000001_ai_assist.js.
+const LIKELY_VALUES = [
+  { value: 'high', label: 'High' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'low', label: 'Low' },
+];
+
 const STALE_AFTER_BUSINESS_DAYS = 5;
 
 // SRCA works on Solomon Islands time; business days and "today" are counted in this zone.
@@ -139,7 +147,7 @@ const PHOTO_CONSENT_STATUSES = [
 ];
 
 module.exports = {
-  PILLARS, CONTACT_TYPES, CONTACT_STATUSES, INTERESTS, ROLES, DONATION_KINDS, STALE_AFTER_BUSINESS_DAYS, TIME_ZONE,
+  PILLARS, CONTACT_TYPES, CONTACT_STATUSES, INTERESTS, ROLES, DONATION_KINDS, STALE_AFTER_BUSINESS_DAYS, TIME_ZONE, LIKELY_VALUES,
   PROVINCES, PROJECT_STATUSES, FIELD_ENTRY_TYPES, FIELD_ENTRY_STATUSES,
   CONSENT_RELATIONSHIPS, CONSENT_METHODS, CONSENT_SCOPES, PHOTO_CONSENT_STATUSES,
 };

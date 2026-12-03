@@ -96,6 +96,8 @@
                 <div><dt>Details and other contacts</dt><dd>Email, phone, type and pillar, plus more people at the same organization.</dd></div>
                 <div><dt>Giving</dt><dd>Gifts and pledges from donors and partners.</dd></div>
                 <div><dt>Activity</dt><dd>Every change to the record, who made it and when.</dd></div>
+                <div><dt>AI triage</dt><dd>Under each new inquiry, the AI suggests the type, pillar, likely value, an owner and whether it’s spam. They are only suggestions.<% if (can.edit) { %> Change anything that’s wrong and select <strong>Save review</strong>; every change from the AI’s suggestion is logged. Marking spam closes the contact.<% } %></dd></div>
+                <div><dt>Reply</dt><dd><% if (can.edit) { %>Select <strong>Draft a reply with AI</strong> for a first draft, read it closely, edit it, then <strong>Send email</strong>. Their answer comes to your inbox, and the inquiry is marked as responded.<% } else { %>Replies sent from the CRM are shown under each inquiry.<% } %></dd></div>
               </dl>
             </section>
 
@@ -105,6 +107,7 @@
                 <div><dt><a href="/admin/projects">Projects</a></dt><dd>Each project&rsquo;s details, field reports and photos.<% if (can.edit) { %> Add a report from the office, with up to 6 photos.<% } %><% if (can.admin) { %> Admins choose which projects show on the website.<% } %></dd></div>
                 <div><dt><a href="/admin/consent">Photos &amp; consent</a></dt><dd>Every photo with its consent status. A photo of people only appears on the public website once someone&rsquo;s consent is recorded, and for a child, a parent&rsquo;s or guardian&rsquo;s.<% if (can.edit) { %> If someone asks for a photo to come down, withdraw the consent: every photo it covers is hidden right away.<% } %></dd></div>
                 <div><dt><a href="/staff/review">Review queue</a></dt><dd>Field reports waiting to be checked.<% if (can.admin) { %> Approve or reject them; a rejection needs a reason.<% } else if (can.edit) { %> Correct a report if something is wrong; an admin approves it.<% } %><% if (can.edit) { %> When two people changed the same report, compare both versions and keep one or merge them.<% } %></dd></div>
+                <div><dt><a href="/admin/updates">Donor updates</a></dt><dd>Drafts of a donor newsletter for a period, written from approved field reports and published stories. Every figure links to the reports it came from, and numbers typed by hand are flagged before you send.</dd></div>
                 <div><dt><a href="/staff/results">Results</a></dt><dd>The numbers SRCA reports, such as people served and revenue at supported businesses, calculated only from approved field reports. They update by themselves after each review. Open a number to see the reports behind it.</dd></div>
                 <% if (can.admin) { %>
                   <div><dt><a href="/admin/team">Team access</a></dt><dd>Add people, change their role, reset a password or authenticator, and deactivate accounts. New people get a temporary password that is shown once.</dd></div>

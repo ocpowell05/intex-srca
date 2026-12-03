@@ -1,0 +1,105 @@
+<%#
+  VIEW: views/admin/updates/detail.ejs
+  PAGE: Donor updates (one draft)
+  PURPOSE: Preview a donor update with every figure linked to its source reports, see warnings (numbers typed by
+           hand, placeholders that match nothing), edit the title and body ({{F1}} figure and {{S1}} story placeholders),
+           and copy a plain-text version for an email tool.
+  DATA / LINKS: controllers/updates.controller.js show/save
+    draft (newsletter_drafts row + facts [{ id, label, display, entry_ids }], stories [{ id, title, slug, person_name }],
+           created_by_name, updated_by_name)
+    values { title, body }   errors { title?, body? }   warnings [string]   paragraphs [[{ text } | { fact } | { story } | { missing }]]
+    plain (string)   limits { title, body }   fmt
+%>
+<% const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls }); -%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/admin/updates" class="crm-back"><%- icon('chevron-left') %>All donor updates</a>
+        <%- include('../../partials/flash') %>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow"><%= fmt.calendarDate(draft.period_start) %> – <%= fmt.calendarDate(draft.period_end) %> · <%= draft.source === 'ai' ? 'AI draft' : 'Template draft' %></p>
+            <h1 class="page-header__title"><%= values.title %></h1>
+            <p class="page-header__subtitle">Started by <%= draft.created_by_name || 'a former staff member' %> <%= fmt.dateTime(draft.created_at) %><% if (draft.updated_by_name) { %> · last saved by <%= draft.updated_by_name %> <%= fmt.dateTime(draft.updated_at) %><% } %></p>
+          </div>
+        </header>
+
+        <% if (warnings.length) { %>
+          <div class="flash flash--error" role="alert">
+            <%- icon('alert-circle') %>
+            <div><p><strong>Fix before sending:</strong></p><ul class="updates-warnings"><% warnings.forEach((w) => { %><li><%= w %></li><% }) %></ul></div>
+          </div>
+        <% } %>
+
+        <div class="updates-layout">
+          <article class="card updates-preview" aria-labelledby="preview-heading">
+            <h2 id="preview-heading" class="updates-preview__title"><%= values.title %></h2>
+            <% paragraphs.forEach((parts) => { %>
+              <p><% parts.forEach((part) => { %><% if (part.fact) { %><a class="fact-ref" href="#fact-<%= part.fact.id %>" title="<%= part.fact.label %>: from <%= part.fact.entry_ids.length %> approved report<%= part.fact.entry_ids.length === 1 ? '' : 's' %>"><%= part.fact.display %></a><% } else if (part.story) { %><a href="/stories/<%= part.story.slug %>" target="_blank" rel="noopener">“<%= part.story.title %>”</a><% } else if (part.missing) { %><mark class="fact-missing"><%= part.missing %></mark><% } else { %><%= part.text %><% } %><% }) %></p>
+            <% }) %>
+          </article>
+
+          <aside class="updates-sources" aria-labelledby="sources-heading">
+            <h2 id="sources-heading" class="results-heading">Where each figure comes from</h2>
+            <% if (!draft.facts.length) { %><p class="empty">No figures for this period.</p><% } %>
+            <ol class="updates-facts" role="list">
+              <% draft.facts.forEach((f) => { %>
+                <li id="fact-<%= f.id %>" class="updates-fact">
+                  <p><code>{{<%= f.id %>}}</code> <strong><%= f.display %></strong> <span class="muted"><%= f.label %></span></p>
+                  <p class="updates-fact__reports">From <% f.entry_ids.forEach((id, n) => { %><a href="/staff/review/<%= id %>">report #<%= id %></a><%= n < f.entry_ids.length - 1 ? ', ' : '' %><% }) %></p>
+                </li>
+              <% }) %>
+            </ol>
+            <% if (draft.stories.length) { %>
+              <h3 class="updates-sources__sub">Stories</h3>
+              <ul class="updates-facts" role="list">
+                <% draft.stories.forEach((s) => { %>
+                  <li class="updates-fact"><p><code>{{<%= s.id %>}}</code> <a href="/stories/<%= s.slug %>" target="_blank" rel="noopener"><%= s.title %></a><%= s.person_name ? ` · ${s.person_name}` : '' %></p></li>
+                <% }) %>
+              </ul>
+            <% } %>
+          </aside>
+        </div>
+
+        <% if (can.edit) { %>
+          <section class="card crm-section results-section" aria-labelledby="edit-heading">
+            <h2 id="edit-heading" class="crm-section__title">Edit</h2>
+            <form method="post" action="/admin/updates/<%= draft.id %>" class="form-stack">
+              <%- include('../../partials/formField', { field: { name: 'title', label: 'Title', value: values.title, required: true, maxlength: limits.title, error: errors.title } }) %>
+              <%- include('../../partials/formField', { field: { name: 'body', label: 'Update', type: 'textarea', rows: 16, value: values.body, required: true, maxlength: limits.body, error: errors.body,
+                hint: 'Write figures as their placeholder, like {{F1}}, and stories like {{S1}} (see the list beside the preview). Separate paragraphs with a blank line.' } }) %>
+              <div><button type="submit" class="btn btn--primary btn--sm">Save</button></div>
+            </form>
+          </section>
+        <% } %>
+
+        <section class="card crm-section results-section" aria-labelledby="plain-heading">
+          <h2 id="plain-heading" class="crm-section__title">Plain text to copy</h2>
+          <p class="field__hint">Figures filled in and story links written out, ready to paste into your email tool. The links to source reports stay here for staff.</p>
+          <label class="visually-hidden" for="plain">Plain text version</label>
+          <textarea class="input updates-plain" id="plain" rows="12" readonly><%= plain %></textarea>
+        </section>
+
+        <% if (can.admin) { %>
+          <form method="post" action="/admin/updates/<%= draft.id %>/delete" class="results-section" data-confirm="Delete this draft? This can't be undone.">
+            <button type="submit" class="link-button link-button--danger">Delete draft</button>
+          </form>
+        <% } %>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>
