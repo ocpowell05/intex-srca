@@ -3,7 +3,7 @@
  *
  * BUILT: showHome (with the impact numbers and Stories sections), renderHome (also used for Page 6
  *        previews of the 'home' and 'results' content), showStory, renderStory (also used for Page 6 story
- *        previews), sendStoryPhoto
+ *        previews), sendStoryPhoto, sendSitePhoto (a photo staff uploaded into a page, Page 6)
  * FUNCTIONS TO BUILD: showPillar, showMap, mapData
  *   - Page text is the PUBLISHED version from Site content (services/versioning.service.js,
  *     fields in config/contentSections.js); it falls back to the default text without a database
@@ -26,6 +26,8 @@ const { METRICS } = require('../services/resultsCalculator.service');
 const fmt = require('../services/formatters');
 const { sendPhoto, storedFileExists } = require('../services/photoFile.service');
 const { getPublishedPage } = require('../services/versioning.service');
+const { withPhotos } = require('../services/pagePhotos.service');
+const Photo = require('../models/photo.model');
 
 const SITE = 'Solomon Rise & Care Association';
 const EXCERPT_LENGTH = 240;
@@ -92,7 +94,7 @@ async function renderHome(req, res, { content, results = null, preview = null })
   res.render('public/home/index', {
     title: `${SITE}: Rising Together, Caring Forever`,
     description: 'Solomon Rise and Care Association helps families in the Solomon Islands through education support, home repairs, clean water and humanitarian aid.',
-    content,
+    content: await withPhotos('home', content, { preview: Boolean(preview) }),
     resultsText,
     preview,
     pillars: PILLARS,
@@ -137,4 +139,13 @@ async function sendStoryPhoto(req, res) {
   sendPhoto(res, photo, () => res.status(404).render('errors/404', { title: `Page not found | ${SITE}` }));
 }
 
-module.exports = { showHome, renderHome, showStory, renderStory, sendStoryPhoto };
+// Sends a photo staff uploaded into a page (Page 6), but only while it is on a page's published version and
+// passes the consent rule. no-cache, like story photos, so a withdrawn consent takes effect right away.
+async function sendSitePhoto(req, res) {
+  const id = Number(req.params.id);
+  const photo = Number.isInteger(id) && id > 0 ? await Photo.getPublicSitePhoto(id) : null;
+  res.set('Cache-Control', 'no-cache');
+  sendPhoto(res, photo, () => res.status(404).render('errors/404', { title: `Page not found | ${SITE}` }));
+}
+
+module.exports = { showHome, renderHome, showStory, renderStory, sendStoryPhoto, sendSitePhoto };

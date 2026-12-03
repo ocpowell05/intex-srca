@@ -29,7 +29,7 @@ const fmt = require('../services/formatters');
 const {
   readValues, isOption, hasErrors, toDateTimeInput, parseDateTimeInput,
 } = require('../services/formHelpers');
-const { storePhoto, discardFiles, removeStored } = require('../middleware/upload');
+const { storePhoto, discardFiles, removeStored, ImageError } = require('../middleware/upload');
 const Review = require('../services/reportReview.service');
 const { sendPhoto } = require('../services/photoFile.service');
 const {
@@ -370,6 +370,10 @@ async function createReport(req, res) {
   } catch (err) {
     discardFiles(files);
     removeStored(stored.map((p) => p.file_path));
+    // A file with photo bytes at the start that still won't decode (damaged, or not really a photo).
+    if (err instanceof ImageError) {
+      return renderReportForm(res.status(422), { project, values, errors: { photos: err.message }, photosLost: true });
+    }
     throw err;
   }
 }

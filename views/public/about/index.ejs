@@ -4,8 +4,9 @@
   PURPOSE: Who SRCA is: founders, what we do, values, how we work, our team.
   DATA / LINKS: controllers/about.controller.js. Links to /transparency and /get-involved.
     content  staff-edited plain text from Site content (Page 6, config/contentSections.js 'about').
-             Always print it with the escaping tag, never the raw one.
-    work     the four cards: { title, body (from content), image, alt }
+             Always print it with the escaping tag, never the raw one. Photo fields (founders.photo, how.photo,
+             team.photo) are { src, alt, width, height } from services/pagePhotos.service.js withPhotos.
+    work     the four cards: { photo { src, alt, width, height }, title, body } (from content)
     values   [{ name, body }] (from content)
     preview  set only on a staff preview (controllers/cms.controller.js): shows the preview banner
 %>
@@ -29,7 +30,7 @@
     <section class="section container" aria-labelledby="founders-heading">
       <div class="founders">
         <figure class="founders__figure">
-          <img class="founders__photo" src="/images/founders.jpg" alt="Corey and Janis Lindley with a family and village children in front of a new water tank" width="1000" height="750">
+          <img class="founders__photo" src="<%= content.founders.photo.src %>" alt="<%= content.founders.photo.alt %>" width="<%= content.founders.photo.width %>" height="<%= content.founders.photo.height %>">
           <figcaption><%= content.founders.caption %></figcaption>
         </figure>
         <div class="founders__bio">
@@ -52,7 +53,7 @@
         <ul class="card-grid work" role="list">
           <% work.forEach((item) => { %>
             <li class="card work-card">
-              <img class="work-card__photo" src="<%= item.image %>" alt="<%= item.alt %>" loading="lazy">
+              <img class="work-card__photo" src="<%= item.photo.src %>" alt="<%= item.photo.alt %>" width="<%= item.photo.width %>" height="<%= item.photo.height %>" loading="lazy">
               <div class="work-card__text">
                 <h3 class="card__title"><%= item.title %></h3>
                 <p class="card__body"><%= item.body %></p>
@@ -73,7 +74,7 @@
           <p><a class="text-link" href="/transparency">See how we use what we receive <%- include('../../partials/icon', { name: 'arrow-right', cls: 'icon--sm' }) %></a></p>
         </div>
         <figure class="how__figure">
-          <img src="/images/about-community.jpg" alt="Corey and Janis Lindley with families from a coastal village, gathered under a large tree on the beach" width="1400" height="1050" loading="lazy">
+          <img src="<%= content.how.photo.src %>" alt="<%= content.how.photo.alt %>" width="<%= content.how.photo.width %>" height="<%= content.how.photo.height %>" loading="lazy">
           <figcaption><%= content.how.caption %></figcaption>
         </figure>
       </div>
@@ -95,7 +96,7 @@
         <h2 id="team-heading" class="section-title"><%= content.team.title %></h2>
         <p class="lead about-narrow"><%= content.team.lead %></p>
         <figure class="team__figure">
-          <img src="/images/office-team.jpg" alt="SRCA staff members posing together in the Honiara office" width="1600" height="1200" loading="lazy">
+          <img src="<%= content.team.photo.src %>" alt="<%= content.team.photo.alt %>" width="<%= content.team.photo.width %>" height="<%= content.team.photo.height %>" loading="lazy">
           <figcaption><%= content.team.caption %></figcaption>
         </figure>
       </div>

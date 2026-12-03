@@ -17,8 +17,9 @@
  *   Photo uploads: photoStatus / appendPhotoChunk. Each piece is stored on its own as
  *   field/partial/<upload_id>/<start offset> (services/storage.service.js: S3 in production), so a
  *   resumed upload works even if its pieces reach different servers. When every byte has arrived the
- *   pieces are joined, the real file type is checked (JPEG/PNG/WebP from its first bytes) and the photo
- *   is saved as field/YYYY/MM/<upload_id>.<ext>; the pieces are then deleted.
+ *   pieces are joined, the real file type is checked (JPEG/PNG/WebP from its first bytes), the photo is
+ *   cleaned (services/image.service.js: GPS location and other metadata removed, at most 2000 px) and saved
+ *   as field/YYYY/MM/<upload_id>.<ext>; the pieces are then deleted.
  *
  * Every consent created here writes a consent_audit row ('created'), like models/consent.model.js.
  */
@@ -26,6 +27,7 @@
 const db = require('../config/db');
 const storage = require('./storage.service');
 const { snapshot } = require('./conflict.service');
+const { cleanPhoto, ImageError } = require('./image.service');
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -300,16 +302,18 @@ async function appendPhotoChunk(p, user) {
       return { received: 0, complete: false };
     }
     const type = SIGNATURES.find((s) => s.test(whole.subarray(0, 16)));
-    if (!type) {
+    // Store a cleaned copy (GPS location and other metadata removed, at most 2000 px), never the file as sent.
+    const clean = type && await cleanPhoto(whole).catch((err) => { if (err instanceof ImageError) return null; throw err; });
+    if (!clean) {
       await storage.remove(keys);
       await trx('photos').where({ id: row.id }).update({ bytes_received: received, upload_status: 'failed' });
-      throw new SyncError('That file is not a JPEG, PNG or WebP photo', 422);
+      throw new SyncError(type ? 'That photo is damaged and can’t be read' : 'That file is not a JPEG, PNG or WebP photo', 422);
     }
     const now = new Date();
-    const filePath = `field/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${p.uploadId}.${type.ext}`;
-    await storage.putBuffer(filePath, whole, type.mime);
+    const filePath = `field/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${p.uploadId}.${clean.ext}`;
+    await storage.putBuffer(filePath, clean.buffer, clean.mime);
     await trx('photos').where({ id: row.id }).update({
-      file_path: filePath, mime_type: type.mime, size_bytes: received, bytes_received: received, upload_status: 'complete',
+      file_path: filePath, mime_type: clean.mime, size_bytes: clean.buffer.length, bytes_received: received, upload_status: 'complete',
     });
     storage.remove(keys); // pieces no longer needed
     return { received, complete: true };

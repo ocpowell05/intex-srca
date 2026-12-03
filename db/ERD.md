@@ -1121,11 +1121,11 @@ An append-only log of every consent change. `consent_id` is SET NULL on delete, 
 | reason | text | yes | |
 
 #### `photos`
-Photos from CMS uploads and the field app. Each photo can belong to one field entry, story, business or project. Board portraits and partner logos are referenced the other way (`board_members.photo_id`, `partners.logo_photo_id`).
+Photos from CMS uploads and the field app. Each photo can belong to one field entry, story, business or project. Photos staff put on a page (Home, About; Page 6) are stored under `site/` and linked from the page's content version body (`{ photo_id, alt }`, config/contentSections.js image fields), not by a column. Every stored photo is a cleaned copy (services/image.service.js): metadata such as GPS location removed, resized, and page photos cropped to their place's fixed shape. Board portraits and partner logos are referenced the other way (`board_members.photo_id`, `partners.logo_photo_id`).
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | id | serial PK | | |
-| file_path | varchar(500) | no | |
+| file_path | varchar(500) | no | storage key, e.g. `field/2026/12/<uuid>.jpg`, `projects/3/<uuid>.jpg`, `site/<uuid>.jpg` |
 | original_filename | varchar(255) | yes | |
 | mime_type | varchar(100) | no | |
 | size_bytes | int | yes | known once the upload completes |
@@ -1310,7 +1310,7 @@ Donor updates for a period. The body refers to figures as `{{F1}}` and stories a
 
 - **Rate limits:** express-rate-limit's in-memory store. Each AWS instance counts separately, so a shared store would be needed if that becomes a problem.
 - **Unsynced field entries:** stay in the phone's IndexedDB (`public/js/field/offline-db.js`) until they reach `/api/sync`.
-- **Uploaded files** live outside the database, in the private S3 bucket named by `PHOTO_BUCKET` (services/storage.service.js), so they survive deploys and are shared by every server. `file_path` columns hold the S3 key (e.g. `field/2026/12/<uuid>.jpg`). Without `PHOTO_BUCKET` (a laptop) the same keys are files under `uploads/`.
+- **Uploaded files** live outside the database, in the private S3 bucket named by `PHOTO_BUCKET` (services/storage.service.js), so they survive deploys and are shared by every server. `file_path` columns hold the S3 key (e.g. `field/2026/12/<uuid>.jpg`). Without `PHOTO_BUCKET` (a laptop) the same keys are files under `uploads/`. Photos are never stored as uploaded: services/image.service.js strips metadata (EXIF, GPS) and resizes them first; uploads only touch the server's disk as temp files in `uploads/tmp/`, deleted straight after.
 
 ---
 

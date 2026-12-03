@@ -568,11 +568,12 @@ textarea.input { resize: vertical; min-height: 6rem; }
 /* ========== 7. Pages ========== */
 
 /* --- Home (views/public/home/index.ejs) --- */
-/* Put the hero photo at public/images/hero.jpg. Until then the teal base color shows through. */
+/* The banner photo is public/images/hero.jpg, unless staff uploaded one in Site content (Page 6): the view
+   then sets --hero-photo on the section. Until a photo loads the teal base color shows through. */
 .hero {
   background:
     linear-gradient(90deg, rgba(17, 59, 62, 0.94), rgba(17, 59, 62, 0.65) 55%, rgba(17, 59, 62, 0.2)),
-    url('/images/hero.jpg') center / cover,
+    var(--hero-photo, url('/images/hero.jpg')) center / cover,
     var(--primary-dark);
   color: var(--on-primary);
 }
@@ -1411,6 +1412,15 @@ kbd {
 .cms-recent__title { font-size: 1.25rem; margin-bottom: 0.25rem; }
 .cms-change-note { margin: 0 0 0.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--primary); }
 .cms-change-note--muted { color: var(--muted); font-weight: 500; }
+/* A photo field in the page editor: the photo it shows now, beside its upload, description and options. */
+.cms-image { display: grid; gap: 1rem; margin: 0.25rem 0 1.25rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.cms-image__thumb { display: block; width: 100%; max-width: 16rem; height: auto; border-radius: var(--radius-sm); background: var(--band); object-fit: cover; }
+.cms-image__body { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.cms-image__body > .field__label, .cms-image__status { margin: 0; }
+.cms-image__status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; font-size: 0.875rem; }
+@media (min-width: 768px) {
+  .cms-image { grid-template-columns: 14rem 1fr; align-items: start; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

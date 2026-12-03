@@ -1,13 +1,14 @@
 /**
  * FILE: middleware/upload.js — Photo / document upload handling
  *
- * PURPOSE: Accept image + PDF uploads, validate type/size, save to uploads/.
- *          Supports chunked/resumable uploads from the offline field app.
+ * PURPOSE: Accept image + PDF uploads into uploads/tmp/, check their real type and size, then clean
+ *          photos and store them (S3 in production). Temp files are always deleted afterwards.
  * USED BY:
  *   - routes/projects.routes.js  (staff add a field report with photos from the project page)  ← built
- *   - routes/cms.routes.js       (Page 6: page photos, business photos, annual reports)          planned
- *   - routes/consent.routes.js   (Page 7: signed consent forms)                                  planned
- *   - routes/api/sync.routes.js  (Page 8: background photo uploads from the field)               planned
+ *   - routes/cms.routes.js       (Page 6: photos on the Home and About pages)                    ← built
+ *   - routes/consent.routes.js   (Page 7: signed consent forms)                                  ← built
+ *   - services/fieldSync.service.js (Page 8: field app photos arrive in pieces; it uses
+ *                                 services/image.service.js directly)                          ← built
  *   - routes/crm.routes.js       (Page 5: progress report attachments staff save from a team's email) planned
  *
  * BUILT SO FAR — photos sent with a normal form (multipart/form-data):
@@ -15,10 +16,14 @@
  *       fails the request: a problem (too big, too many, not a photo) is put on req.uploadError
  *       for the controller to show, any files already received are deleted, and req.uploadDiscarded
  *       is set so the form can ask for the photos again.
- *   storePhoto(file, folder)  moves a checked file from uploads/tmp/ into storage (S3 in production,
- *       see services/storage.service.js) as <folder>/<uuid>.<ext>
- *       and returns { file_path, mime_type, size_bytes, original_filename } for the photos table.
- *       file_path is the storage key (see db/ERD.md, photos).
+ *   photoUpload(null, { maxFiles, fields })  the same for a form with several file inputs, each
+ *       named freely (site page photos: one input per photo). The controller checks the names. A problem is
+ *       also put on req.uploadErrorField (the input it came from), when known.
+ *   storePhoto(file, folder, { crop })  cleans a checked file from uploads/tmp/ (services/image.service.js:
+ *       metadata such as GPS location stripped, resized, or cropped to a fixed shape) and saves the result in
+ *       storage (S3 in production, see services/storage.service.js) as <folder>/<uuid>.<ext>, then deletes
+ *       the temp file. Returns { file_path, mime_type, size_bytes, original_filename } for the photos table.
+ *       file_path is the storage key (see db/ERD.md, photos). Throws ImageError if it won't decode.
  *   discardFiles(files)       deletes temp files (call when the form has errors or the save fails).
  *   removeStored(filePaths)   deletes stored photos again if the database save fails after storePhoto.
  *
@@ -32,6 +37,7 @@ const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
 const storage = require('../services/storage.service');
+const { cleanPhoto, cropToSlot, ImageError } = require('../services/image.service');
 
 const UPLOADS_DIR = path.resolve(__dirname, '..', 'uploads');
 const TMP_DIR = path.join(UPLOADS_DIR, 'tmp');
@@ -80,24 +86,29 @@ const LIMIT_MESSAGES = {
 };
 
 /**
- * @param {string} field  form field name of the <input type="file" multiple>
- * @param {object} opts   { maxFiles, allowPdf (also accept PDF, e.g. a scanned consent form) }
+ * @param {string|null} field  form field name of the <input type="file" multiple>; null = any file input names
+ * @param {object} opts   { maxFiles, allowPdf (also accept PDF, e.g. a scanned consent form),
+ *                          fields (most text fields the form has; the site page editors have many) }
  */
-function photoUpload(field, { maxFiles = 6, allowPdf = false } = {}) {
+function photoUpload(field, { maxFiles = 6, allowPdf = false, fields = 30 } = {}) {
   const kinds = allowPdf ? 'a JPEG, PNG, WebP or PDF file' : 'a JPEG, PNG or WebP photo';
-  const upload = multer({
+  const m = multer({
     storage: tempStorage,
-    limits: { fileSize: MAX_PHOTO_BYTES, files: maxFiles, fields: 30, fieldSize: 20 * 1024, parts: maxFiles + 30 },
-  }).array(field, maxFiles);
+    limits: { fileSize: MAX_PHOTO_BYTES, files: maxFiles, fields, fieldSize: 20 * 1024, parts: maxFiles + fields },
+  });
+  const upload = field ? m.array(field, maxFiles) : m.any();
 
   return (req, res, next) => {
     upload(req, res, (err) => {
-      req.files = (req.files || []).filter((f) => f.size > 0); // an empty file input sends one empty part
+      // An empty file input sends one empty part (a form with several photo fields sends one per field).
+      discardFiles((req.files || []).filter((f) => f.size === 0));
+      req.files = (req.files || []).filter((f) => f.size > 0);
       if (err) {
         discardFiles(req.files);
         req.files = [];
         req.uploadDiscarded = true;
         if (!(err instanceof multer.MulterError)) return next(err);
+        req.uploadErrorField = err.field || null;
         req.uploadError = err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE'
           ? `You can add up to ${maxFiles} photos at a time.`
           : (LIMIT_MESSAGES[err.code] || 'The photos couldn’t be uploaded. Try again.');
@@ -111,6 +122,7 @@ function photoUpload(field, { maxFiles = 6, allowPdf = false } = {}) {
           discardFiles(req.files);
           req.files = [];
           req.uploadDiscarded = true;
+          req.uploadErrorField = f.fieldname;
           req.uploadError = heic
             ? `${f.originalname} is an iPhone HEIC photo, which browsers can’t show. Choose JPEG, or set the phone’s camera to “Most Compatible”.`
             : `${f.originalname} isn’t ${kinds}.`;
@@ -123,17 +135,28 @@ function photoUpload(field, { maxFiles = 6, allowPdf = false } = {}) {
   };
 }
 
-/** Move a checked temp file into storage under <folder>/ and describe it for the photos table. */
-async function storePhoto(file, folder) {
-  const safeFolder = folder.split('/').filter((p) => /^[a-z0-9_-]+$/i.test(p)).join('/');
-  const name = `${crypto.randomUUID()}.${file.detected.ext}`;
-  await storage.putFile(`${safeFolder}/${name}`, file.path, file.detected.mime);
-  return {
-    file_path: `${safeFolder}/${name}`,
-    mime_type: file.detected.mime,
-    size_bytes: file.size,
-    original_filename: String(file.originalname || '').slice(0, 255) || null,
-  };
+const safeFolderOf = (folder) => folder.split('/').filter((p) => /^[a-z0-9_-]+$/i.test(p)).join('/');
+
+/**
+ * Store a checked temp file under <folder>/ and describe it for the photos table. The photo is cleaned first
+ * (services/image.service.js: metadata such as GPS location removed, at most 2000 px), so the stored copy is
+ * never the file as uploaded. opts.crop { width, height } crops it to that fixed shape instead (site page photos).
+ * Throws ImageError if the file can't be read as a photo. The temp file is deleted either way.
+ */
+async function storePhoto(file, folder, { crop = null } = {}) {
+  try {
+    const clean = crop ? await cropToSlot(file.path, crop) : await cleanPhoto(file.path);
+    const key = `${safeFolderOf(folder)}/${crypto.randomUUID()}.${clean.ext}`;
+    await storage.putBuffer(key, clean.buffer, clean.mime);
+    return {
+      file_path: key,
+      mime_type: clean.mime,
+      size_bytes: clean.buffer.length,
+      original_filename: String(file.originalname || '').slice(0, 255) || null,
+    };
+  } finally {
+    discardFiles([file]);
+  }
 }
 
 /** Delete stored photos again (e.g. when the database save fails after the files were moved). */
@@ -141,4 +164,4 @@ function removeStored(filePaths = []) {
   storage.remove(filePaths); // never throws; runs in the background
 }
 
-module.exports = { photoUpload, storePhoto, discardFiles, removeStored, MAX_PHOTO_BYTES };
+module.exports = { photoUpload, storePhoto, discardFiles, removeStored, MAX_PHOTO_BYTES, ImageError };
