@@ -43,6 +43,26 @@
       </ul>
     </section>
 
+    <%# Impact: organization-wide results from approved field reports (Page 10), each with its as-of date.
+        Hidden when there is nothing to show (no approved reports, or no database). %>
+    <% if (impact.length) { %>
+      <section class="impact" aria-labelledby="impact-heading">
+        <div class="container">
+          <h2 id="impact-heading" class="eyebrow">Our impact so far</h2>
+          <dl class="impact__list">
+            <% impact.forEach((n) => { %>
+              <div class="impact__item">
+                <dt class="impact__label"><%= n.label %></dt>
+                <dd class="impact__value"><%= n.value %></dd>
+                <dd class="impact__asof">As of <%= n.asOf %></dd>
+              </div>
+            <% }) %>
+          </dl>
+          <p class="impact__note">Counted only from field reports our staff have checked and approved.</p>
+        </div>
+      </section>
+    <% } %>
+
     <section id="projects" class="section section--band" aria-labelledby="projects-heading">
       <div class="container">
         <div class="projects__head">
