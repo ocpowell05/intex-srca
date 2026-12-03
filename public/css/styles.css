@@ -1021,6 +1021,72 @@ a.person__line { color: var(--primary); }
 .crm-form .fieldset + .fieldset { padding-top: 1.5rem; border-top: 1px solid var(--border); }
 .crm-form__actions { display: flex; gap: 0.75rem; padding-top: 0.5rem; }
 
+/* --- Getting started (views/staff/guide/index.ejs), the "New here?" banner (adminTopbar.ejs)
+       and the CRM tour (public/js/tour.js) --- */
+.tutorial-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem;
+  padding: 0.75rem 2.5rem; background: var(--warning-bg); border-bottom: 1px solid #f1d9a6; color: var(--ink);
+}
+.tutorial-banner > .icon { color: var(--warning); }
+.tutorial-banner__text { flex: 1 1 20rem; font-size: 0.9375rem; }
+.tutorial-banner__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+@media (max-width: 900px) { .tutorial-banner { padding-inline: 1.25rem; } }
+
+.guide { display: grid; gap: 2rem; }
+.guide__toc { font-size: 0.9375rem; }
+.guide__toc-title { font-family: var(--font-body); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.guide__toc ol { margin: 0.75rem 0 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.375rem; }
+.guide__toc a { color: var(--ink); text-decoration: none; }
+.guide__toc a:hover { color: var(--primary); text-decoration: underline; }
+.guide__body { max-width: 44rem; }
+.guide__body > section + section { margin-top: 2.5rem; padding-top: 2.5rem; border-top: 1px solid var(--border); }
+.guide__body h2 { font-size: 1.5rem; }
+.guide__body p { margin-top: 0.875rem; }
+.guide__steps { margin: 1rem 0 0; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.625rem; }
+.guide__stages { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-top: 0.875rem; }
+.guide__terms { margin: 1rem 0 0; display: flex; flex-direction: column; gap: 1rem; }
+.guide__terms dt { font-weight: 700; }
+.guide__terms dd { margin: 0.25rem 0 0; color: var(--muted); }
+.guide__done { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-top: 3rem; }
+kbd {
+  padding: 0.0625rem 0.375rem; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px;
+  background: var(--surface); font: inherit; font-size: 0.875em;
+}
+@media (min-width: 1100px) {
+  .guide { grid-template-columns: 12rem minmax(0, 1fr); gap: 3.5rem; }
+  .guide__toc { position: sticky; top: 1.5rem; align-self: start; }
+}
+
+.tour {
+  position: fixed; z-index: 1300; width: min(22rem, calc(100vw - 2rem));
+  padding: 1.125rem 1.25rem 1rem; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-top: 4px solid var(--accent); border-radius: var(--radius);
+  box-shadow: 0 16px 40px rgba(21, 41, 43, 0.22);
+}
+.tour__count { font-size: 0.8125rem; color: var(--muted); }
+.tour__title { margin-top: 0.25rem; font-size: 1.25rem; }
+.tour__title:focus { outline: none; }
+.tour__text { margin-top: 0.5rem; font-size: 0.9375rem; }
+.tour__actions { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; }
+.tour__nav { display: flex; gap: 0.5rem; }
+.tour-target { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-sm); }
+@media (max-width: 639px) { .tour { width: calc(100vw - 2rem); } }
+
+/* --- Results (views/staff/results/*). Reuses stat cards, the data table and CRM facts. --- */
+.results-status { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 2rem; font-size: 0.9375rem; color: var(--muted); }
+.results-heading { font-size: 1.25rem; margin-bottom: 1rem; }
+.results-section { margin-top: 2.5rem; }
+.results-headline { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); }
+.data-table .results-table__num { text-align: right; white-space: nowrap; }
+/* Row headings (pillar, business) read as data, not as the column header row. */
+.results-table tbody th {
+  padding: 0.75rem 1rem; border-top: 1px solid var(--border); vertical-align: top; text-align: left;
+  background: none; font-size: 0.875rem; font-weight: 600; letter-spacing: normal; text-transform: none; color: var(--ink);
+}
+.results-table td.results-table__num a { font-weight: 600; font-variant-numeric: tabular-nums; }
+.results-footnote { margin-top: 0.75rem; font-size: 0.875rem; }
+.results-facts { max-width: 44rem; }
+
 /* --- Team access (views/admin/team/*.ejs) --- */
 .team-table { overflow: visible; }  /* the Manage menu may drop below the last row */
 .team-table .data-table td { vertical-align: middle; }
