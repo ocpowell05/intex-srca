@@ -1,13 +1,16 @@
 /**
  * FILE: public/js/admin-nav.js  (runs in the BROWSER)
  *
- * PURPOSE: Staff sidebar (views/partials/adminNav.ejs) controlled by the button in adminTopbar.ejs.
- *   Desktop (wider than 900px): the button sits at the left of the top bar and collapses the sidebar
- *     to icons and back. The choice is remembered in this browser (localStorage, per-viewer convenience).
- *   900px and narrower: like the public site's menu. The button sits at the right of the top bar
- *     ("Menu" / "Close") and opens the links as a panel below the top bar. Escape, a tap outside, or
- *     the button closes it. The breakpoint matches the 900px queries in styles.css.
- *   Without JavaScript the sidebar keeps its plain layout (full sidebar, or a strip on small screens).
+ * PURPOSE: Staff sidebar (views/partials/adminNav.ejs) and its two buttons.
+ *   Desktop (wider than 900px): the chevron button at the top of the sidebar (data-admin-collapse,
+ *     adminNav.ejs) collapses the sidebar to icons and back. The choice is remembered in this browser
+ *     (localStorage, per-viewer convenience).
+ *   900px and narrower: like the public site's menu. The "Menu" / "Close" button at the right of the
+ *     top bar (data-admin-menu, adminTopbar.ejs) opens the links as a panel below the top bar. Escape,
+ *     a tap outside, or the button closes it. The breakpoint matches the 900px queries in styles.css,
+ *     which also show only the button that fits the screen size.
+ *   Without JavaScript both buttons stay hidden and the sidebar keeps its plain layout (full sidebar,
+ *     or a strip on small screens).
  *   Log out (form[data-logout-confirm] in adminTopbar.ejs) asks "Log out of the staff workspace?" first;
  *     Cancel keeps the person signed in. Without JavaScript it logs out straight away.
  *
@@ -32,10 +35,32 @@
       });
     });
 
-    var btn = document.querySelector('[data-admin-menu]');
     var sidebar = document.getElementById('admin-sidebar');
+    if (!sidebar) return;
+
+    // Desktop: collapse to icons and back.
+    var collapseBtn = sidebar.querySelector('[data-admin-collapse]');
+    if (collapseBtn) {
+      var showCollapsed = function () {
+        var collapsed = root.classList.contains('admin-collapsed');
+        var text = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+        collapseBtn.setAttribute('aria-expanded', String(!collapsed));
+        collapseBtn.setAttribute('aria-label', text);
+        collapseBtn.title = text;
+      };
+      collapseBtn.addEventListener('click', function () {
+        var collapsed = root.classList.toggle('admin-collapsed');
+        save(collapsed ? 'collapsed' : 'open');
+        showCollapsed();
+      });
+      showCollapsed();
+      collapseBtn.hidden = false;
+    }
+
+    // Small screens: the top bar's "Menu" button opens the links as a panel.
+    var btn = document.querySelector('[data-admin-menu]');
     var topbar = document.querySelector('.admin-topbar');
-    if (!btn || !sidebar || !topbar) return;
+    if (!btn || !topbar) return;
     var label = btn.querySelector('[data-admin-menu-label]');
     var small = window.matchMedia('(max-width: 900px)');
 
@@ -46,6 +71,8 @@
         // Drop the panel from the bottom of the top bar, wherever the page is scrolled to.
         var bar = topbar.getBoundingClientRect();
         sidebar.style.top = (bar.bottom + window.scrollY) + 'px';
+      } else {
+        sidebar.style.top = '';
       }
       sidebar.classList.toggle('is-open', open);
       btn.setAttribute('aria-expanded', String(open));
@@ -59,27 +86,7 @@
       }
     }
 
-    // Button text, position and state for the current screen size.
-    function applyLayout() {
-      sidebar.classList.remove('is-open');
-      sidebar.style.top = '';
-      btn.dataset.mode = small.matches ? 'menu' : 'collapse';
-      if (small.matches) {
-        setOpen(false);
-      } else {
-        var collapsed = root.classList.contains('admin-collapsed');
-        label.textContent = '';
-        btn.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
-        btn.setAttribute('aria-expanded', String(!collapsed));
-      }
-    }
-
-    btn.addEventListener('click', function () {
-      if (small.matches) return setOpen(!isOpen());
-      var collapsed = root.classList.toggle('admin-collapsed');
-      save(collapsed ? 'collapsed' : 'open');
-      applyLayout();
-    });
+    btn.addEventListener('click', function () { setOpen(!isOpen()); });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && isOpen()) setOpen(false, true);
     });
@@ -90,9 +97,10 @@
     sidebar.addEventListener('focusout', function (e) {
       if (isOpen() && e.relatedTarget && !sidebar.contains(e.relatedTarget) && !btn.contains(e.relatedTarget)) setOpen(false);
     });
+    // Resizing past the breakpoint closes the panel, so the desktop sidebar comes back as normal.
+    small.addEventListener('change', function () { setOpen(false); });
 
+    setOpen(false);
     btn.hidden = false;
-    small.addEventListener('change', applyLayout);
-    applyLayout();
   });
 })();

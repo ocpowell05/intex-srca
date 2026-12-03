@@ -30,7 +30,7 @@ const errorTarget = (field) => (field === 'type' ? 'type-' + contactTypes[0].val
         <h1 class="page-hero__title"><%= content.hero.title %></h1>
         <p class="page-hero__lead"><%= content.hero.lead %></p>
         <div class="hero__actions">
-          <a href="#inquiry" class="btn btn--accent">Tell us how you'd like to help</a>
+          <a href="#inquiry" class="btn btn--accent">Tell us how you&rsquo;d like to help</a>
           <a href="#needs" class="btn btn--ghost-light">See where your help goes</a>
         </div>
       </div>
@@ -82,7 +82,7 @@ const errorTarget = (field) => (field === 'type' ? 'type-' + contactTypes[0].val
             <div class="form-success" id="inquiry-success" role="status" tabindex="-1" autofocus>
               <span class="form-success__icon"><%- include('../../partials/icon', { name: 'check-circle' }) %></span>
               <h3 class="card__title">Thanks for reaching out.</h3>
-              <p class="card__body">We've received your details. A member of our team will contact you soon.</p>
+              <p class="card__body">We&rsquo;ve received your details. A member of our team will contact you soon.</p>
               <a href="/" class="btn btn--primary">Back to home</a>
             </div>
           <% } else { %>
@@ -120,7 +120,7 @@ const errorTarget = (field) => (field === 'type' ? 'type-' + contactTypes[0].val
               </fieldset>
 
               <fieldset class="fieldset<%= errors.type ? ' field--error' : '' %>"<% if (errors.type) { %> aria-describedby="type-error"<% } %>>
-                <legend class="field__label">I'm reaching out as<span class="field__required" aria-hidden="true"> *</span></legend>
+                <legend class="field__label">I&rsquo;m reaching out as<span class="field__required" aria-hidden="true"> *</span></legend>
                 <div class="choice-group">
                   <% contactTypes.forEach((t, i) => { %>
                     <label class="choice">
@@ -142,7 +142,7 @@ const errorTarget = (field) => (field === 'type' ? 'type-' + contactTypes[0].val
               </div>
 
               <div class="form-row">
-                <%- include('../../partials/formField', { field: { name: 'interest', label: "How you'd like to help", type: 'select', required: true, value: values.interest, error: errors.interest, options: [{ value: '', label: 'Choose one' }].concat(interests) } }) %>
+                <%- include('../../partials/formField', { field: { name: 'interest', label: 'How you’d like to help', type: 'select', required: true, value: values.interest, error: errors.interest, options: [{ value: '', label: 'Choose one' }].concat(interests) } }) %>
                 <%- include('../../partials/formField', { field: { name: 'pillar', label: 'Area of interest', type: 'select', value: values.pillar, error: errors.pillar, options: [{ value: '', label: 'No preference' }].concat(pillars.map((p) => ({ value: p.key, label: p.label }))) } }) %>
               </div>
 

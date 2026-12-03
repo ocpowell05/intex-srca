@@ -53,7 +53,7 @@
               <span class="pillar-label"><span class="dot"></span><%= b.pillarInfo.label %></span>
             <% } %>
             <h3 class="card__title business-card__title"><%= b.name %></h3>
-            <p class="business-card__place"><%- include('../../partials/icon', { name: 'map-pin', cls: 'icon--xs' }) %><%= b.province %> Province</p>
+            <p class="business-card__place"><%- include('../../partials/icon', { name: 'map-pin', cls: 'icon--xs' }) %><%= b.province === 'Honiara' ? b.province : b.province + ' Province' %></p>
             <p class="card__body"><%= b.summary %></p>
 
             <dl class="business-card__facts">

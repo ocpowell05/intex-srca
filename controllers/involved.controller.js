@@ -86,7 +86,7 @@ function validate(values) {
     }
   }
 
-  if (!isOption(INTERESTS, values.interest)) errors.interest = "Choose how you'd like to help.";
+  if (!isOption(INTERESTS, values.interest)) errors.interest = 'Choose how you’d like to help.';
   if (values.pillar && !isOption(PILLARS, values.pillar)) errors.pillar = 'Choose an area from the list.';
   if (tooLong('message')) errors.message = 'Keep your message to 2,000 characters or fewer.';
 
@@ -138,7 +138,7 @@ async function submitInquiry(req, res) {
     return renderPage(res.status(429), {
       content: await getPublishedPage('involved'),
       values,
-      formError: "You've sent several requests in a short time. Please wait 15 minutes and try again.",
+      formError: 'You’ve sent several requests in a short time. Please wait 15 minutes and try again.',
     });
   }
   // Honeypot filled: look successful to bots, but save nothing.
@@ -149,7 +149,7 @@ async function submitInquiry(req, res) {
     return renderPage(res.status(422), {
       content: await getPublishedPage('involved'),
       values,
-      formError: 'Please check your details below, then select "Send my details" again.',
+      formError: 'Please check your details below, then select “Send my details” again.',
     });
   }
 
@@ -198,7 +198,7 @@ async function submitInquiry(req, res) {
     return renderPage(res.status(500), {
       content: await getPublishedPage('involved'),
       values,
-      formError: "We couldn't save your message just now. Please try again in a few minutes.",
+      formError: 'We couldn’t save your message just now. Please try again in a few minutes.',
     });
   }
 

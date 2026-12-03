@@ -532,20 +532,34 @@ html:has(.site-header) { scroll-padding-top: 6rem; }
   html:not(.admin-js) .admin-sidebar__footer { display: flex; gap: 0.25rem; margin-top: 0; padding-top: 0.5rem; }
 }
 
-/* Sidebar button in the top bar (public/js/admin-nav.js). Desktop: icon-only collapse button on the
-   left. Small screens (data-mode="menu"): "Menu" / "Close" on the right, like the public site. */
+/* Top of the sidebar: the logo, and on desktop the chevron button that collapses the sidebar to icons
+   (public/js/admin-nav.js reveals it). */
+.admin-sidebar__top { display: flex; align-items: center; }
+/* Room for the button without wrapping the name: a little less space around the logo. */
+.admin-sidebar__top .admin-brand { flex: 1; min-width: 0; gap: 0.625rem; padding-right: 0; }
+.admin-sidebar__top .admin-brand__name { white-space: nowrap; }
+.admin-collapse-toggle {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 1.75rem; height: 1.75rem; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: none; color: inherit; cursor: pointer;
+}
+.admin-collapse-toggle:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
+.admin-collapse-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.admin-collapse-toggle .icon { transition: transform 0.2s ease; }
+
+/* "Menu" / "Close" button in the top bar, small screens only (public/js/admin-nav.js), on the right
+   like the public site. */
 .admin-menu-toggle {
-  display: inline-flex; align-items: center; gap: 0.5rem; flex: none; padding: 0.5rem;
-  border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+  display: inline-flex; align-items: center; gap: 0.5rem; flex: none; order: 3; padding: 0.5rem 0.875rem;
+  border: 1.5px solid var(--border); border-radius: 999px; background: var(--surface);
   font-weight: 600; font-size: 0.875rem; color: var(--ink); cursor: pointer;
 }
 .admin-menu-toggle:hover { border-color: var(--primary); color: var(--primary); }
 .admin-menu-toggle > span { display: inline-flex; align-items: center; }
 .admin-menu-toggle > span:empty { display: none; }
 .admin-menu-toggle__close { display: none !important; }
-.admin-menu-toggle[data-mode="menu"] { order: 3; padding: 0.5rem 0.875rem; border-radius: 999px; }
-.admin-menu-toggle[data-mode="menu"][aria-expanded="true"] .admin-menu-toggle__open { display: none; }
-.admin-menu-toggle[data-mode="menu"][aria-expanded="true"] .admin-menu-toggle__close { display: inline-flex !important; }
+.admin-menu-toggle[aria-expanded="true"] .admin-menu-toggle__open { display: none; }
+.admin-menu-toggle[aria-expanded="true"] .admin-menu-toggle__close { display: inline-flex !important; }
 .admin-topbar__crumbs { flex: 1; min-width: 0; }
 
 /* Desktop: collapsed to icons */
@@ -556,8 +570,14 @@ html:has(.site-header) { scroll-padding-top: 6rem; }
     .admin-nav__link { padding-block: 0.3125rem; }
     .admin-brand__sub { display: none; }
   }
+  /* The top bar's "Menu" button is for small screens; the sidebar's chevron does the job here. */
+  .admin-menu-toggle { display: none; }
   .admin-collapsed .admin-shell { grid-template-columns: 4.5rem 1fr; }
   .admin-collapsed .admin-sidebar { padding-inline: 0.625rem; }
+  /* Collapsed: logo above the chevron, both centered; the chevron flips to point "expand". */
+  .admin-collapsed .admin-sidebar__top { flex-direction: column; gap: 0.5rem; }
+  .admin-collapsed .admin-sidebar__top .admin-brand { flex: none; }
+  .admin-collapsed .admin-collapse-toggle .icon { transform: rotate(180deg); }
   .admin-collapsed .admin-brand { justify-content: center; padding: 0; }
   .admin-collapsed .admin-brand__text, .admin-collapsed .admin-nav__label {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap;
@@ -569,14 +589,15 @@ html:has(.site-header) { scroll-padding-top: 6rem; }
 }
 
 /* 900px and narrower with JavaScript: the links open as a panel below the top bar (the script sets
-   its top), like the public site's menu. The panel shows only the links, not the brand. */
+   its top), like the public site's menu. The panel shows only the links, not the brand or the
+   desktop collapse button. */
 @media (max-width: 900px) {
   .admin-js .admin-sidebar {
     display: none; position: absolute; left: 0; right: 0; z-index: 1100;
     gap: 0.75rem; padding: 0.75rem 1rem 1.25rem; box-shadow: 0 16px 32px rgba(21, 41, 43, 0.25);
   }
   .admin-js .admin-sidebar.is-open { display: flex; }
-  .admin-js .admin-sidebar .admin-brand { display: none; }
+  .admin-js .admin-sidebar .admin-sidebar__top { display: none; }
   .admin-js .admin-nav__heading { margin-top: 0.75rem; }
   .admin-js .admin-nav__link { padding-block: 0.75rem; font-size: 1rem; }
   .admin-js .admin-sidebar__footer { margin-top: 0.5rem; }
@@ -1576,9 +1597,11 @@ body:not(.app) button.project-card.is-active { box-shadow: 0 0 0 3px rgba(10, 98
 }
 .cta__sun {
   position: absolute; right: 4%; bottom: 0; z-index: -1;
-  width: clamp(9rem, 22vw, 16rem); height: auto; color: var(--accent); opacity: 0.35;
+  width: clamp(9rem, 22vw, 16rem); height: auto; color: var(--accent);
+  /* One value for every state (scroll reveal, reduced motion), set smaller on phones. */
+  --sun-opacity: 0.7; opacity: var(--sun-opacity);
 }
-@media (max-width: 640px) { .cta__sun { right: -1rem; opacity: 0.22; } }
+@media (max-width: 640px) { .cta__sun { right: -1rem; --sun-opacity: 0.45; } }
 
 /* --- Scroll reveal (public/js/motion.js marks elements that start below the fold) --- */
 [data-reveal] {
@@ -1599,8 +1622,8 @@ html.motion-ready .progress__bar[data-animate]:not(.is-filled) { transform: scal
   .projects__map.is-loading { animation: none; }
   .hero::before, .page-hero::before, .hero__inner > *, .page-hero .container > * { animation: none; }
   html.motion-ready [data-reveal]:not(.is-revealed),
-  html.motion-ready .cta__sun[data-reveal]:not(.is-revealed),
   html.motion-ready .progress__bar[data-animate]:not(.is-filled) { opacity: 1; transform: none; }
+  html.motion-ready .cta__sun[data-reveal]:not(.is-revealed) { opacity: var(--sun-opacity); transform: none; }
   [data-reveal], .progress__bar[data-animate], .story__media .story__photo, .site-logo img,
   .btn, .text-link .icon, .need-card__link .icon, body:not(.app) button.project-card,
   .site-nav a::after { transition: none; }
