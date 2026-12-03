@@ -1,6 +1,248 @@
 <%#
   VIEW: views/admin/consent/detail.ejs
   PAGE: 7 — Consent
-  PURPOSE: Who gave consent and when, guardian info, signed form, withdraw button.
-  DATA / LINKS: Affects Pages 2, 3, 6
+  PURPOSE: One photo: large view, whether it can be used publicly and why, its details (caption,
+           description, shows people), its consent (who, how, scope, guardian for a child, signed form),
+           other photos the same consent covers, and the change log. Editors record, update or withdraw
+           consent; admins reinstate and delete.
+  DATA / LINKS: controllers/consent.controller.js show / saveConsent / linkConsent / withdraw / reinstate / removePhoto
+    photo (+ consent_status, project_name, any_project_id, entry_status, uploaded_by_name)
+    consent (row or null)   others [photos under the same consent]   history (consent_audit + changed_by_name)
+    activeConsents (to reuse)   consentValues / consentErrors / consentFormOpen   detailErrors
+    relationships, methods, scopes, statuses, fmt
 %>
+<%
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const status = statuses.find((s) => s.value === photo.consent_status);
+const WHY = {
+  missing: 'This photo shows people but has no consent recorded. It can’t appear on the public site until consent is recorded below.',
+  guardian_needed: 'The person is a child, and the consent wasn’t given by a parent or guardian. Add the parent’s or guardian’s name and the date they agreed (Edit consent details) before the photo can be public.',
+  not_for_website: 'Consent was given, but not for the website. Update the consent if the family agrees to website use.',
+  withdrawn: 'Consent was withdrawn, so this photo and every other photo under the same consent are hidden from the public site.',
+  ok: 'Consent is on file and covers the website. This photo can appear on the public site.',
+  no_people: 'This photo shows no people, so it doesn’t need consent.',
+};
+const ACTION = { created: 'Consent recorded', updated: 'Updated', withdrawn: 'Consent withdrawn', reinstated: 'Consent reinstated', deleted: 'Deleted' };
+const hasErr = Object.keys(consentErrors).length > 0;
+const editingConsent = Boolean(consent);
+const formAction = editingConsent ? `/admin/consent/photos/${photo.id}/consent/${consent.id}` : `/admin/consent/photos/${photo.id}/consent`;
+const field = (f) => include('../../partials/formField', { field: f });
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/admin/consent" class="crm-back"><%- icon('chevron-left') %>All photos</a>
+        <%- include('../../partials/flash') %>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow"><%= photo.project_name || 'Photo' %></p>
+            <h1 class="page-header__title"><%= photo.caption || `Photo #${photo.id}` %></h1>
+          </div>
+        </header>
+
+        <div class="consent-status consent-status--<%= status.usable ? 'ok' : (photo.consent_status === 'withdrawn' ? 'bad' : 'warn') %>" role="status">
+          <%- icon(status.usable ? 'check-circle' : 'alert-circle') %>
+          <p><strong><%= status.usable ? 'Can be used publicly' : 'Not cleared for the public site' %>.</strong> <%= WHY[photo.consent_status] %></p>
+        </div>
+
+        <div class="crm-detail">
+          <div class="crm-detail__main">
+            <section class="card crm-section" aria-label="Photo">
+              <a href="/admin/consent/photos/<%= photo.id %>/file" target="_blank" rel="noopener" data-photo-viewer data-caption="<%= photo.caption || '' %>" aria-label="View photo full size">
+                <img class="consent-photo" src="/admin/consent/photos/<%= photo.id %>/file" alt="<%= photo.alt_text || photo.caption || `Photo #${photo.id}` %>">
+              </a>
+
+              <% if (can.edit) { %>
+                <form method="post" action="/admin/consent/photos/<%= photo.id %>" class="form-stack consent-details">
+                  <%- field({ name: 'caption', label: 'Caption', value: photo.caption || '', error: detailErrors.caption, maxlength: 500, hint: 'Shown under the photo.' }) %>
+                  <%- field({ name: 'alt_text', label: 'Description for screen readers', value: photo.alt_text || '', error: detailErrors.alt_text, maxlength: 300, hint: 'Describe what the photo shows, e.g. “Three children in front of a new water tank”.' }) %>
+                  <fieldset class="fieldset">
+                    <legend class="field__label">Does the photo show people?</legend>
+                    <div class="choice-group">
+                      <label class="choice"><input type="radio" name="shows_people" value="yes"<% if (photo.shows_people) { %> checked<% } %>><span>Yes, people are shown</span></label>
+                      <label class="choice"><input type="radio" name="shows_people" value="no"<% if (!photo.shows_people) { %> checked<% } %>><span>No (buildings, tanks, places)</span></label>
+                    </div>
+                  </fieldset>
+                  <div><button type="submit" class="btn btn--outline btn--sm">Save photo details</button></div>
+                </form>
+              <% } else { %>
+                <dl class="crm-facts consent-details">
+                  <div><dt>Description</dt><dd><%= photo.alt_text || 'None' %></dd></div>
+                  <div><dt>Shows people</dt><dd><%= photo.shows_people ? 'Yes' : 'No' %></dd></div>
+                </dl>
+              <% } %>
+            </section>
+
+            <section class="card crm-section" id="consent" aria-labelledby="consent-heading">
+              <h2 id="consent-heading" class="crm-section__title">Consent</h2>
+
+              <% if (consent) { %>
+                <dl class="crm-facts consent-facts">
+                  <div><dt>Person in the photo</dt><dd><%= consent.subject_name %><% if (consent.subject_is_minor) { %> <span class="tag tag--accent">Child</span><% } %></dd></div>
+                  <div><dt>Given by</dt><dd><%= consent.given_by_name %> <span class="muted">(<%= fmt.label(relationships, consent.relationship) %>)</span></dd></div>
+                  <div><dt>How</dt><dd><%= fmt.label(methods, consent.method) %>, <%= fmt.date(consent.given_at) %></dd></div>
+                  <div><dt>Where it may be used</dt><dd><%= fmt.label(scopes, consent.scope) %></dd></div>
+                  <% if (consent.subject_is_minor) { %>
+                    <div><dt>Parent or guardian consent</dt><dd>
+                      <% if (['parent', 'guardian'].includes(consent.relationship)) { %>Yes: given by <%= consent.given_by_name %> (<%= fmt.label(relationships, consent.relationship).toLowerCase() %>)
+                      <% } else if (consent.guardian_name && consent.guardian_consent_at) { %><%= consent.guardian_name %>, <%= fmt.date(consent.guardian_consent_at) %>
+                      <% } else { %><span class="consent-missing">Still needed</span><% } %>
+                    </dd></div>
+                  <% } %>
+                  <div><dt>Signed form</dt><dd><% if (consent.form_file_path) { %><a href="/admin/consent/forms/<%= consent.id %>" target="_blank" rel="noopener">View form</a><% } else { %><span class="muted">None uploaded</span><% } %></dd></div>
+                  <% if (consent.notes) { %><div><dt>Notes</dt><dd class="consent-notes"><%= consent.notes %></dd></div><% } %>
+                  <div><dt>Recorded</dt><dd><%= consent.recorded_by_name || 'Unknown' %>, <%= fmt.date(consent.created_at) %></dd></div>
+                  <% if (consent.withdrawn_at) { %>
+                    <div><dt>Withdrawn</dt><dd class="consent-missing"><%= fmt.date(consent.withdrawn_at) %><% if (consent.withdrawn_by_name) { %> by <%= consent.withdrawn_by_name %><% } %>: <%= consent.withdrawal_reason %></dd></div>
+                  <% } %>
+                </dl>
+              <% } else if (photo.shows_people) { %>
+                <p class="empty">No consent recorded for this photo yet.</p>
+              <% } else { %>
+                <p class="empty">Not needed: this photo shows no people.</p>
+              <% } %>
+
+              <% if (can.edit && (photo.shows_people || consent)) { %>
+                <details class="consent-form-wrap"<% if (consentFormOpen || (!consent && photo.shows_people)) { %> open<% } %>>
+                  <summary class="btn btn--<%= consent ? 'outline' : 'primary' %> btn--sm"><%= consent ? 'Edit consent details' : 'Record consent' %></summary>
+                  <form method="post" action="<%= formAction %>" enctype="multipart/form-data" class="form-stack consent-form" novalidate>
+                    <% if (hasErr) { %>
+                      <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+                        <p class="error-summary__title">Please fix these before saving:</p>
+                        <ul><% Object.entries(consentErrors).forEach(([f, msg]) => { %><li><a href="#<%= f %>"><%= msg %></a></li><% }) %></ul>
+                      </div>
+                    <% } %>
+                    <div class="form-row">
+                      <%- field({ name: 'subject_name', label: 'Person in the photo', value: consentValues.subject_name, error: consentErrors.subject_name, required: true, maxlength: 200, autocomplete: 'off' }) %>
+                      <%- field({ name: 'given_by_name', label: 'Consent given by', value: consentValues.given_by_name, error: consentErrors.given_by_name, required: true, maxlength: 200, autocomplete: 'off', hint: 'The person who agreed, often the same person.' }) %>
+                    </div>
+                    <div class="form-row">
+                      <%- field({ name: 'relationship', label: 'Their relationship to the person', type: 'select', value: consentValues.relationship, error: consentErrors.relationship, required: true, options: relationships }) %>
+                      <%- field({ name: 'method', label: 'How consent was given', type: 'select', value: consentValues.method, error: consentErrors.method, required: true, options: methods }) %>
+                      <%- field({ name: 'given_at', label: 'Date given', type: 'date', value: consentValues.given_at, error: consentErrors.given_at, required: true }) %>
+                    </div>
+                    <%- field({ name: 'scope', label: 'Where the photo may be used', type: 'select', value: consentValues.scope, error: consentErrors.scope, required: true, options: scopes }) %>
+
+                    <label class="checkbox">
+                      <input type="checkbox" name="subject_is_minor" value="yes"<% if (consentValues.subject_is_minor === 'yes') { %> checked<% } %>>
+                      <span>The person is a child (under 18) <span class="checkbox__hint">A parent or guardian must consent. If they gave the consent above, nothing more is needed.</span></span>
+                    </label>
+                    <%# Shown only for a child whose consent didn't come from a parent or guardian (CSS :has); ignored for adults. %>
+                    <div class="form-row consent-guardian">
+                      <%- field({ name: 'guardian_name', label: 'Parent or guardian’s name', value: consentValues.guardian_name, error: consentErrors.guardian_name, maxlength: 200, autocomplete: 'off' }) %>
+                      <%- field({ name: 'guardian_consent_at', label: 'Date the guardian consented', type: 'date', value: consentValues.guardian_consent_at, error: consentErrors.guardian_consent_at }) %>
+                    </div>
+
+                    <div class="field<%= consentErrors.form_file ? ' field--error' : '' %>">
+                      <label class="field__label" for="form_file">Signed form <span class="muted">(optional)</span></label>
+                      <input class="input" type="file" id="form_file" name="form_file" accept="image/jpeg,image/png,image/webp,application/pdf" aria-describedby="form_file-hint<%= consentErrors.form_file ? ' form_file-error' : '' %>">
+                      <p class="field__hint" id="form_file-hint">A photo or PDF scan of the signed form, up to 10 MB.<% if (consent && consent.form_file_path) { %> Uploading a new one replaces the current form (the old one stays in the change log).<% } %></p>
+                      <% if (consentErrors.form_file) { %><p class="field__error" id="form_file-error"><%- icon('alert-circle', 'icon--xs') %><%= consentErrors.form_file %></p><% } %>
+                    </div>
+                    <%- field({ name: 'notes', label: 'Notes', type: 'textarea', rows: 3, value: consentValues.notes, error: consentErrors.notes, maxlength: 2000, hint: 'Anything else, e.g. “Family asked that names not be shown”.' }) %>
+                    <div><button type="submit" class="btn btn--primary btn--sm"><%= consent ? 'Save consent' : 'Record consent' %></button></div>
+                  </form>
+                </details>
+
+                <% if (!consent && activeConsents.length) { %>
+                  <form method="post" action="/admin/consent/photos/<%= photo.id %>/link" class="crm-inline-field consent-link">
+                    <label for="consent_id" class="field__label">Or use consent already on file (another photo of the same person)</label>
+                    <div class="crm-inline-field__row">
+                      <select id="consent_id" name="consent_id" class="input">
+                        <option value="">Choose a person…</option>
+                        <% activeConsents.forEach((c) => { %><option value="<%= c.id %>"><%= c.subject_name %> (<%= fmt.date(c.given_at) %>, <%= fmt.label(scopes, c.scope) %>)</option><% }) %>
+                      </select>
+                      <button type="submit" class="btn btn--outline btn--sm">Use this consent</button>
+                    </div>
+                  </form>
+                <% } %>
+
+                <% if (consent && !consent.withdrawn_at) { %>
+                  <details class="report__reject consent-withdraw">
+                    <summary class="btn btn--outline btn--sm">Withdraw consent…</summary>
+                    <form method="post" action="/admin/consent/photos/<%= photo.id %>/withdraw" class="report__reject-form">
+                      <p class="muted">This hides <strong>every</strong> photo covered by <%= consent.subject_name %>&rsquo;s consent<%= others.length ? ` (${others.length + 1} photos)` : '' %> from the public site right away.</p>
+                      <label class="field__label" for="reason">Reason (who asked, and when)</label>
+                      <textarea class="input" id="reason" name="reason" rows="2" maxlength="500" required></textarea>
+                      <button type="submit" class="btn btn--danger btn--sm">Withdraw consent</button>
+                    </form>
+                  </details>
+                <% } else if (consent && consent.withdrawn_at && can.admin) { %>
+                  <form method="post" action="/admin/consent/photos/<%= photo.id %>/reinstate" class="crm-inline-field consent-link" data-confirm="Reinstate <%= consent.subject_name %>'s consent? Only do this if they have agreed again.">
+                    <label for="reinstate-reason" class="field__label">Reinstate (only if the person has agreed again)</label>
+                    <div class="crm-inline-field__row">
+                      <input class="input" id="reinstate-reason" name="reason" maxlength="500" placeholder="e.g. Agreed again by phone on 4 Dec">
+                      <button type="submit" class="btn btn--outline btn--sm">Reinstate</button>
+                    </div>
+                  </form>
+                <% } %>
+              <% } %>
+            </section>
+
+            <% if (others.length) { %>
+              <section class="card crm-section" aria-labelledby="others-heading">
+                <h2 id="others-heading" class="crm-section__title">Also covered by this consent <span class="crm-section__count"><%= others.length %></span></h2>
+                <ul class="photo-grid" role="list">
+                  <% others.forEach((o) => { %>
+                    <li><a href="/admin/consent/photos/<%= o.id %>" class="photo-tile"><img src="/admin/consent/photos/<%= o.id %>/file" alt="<%= o.alt_text || o.caption || `Photo #${o.id}` %>" loading="lazy"></a></li>
+                  <% }) %>
+                </ul>
+              </section>
+            <% } %>
+
+            <section class="card crm-section" aria-labelledby="log-heading">
+              <h2 id="log-heading" class="crm-section__title">Change log</h2>
+              <% if (!history.length) { %>
+                <p class="empty">No consent changes yet.</p>
+              <% } else { %>
+                <ol class="review-history" role="list">
+                  <% history.forEach((h) => { %>
+                    <li><strong><%= ACTION[h.action] || h.action %></strong> <span class="muted">&middot; <%= h.changed_by_name || 'Unknown' %>, <%= fmt.dateTime(h.changed_at) %></span><% if (h.reason) { %><br><span><%= h.reason %></span><% } %></li>
+                  <% }) %>
+                </ol>
+              <% } %>
+            </section>
+          </div>
+
+          <aside class="crm-detail__side">
+            <section class="card crm-section" aria-labelledby="info-heading">
+              <h2 id="info-heading" class="crm-section__title">Details</h2>
+              <dl class="crm-facts">
+                <div><dt>Project</dt><dd><% if (photo.any_project_id) { %><a href="/admin/projects/<%= photo.any_project_id %>"><%= photo.project_name %></a><% } else { %><span class="muted">None</span><% } %></dd></div>
+                <% if (photo.field_entry_id) { %><div><dt>Field report</dt><dd><a href="/staff/review/<%= photo.field_entry_id %>">Report #<%= photo.field_entry_id %></a></dd></div><% } %>
+                <div><dt>Taken</dt><dd><%= fmt.dateTime(photo.taken_at || photo.created_at) %></dd></div>
+                <div><dt>Uploaded by</dt><dd><%= photo.uploaded_by_name || 'Unknown' %></dd></div>
+                <div><dt>File</dt><dd><%= photo.original_filename || '—' %><% if (photo.size_bytes) { %> <span class="muted">(<%= Math.max(1, Math.round(photo.size_bytes / 1024)) %> KB)</span><% } %></dd></div>
+              </dl>
+            </section>
+
+            <% if (can.admin) { %>
+              <section class="card crm-section crm-danger" aria-labelledby="delete-heading">
+                <h2 id="delete-heading" class="crm-section__title">Delete photo</h2>
+                <p class="muted">Removes the photo file. Its consent and the change log are kept. This can&rsquo;t be undone.</p>
+                <form method="post" action="/admin/consent/photos/<%= photo.id %>/delete" data-confirm="Delete this photo? This can't be undone.">
+                  <button type="submit" class="btn btn--danger btn--sm">Delete photo</button>
+                </form>
+              </section>
+            <% } %>
+          </aside>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+  <script src="/js/photo-viewer.js" defer></script>
+</body>
+</html>

@@ -132,7 +132,7 @@ const photoUrl = (p) => `/staff/review/${entry.id}/photos/${p.id}`;
                         <figcaption>
                           <% if (p.caption) { %><span><%= p.caption %></span><% } %>
                           <span class="photo-tile__meta"><%= fmt.dateTime(p.taken_at || p.created_at) %></span>
-                          <% if (p.shows_people && !p.consent_id) { %><span class="tag tag--accent">No consent on file</span><% } %>
+                          <% if (p.shows_people && !p.consent_id) { %><a href="/admin/consent/photos/<%= p.id %>#consent" class="tag tag--accent tag--link">No consent on file: record it</a><% } %>
                         </figcaption>
                       </figure>
                     </li>

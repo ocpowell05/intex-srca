@@ -1230,7 +1230,7 @@ Which approved entries make up each number. Powers the Page 10 drill-down.
 ## Rules enforced in queries, not in the schema
 
 - **Publicly visible content:** `published_at IS NOT NULL`.
-- **Publicly visible photo or story:** published, and either `shows_people = false` (photos only), or it has a consent with `withdrawn_at IS NULL` and (`subject_is_minor = false` OR `guardian_consent_at IS NOT NULL`). Put this in one reusable filter in `models/consent.model.js` and use it on Pages 2 and 3.
+- **Publicly visible photo or story:** published, and either `shows_people = false` (photos only), or it has a consent with `withdrawn_at IS NULL`, `scope` of `website` or `all`, and (`subject_is_minor = false` OR `relationship` is `parent`/`guardian` OR both `guardian_name` and `guardian_consent_at` set). Built as `whereUsableOnWebsite()` (query filter) and `statusOf()` (staff pages) in `models/consent.model.js`; use the filter on Pages 2 and 3.
 - **Publishing (Page 6):** blocked if any attached photo or story fails the consent rule above.
 - **Approving a field entry (Page 9):** blocked if any of its photos with `shows_people` lack valid consent. Approval triggers a recalculation.
 - **Results:** only `field_entries.status = 'approved'`. `as_of_date` = latest `recorded_at` among the contributing entries.
