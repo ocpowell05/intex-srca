@@ -15,7 +15,7 @@
  */
 
 const db = require('../config/db');
-const { whereUsableOnWebsite, whereStoryUsableOnWebsite, statusOf } = require('./consent.model');
+const { whereUsableOnWebsite, whereStoryUsableOnWebsite, statusOf, consentsJson } = require('./consent.model');
 
 function publicStories() {
   return whereStoryUsableOnWebsite(db('stories')
@@ -121,14 +121,11 @@ async function setPhotos(storyId, photoIds, trx) {
 /** Finished image photos staff can choose for a story, with their consent status and the story using each. */
 async function listPhotoChoices(trx = db) {
   const rows = await trx('photos as photos')
-    .leftJoin('consents as c', 'c.id', 'photos.consent_id')
     .leftJoin('stories as st', 'st.id', 'photos.story_id')
     .where('photos.upload_status', 'complete')
     .where('photos.mime_type', 'like', 'image/%')
     .select('photos.id', 'photos.caption', 'photos.alt_text', 'photos.shows_people', 'photos.consent_id', 'photos.story_id',
-      'photos.file_path', 'st.title as story_title',
-      'c.subject_is_minor as c_subject_is_minor', 'c.scope as c_scope', 'c.relationship as c_relationship',
-      'c.guardian_name as c_guardian_name', 'c.guardian_consent_at as c_guardian_consent_at', 'c.withdrawn_at as c_withdrawn_at')
+      'photos.file_path', 'st.title as story_title', consentsJson('photos', trx))
     .orderByRaw('COALESCE(photos.taken_at, photos.created_at) DESC, photos.id DESC')
     .limit(500);
   return rows.map((p) => ({ ...p, consent_status: statusOf(p) }));

@@ -2,7 +2,9 @@
  * FILE: controllers/updates.controller.js — Donor updates (newsletter drafts)
  *
  * FUNCTIONS:
- *   list     GET  /admin/updates            drafts so far + "New draft" for a period (default: last month)
+ *   list     GET  /admin/updates            drafts so far + "New draft" for a period (default: last month, or
+ *                                           ?start=&end=), with a preview of the approved field reports and
+ *                                           stories in that period: exactly what create would draft from
  *   create   POST /admin/updates            build the figures from approved field entries and consented stories in
  *                                           the period, draft the update (AI, or plain wording while AI is off), save
  *   show     GET  /admin/updates/:id        preview (each figure links to its source reports), warnings, editor,
@@ -17,6 +19,7 @@
 const Newsletter = require('../models/newsletter.model');
 const service = require('../services/newsletter.service');
 const { isConfigured: aiOn } = require('../services/ai.service');
+const { FIELD_ENTRY_TYPES } = require('../config/constants');
 const { localDay } = require('../services/businessDays.service');
 const fmt = require('../services/formatters');
 
@@ -34,7 +37,27 @@ function lastMonth() {
   return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
 }
 
-async function renderList(res, { values, error = null, status = 200 }) {
+function periodError(values) {
+  if (!isDay(values.start) || !isDay(values.end)) return 'Choose a start and an end date.';
+  if (values.end < values.start) return 'The end date must be on or after the start date.';
+  if (daysBetween(values.start, values.end) > 366) return 'Choose a period of a year or less.';
+  return null;
+}
+
+// The same two queries create() drafts from, so the preview always matches the draft.
+function loadMaterial(values) {
+  return Promise.all([
+    Newsletter.getApprovedEntries(values.start, values.end),
+    Newsletter.getPublicStories(values.start, values.end),
+  ]);
+}
+
+async function renderList(res, { values, error = null, status = 200, preview = null }) {
+  let material = preview;
+  if (!material && !periodError(values)) {
+    const [entries, stories] = await loadMaterial(values);
+    material = { entries, stories };
+  }
   res.status(status).render('admin/updates/list', {
     title: TITLE('Donor updates'),
     activeNav: 'updates',
@@ -42,29 +65,27 @@ async function renderList(res, { values, error = null, status = 200 }) {
     drafts: await Newsletter.getAll(),
     values,
     error,
+    preview: material,
+    entryTypes: FIELD_ENTRY_TYPES,
     aiOn: aiOn(),
     fmt,
   });
 }
 
 async function list(req, res) {
-  await renderList(res, { values: lastMonth() });
+  const asked = req.query.start !== undefined || req.query.end !== undefined;
+  const values = asked ? { start: String(req.query.start || ''), end: String(req.query.end || '') } : lastMonth();
+  await renderList(res, { values, error: asked ? periodError(values) : null });
 }
 
 async function create(req, res) {
   const values = { start: String(req.body.start || ''), end: String(req.body.end || '') };
-  let error = null;
-  if (!isDay(values.start) || !isDay(values.end)) error = 'Choose a start and an end date.';
-  else if (values.end < values.start) error = 'The end date must be on or after the start date.';
-  else if (daysBetween(values.start, values.end) > 366) error = 'Choose a period of a year or less.';
+  const error = periodError(values);
   if (error) return renderList(res, { values, error, status: 422 });
 
-  const [entries, stories] = await Promise.all([
-    Newsletter.getApprovedEntries(values.start, values.end),
-    Newsletter.getPublicStories(values.start, values.end),
-  ]);
+  const [entries, stories] = await loadMaterial(values);
   if (!entries.length && !stories.length) {
-    return renderList(res, { values, error: 'There are no approved field reports or published stories in that period, so there is nothing to report yet.', status: 422 });
+    return renderList(res, { values, error: 'There are no approved field reports or published stories in that period, so there is nothing to report yet.', status: 422, preview: { entries, stories } });
   }
   const material = service.buildMaterial(entries, stories);
   const d = await service.draft({ start: values.start, end: values.end, material });

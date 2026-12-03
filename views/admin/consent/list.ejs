@@ -5,7 +5,7 @@
            guardian consent, doesn't cover the website, withdrawn, on file, no people) and by project.
            Stories join this page once the CMS (Page 6) exists.
   DATA / LINKS: controllers/consent.controller.js list → /admin/consent/photos/:id
-    photos (+ consent_status, project_name, c_subject_name)   counts { status: n }   needsAttention
+    photos (+ consent_status, project_name, consents [{ id, subject_name, … }]: one per person shown)   counts { status: n }   needsAttention
     projects [{ id, name }]   filters { status, projectId }   statuses (PHOTO_CONSENT_STATUSES), fmt
 %>
 <%
@@ -88,7 +88,7 @@ const statusOf = (v) => statuses.find((s) => s.value === v);
                     <span class="status-pill <%= pill(s) %>"><%= s.label %></span>
                     <span class="consent-card__caption"><%= p.caption || `Photo #${p.id}` %></span>
                     <span class="consent-card__meta"><%= p.project_name || 'No project' %> &middot; <%= fmt.shortDate(p.taken_at || p.created_at) %></span>
-                    <% if (p.c_subject_name) { %><span class="consent-card__meta"><%- icon('shield-check', 'icon--xs') %><%= p.c_subject_name %></span><% } %>
+                    <% if (p.consents && p.consents.length) { %><span class="consent-card__meta"><%- icon('shield-check', 'icon--xs') %><%= p.consents[0].subject_name %><%= p.consents.length > 1 ? ` + ${p.consents.length - 1} other${p.consents.length > 2 ? 's' : ''}` : '' %></span><% } %>
                   </span>
                 </a>
               </li>

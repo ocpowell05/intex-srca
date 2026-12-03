@@ -23,6 +23,7 @@
 const crypto = require('crypto');
 const db = require('../config/db');
 const { snapshot } = require('../services/conflict.service');
+const { consentsJson, statusOf } = require('./consent.model');
 
 const TABLE = 'field_entries';
 
@@ -66,13 +67,15 @@ function getById(id) {
   return withNames(db(TABLE)).where('field_entries.id', id).first();
 }
 
-function getPhotos(entryId) {
-  return db('photos')
+// A report's photos, each with its consents (one per person shown) and consent_status (consent.model.js statusOf).
+async function getPhotos(entryId) {
+  const rows = await db('photos')
     .select('photos.id', 'photos.caption', 'photos.alt_text', 'photos.shows_people', 'photos.consent_id',
-      'photos.taken_at', 'photos.created_at', 'u.name as uploaded_by_name')
+      'photos.taken_at', 'photos.created_at', 'u.name as uploaded_by_name', consentsJson())
     .leftJoin('users as u', 'u.id', 'photos.uploaded_by')
     .where({ 'photos.field_entry_id': entryId, 'photos.upload_status': 'complete' })
     .orderByRaw('COALESCE(photos.taken_at, photos.created_at)');
+  return rows.map((p) => ({ ...p, consent_status: statusOf(p) }));
 }
 
 // One finished photo, only if it belongs to this report.

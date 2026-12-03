@@ -6,8 +6,8 @@
     content  { hero, about, projects, stories, cta } — staff-edited plain text (config/contentSections.js).
              hero.photo { src, uploaded } (services/pagePhotos.service.js): an uploaded banner sets --hero-photo.
              Always print it with the escaping tag, never the raw one.
-    resultsText { strip: { heading, note }, metric_<key>: { show, label } } — staff choices for the impact
-             numbers ('results'). impact[] is already filtered and labelled; the numbers come only from headline_results.
+    content.impact { heading, note } — the words around the impact numbers (content.metric_<key> { show, label }
+             are applied by the controller). impact[] is already filtered and labelled; the numbers come only from headline_results.
     preview  set only on a staff preview (controllers/cms.controller.js): shows the preview banner
 %>
 <% const pillarByKey = Object.fromEntries(pillars.map((p) => [p.key, p])); -%>
@@ -56,7 +56,7 @@
     <% if (impact.length) { %>
       <section class="impact" aria-labelledby="impact-heading">
         <div class="container">
-          <h2 id="impact-heading" class="eyebrow"><%= resultsText.strip.heading %></h2>
+          <h2 id="impact-heading" class="eyebrow"><%= content.impact.heading %></h2>
           <dl class="impact__list">
             <% impact.forEach((n) => { %>
               <div class="impact__item">
@@ -67,7 +67,7 @@
               </div>
             <% }) %>
           </dl>
-          <p class="impact__note"><%= resultsText.strip.note %></p>
+          <p class="impact__note"><%= content.impact.note %></p>
         </div>
       </section>
     <% } %>

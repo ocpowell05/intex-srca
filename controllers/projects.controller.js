@@ -82,7 +82,25 @@ const BOUNDS = { lat: [-13, -5], lng: [155, 171] };
 
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
   && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v);
-const isNumber = (v) => /^-?\d{1,3}(\.\d{1,6})?$/.test(v);
+// Google Maps copies coordinates with 7+ decimals; any precision is accepted and rounded to the
+// 6 places the decimal(9,6) columns store (about 11 cm).
+const isNumber = (v) => /^-?\d{1,3}(\.\d{1,15})?$/.test(v);
+const COORD_DECIMALS = 6;
+const roundCoord = (v) => Number(Number(v).toFixed(COORD_DECIMALS));
+
+// "-9.4280123, 159.9490456" pasted (as Google Maps copies it) into Latitude is split into both fields.
+const PAIR = /^\s*(-?\d{1,3}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
+function readProjectValues(body) {
+  const values = readValues(body, FIELDS);
+  for (const field of ['lat', 'lng']) {
+    const pair = PAIR.exec(values[field]);
+    if (pair && (field === 'lat' ? !values.lng || values.lng === values.lat : !values.lat || values.lat === values.lng)) {
+      [, values.lat, values.lng] = pair;
+      break;
+    }
+  }
+  return values;
+}
 
 function validate(values) {
   const errors = {};
@@ -105,7 +123,7 @@ function validate(values) {
       const [min, max] = BOUNDS[field];
       if (!values[field]) errors[field] = `Enter a ${name} too, or leave both blank.`;
       else if (!isNumber(values[field]) || Number(values[field]) < min || Number(values[field]) > max) {
-        errors[field] = `Enter a ${name} between ${min} and ${max} (Solomon Islands), with up to 6 decimal places.`;
+        errors[field] = `Enter a ${name} between ${min} and ${max} (Solomon Islands), as a number such as ${field === 'lat' ? '-9.4280' : '159.9490'}.`;
       }
     }
   }
@@ -124,8 +142,8 @@ function projectData(values, { canPublish, existing = null }) {
     status: values.status,
     start_date: values.start_date || null,
     end_date: values.end_date || null,
-    lat: values.lat ? Number(values.lat) : null,
-    lng: values.lng ? Number(values.lng) : null,
+    lat: values.lat ? roundCoord(values.lat) : null,
+    lng: values.lng ? roundCoord(values.lng) : null,
     published_at: publishedAt,
   };
 }
@@ -163,7 +181,7 @@ function showNew(req, res) {
 }
 
 async function createProject(req, res) {
-  const values = readValues(req.body, FIELDS);
+  const values = readProjectValues(req.body);
   const errors = validate(values);
   if (hasErrors(errors)) return renderForm(res.status(422), { values, errors });
 
@@ -215,7 +233,7 @@ async function showEdit(req, res) {
 async function updateProject(req, res) {
   const project = await loadProject(req, res);
   if (!project) return;
-  const values = readValues(req.body, FIELDS);
+  const values = readProjectValues(req.body);
   const errors = validate(values);
   if (hasErrors(errors)) return renderForm(res.status(422), { project, values, errors });
 

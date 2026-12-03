@@ -1,0 +1,53 @@
+<%#
+  PARTIAL: consentFields
+  PURPOSE: The fields of the consent form for ONE person in a photo (who, given by, relationship, how, date, scope,
+           child + guardian, signed form, notes), with an error summary. The caller writes the <form> (with
+           class="consent-form", which shows the guardian fields only when needed: styles.css) and its button.
+           Read and checked by services/consentForm.service.js.
+  Usage:  include('../../partials/consentFields', { prefix: 'new', values, errors, consent: null,
+                                                    relationships, methods, scopes })
+    prefix     makes the input ids unique, since one page can show several consent forms (input names stay the same)
+    values     the form values (consentForm.blankConsentValues / consentValues, or what was typed)
+    errors     { field: message }
+    consent    the consent being edited (null when adding a person): only changes the signed-form hint
+  USED BY: views/admin/consent/detail.ejs (Page 7), views/staff/review/entry.ejs (Page 9)
+%>
+<%
+const id = (name) => `${prefix}-${name}`;
+const field = (f) => include('formField', { field: { ...f, id: id(f.name) } });
+const hasErr = Object.keys(errors).length > 0;
+-%>
+<% if (hasErr) { %>
+  <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+    <p class="error-summary__title">Please fix these before saving:</p>
+    <ul><% Object.entries(errors).forEach(([f, msg]) => { %><li><a href="#<%= id(f) %>"><%= msg %></a></li><% }) %></ul>
+  </div>
+<% } %>
+<div class="form-row">
+  <%- field({ name: 'subject_name', label: 'Person in the photo', value: values.subject_name, error: errors.subject_name, required: true, maxlength: 200, autocomplete: 'off' }) %>
+  <%- field({ name: 'given_by_name', label: 'Consent given by', value: values.given_by_name, error: errors.given_by_name, required: true, maxlength: 200, autocomplete: 'off', hint: 'The person who agreed, often the same person.' }) %>
+</div>
+<div class="form-row">
+  <%- field({ name: 'relationship', label: 'Their relationship to the person', type: 'select', value: values.relationship, error: errors.relationship, required: true, options: relationships }) %>
+  <%- field({ name: 'method', label: 'How consent was given', type: 'select', value: values.method, error: errors.method, required: true, options: methods }) %>
+  <%- field({ name: 'given_at', label: 'Date given', type: 'date', value: values.given_at, error: errors.given_at, required: true }) %>
+</div>
+<%- field({ name: 'scope', label: 'Where the photo may be used', type: 'select', value: values.scope, error: errors.scope, required: true, options: scopes }) %>
+
+<label class="checkbox">
+  <input type="checkbox" id="<%= id('subject_is_minor') %>" name="subject_is_minor" value="yes"<% if (values.subject_is_minor === 'yes') { %> checked<% } %>>
+  <span>The person is a child (under 18) <span class="checkbox__hint">A parent or guardian must consent. If they gave the consent above, nothing more is needed.</span></span>
+</label>
+<%# Shown only for a child whose consent didn't come from a parent or guardian (CSS :has); ignored for adults. %>
+<div class="form-row consent-guardian">
+  <%- field({ name: 'guardian_name', label: 'Parent or guardian’s name', value: values.guardian_name, error: errors.guardian_name, maxlength: 200, autocomplete: 'off' }) %>
+  <%- field({ name: 'guardian_consent_at', label: 'Date the guardian consented', type: 'date', value: values.guardian_consent_at, error: errors.guardian_consent_at }) %>
+</div>
+
+<div class="field<%= errors.form_file ? ' field--error' : '' %>">
+  <label class="field__label" for="<%= id('form_file') %>">Signed form <span class="muted">(optional)</span></label>
+  <input class="input" type="file" id="<%= id('form_file') %>" name="form_file" accept="image/jpeg,image/png,image/webp,application/pdf" aria-describedby="<%= id('form_file') %>-hint<%= errors.form_file ? ` ${id('form_file')}-error` : '' %>">
+  <p class="field__hint" id="<%= id('form_file') %>-hint">A photo or PDF scan of the signed form, up to 10 MB.<% if (consent && consent.form_file_path) { %> Uploading a new one replaces the current form (the old one stays in the change log).<% } %></p>
+  <% if (errors.form_file) { %><p class="field__error" id="<%= id('form_file') %>-error"><%- include('icon', { name: 'alert-circle', cls: 'icon--xs' }) %><%= errors.form_file %></p><% } %>
+</div>
+<%- field({ name: 'notes', label: 'Notes', type: 'textarea', rows: 3, value: values.notes, error: errors.notes, maxlength: 2000, hint: 'Anything else, e.g. “Family asked that names not be shown”.' }) %>

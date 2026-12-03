@@ -58,17 +58,23 @@ const kpis = [
           </div>
         </header>
 
+        <%# The one action in this row: yellow while anyone is waiting for a reply; selecting it filters the board
+            to them (?stale=1) and selecting it again shows everyone. public/js/crm.js keeps the count and colour
+            up to date after a card is moved. %>
+        <div class="crm-attention">
+          <a href="<%= url({ stale: !filters.stale }) %>" class="btn crm-needs<%= summary.stale_count ? ' crm-needs--on' : '' %>" data-tour="stale"<% if (filters.stale) { %> aria-current="true"<% } %>
+             title="<%= filters.stale ? 'Show all contacts' : 'Show only contacts with no reply after 5 business days' %>">
+            <%- icon(summary.stale_count ? 'alert-circle' : 'check-circle') %>
+            <span class="crm-needs__count" data-kpi="stale_count"><%= summary.stale_count %></span>
+            <span>Needs a response</span>
+            <% if (filters.stale) { %><span class="crm-needs__clear"><%- icon('x', 'icon--xs') %>Show all</span><span class="visually-hidden">(showing only these; select to show all)</span><% } %>
+          </a>
+        </div>
+
         <ul class="crm-kpis" role="list" aria-label="At a glance" data-tour="kpis">
           <% kpis.forEach((k) => { %>
             <li class="crm-kpi"><span class="crm-kpi__value" data-kpi="<%= k.key %>"><%= k.value %></span> <%= k.label %></li>
           <% }) %>
-          <li>
-            <a href="<%= url({ stale: !filters.stale }) %>" class="crm-kpi crm-kpi--link<%= summary.stale_count ? ' crm-kpi--warning' : '' %>" data-tour="stale"<% if (filters.stale) { %> aria-current="true"<% } %>
-               title="<%= filters.stale ? 'Show all contacts' : 'Show only contacts with no reply after 5 business days' %>">
-              <span class="crm-kpi__value" data-kpi="stale_count"><%= summary.stale_count %></span> Needs a response
-              <% if (filters.stale) { %><%- icon('x', 'icon--xs') %><span class="visually-hidden">(showing only these; select to show all)</span><% } %>
-            </a>
-          </li>
         </ul>
 
         <div class="crm-toolbar">

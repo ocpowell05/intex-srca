@@ -3,9 +3,14 @@
   PAGE: Donor updates
   PURPOSE: Start a donor update for a period, and open earlier drafts. A draft is built from approved field reports
            recorded in the period and stories published in it (with valid consent); each figure links to its sources.
+           Below the dates, a preview lists exactly those reports and stories. Changing a date reloads it
+           (public/js/crm.js [data-preview-on-change] submits the form as GET /admin/updates?start=&end=); without
+           JavaScript the "Show reports" button does the same.
   DATA / LINKS: controllers/updates.controller.js list/create
     drafts [{ id, title, period_start, period_end, source, created_at, updated_at, created_by_name }]
-    values { start, end } ('YYYY-MM-DD')   error (string|null)   aiOn   fmt
+    values { start, end } ('YYYY-MM-DD')   error (string|null)   aiOn   fmt   entryTypes (FIELD_ENTRY_TYPES)
+    preview { entries [{ id, entry_type, project_name, business_name, people_served, recorded_at }],
+              stories [{ id, title, slug, person_name }] } | null (null while the period is invalid)
 %>
 <!doctype html>
 <html lang="en">
@@ -37,7 +42,7 @@
             <% if (error) { %>
               <div class="flash flash--error" role="alert"><%- include('../../partials/icon', { name: 'alert-circle' }) %><p><%= error %></p></div>
             <% } %>
-            <form method="post" action="/admin/updates" class="updates-new__form">
+            <form method="post" action="/admin/updates" class="updates-new__form" data-preview-on-change>
               <div class="field">
                 <label class="field__label" for="start">From</label>
                 <input class="input" type="date" id="start" name="start" value="<%= values.start %>" required>
@@ -46,11 +51,43 @@
                 <label class="field__label" for="end">To</label>
                 <input class="input" type="date" id="end" name="end" value="<%= values.end %>" required>
               </div>
+              <button type="submit" class="btn btn--outline btn--sm" formmethod="get" formaction="/admin/updates" formnovalidate data-preview data-js-hide>Show reports</button>
               <button type="submit" class="btn btn--primary btn--sm" data-busy="Drafting…"><%= aiOn ? 'Draft with AI' : 'Build draft' %></button>
             </form>
             <p class="field__hint"><%= aiOn
               ? 'Drafting takes up to a minute. The AI writes the text; the figures are filled in from the reports.'
               : 'AI drafting isn’t switched on yet, so the draft uses plain wording around the figures.' %></p>
+
+            <% if (preview) { %>
+              <div class="updates-sources" aria-live="polite">
+                <h3 class="updates-sources__title">The draft will use</h3>
+                <% if (!preview.entries.length && !preview.stories.length) { %>
+                  <p class="empty">No approved field reports or published stories in this period yet.</p>
+                <% } else { %>
+                  <p class="field__hint"><%= preview.entries.length %> approved field report<%= preview.entries.length === 1 ? '' : 's' %> and <%= preview.stories.length %> published stor<%= preview.stories.length === 1 ? 'y' : 'ies' %>, from <%= fmt.calendarDate(values.start) %> to <%= fmt.calendarDate(values.end) %>.</p>
+                  <% if (preview.entries.length) { %>
+                    <h4 class="updates-sources__sub">Approved field reports</h4>
+                    <ul class="updates-sources__list" role="list">
+                      <% preview.entries.forEach((e) => { %>
+                        <li>
+                          <a href="/staff/review/<%= e.id %>">Report #<%= e.id %></a>
+                          <span><%= e.project_name || e.business_name || 'No project' %> · <%= fmt.label(entryTypes, e.entry_type) %><% if (e.people_served != null) { %> · <%= e.people_served %> people<% } %></span>
+                          <span class="data-table__secondary"><%= fmt.date(e.recorded_at) %></span>
+                        </li>
+                      <% }) %>
+                    </ul>
+                  <% } %>
+                  <% if (preview.stories.length) { %>
+                    <h4 class="updates-sources__sub">Published stories</h4>
+                    <ul class="updates-sources__list" role="list">
+                      <% preview.stories.forEach((st) => { %>
+                        <li><a href="/stories/<%= st.slug %>"><%= st.title %></a><% if (st.person_name) { %><span><%= st.person_name %></span><% } %></li>
+                      <% }) %>
+                    </ul>
+                  <% } %>
+                <% } %>
+              </div>
+            <% } %>
           </section>
         <% } %>
 

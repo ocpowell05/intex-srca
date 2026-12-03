@@ -29,10 +29,12 @@
  *
  * ADDING A FIELD: add it here with a default, use content.<section>.<field> in the view.
  *
- * RESULTS ('results'): which impact numbers the home page shows, and their words. The numbers themselves
- *          always come from headline_results (approved field reports, Page 10) and can't be typed in here.
- *          Each metric has a section 'metric_<key>' { show, label }, where <key> is a metric key in
- *          services/resultsCalculator.service.js METRICS (see METRIC_SECTIONS below).
+ * IMPACT NUMBERS (Home sections 'impact' and 'metric_<key>'): the words around "Our impact so far" and which
+ *          numbers it shows. The numbers themselves always come from headline_results (approved field
+ *          reports, Page 10) and can't be typed in here. Each metric has a section 'metric_<key>' { show, label },
+ *          where <key> is a metric key in services/resultsCalculator.service.js METRICS (see METRIC_SECTIONS).
+ *          These were once their own page, 'results'; db/migrations/20261205000000_home_impact_text.js moved
+ *          its saved text into Home.
  * ADDING A PAGE: add it here, then give controllers/cms.controller.js a preview renderer for it.
  *
  * USED BY: services/versioning.service.js, controllers/cms.controller.js, the public controllers,
@@ -61,7 +63,7 @@ const PAGES = {
   home: {
     label: 'Home page',
     path: '/',
-    summary: 'The first page visitors see: the top banner, who we are, and the headings above projects and stories.',
+    summary: 'The first page visitors see: the top banner, who we are, our impact so far, and the headings above projects and stories.',
     sections: [
       {
         key: 'hero',
@@ -84,6 +86,16 @@ const PAGES = {
           { key: 'body', label: 'Paragraph', type: 'text', maxLength: 1000, rows: 6, default: 'Solomon Rise and Care Association is a registered charitable trust based in Honiara. We work alongside local congregations of The Church of Jesus Christ of Latter-day Saints, whose leaders and volunteers help us find the families most in need. Most of the families we serve are Church members, and we also help neighbors in the wider community when local Church leaders ask us to. Our faith guides the work, and we aim for lasting change, one family at a time.' },
         ],
       },
+      {
+        key: 'impact',
+        label: 'Our impact so far',
+        hint: 'The band of numbers below "Who we are". It only appears once approved field reports have given a number above zero. The numbers themselves come only from approved field reports; below you can choose which ones show and rename them.',
+        fields: [
+          { key: 'heading', label: 'Heading', type: 'line', maxLength: 60, default: 'Our impact so far' },
+          { key: 'note', label: 'Note under the numbers', type: 'text', maxLength: 200, rows: 2, default: 'Counted only from field reports our staff have checked and approved.' },
+        ],
+      },
+      ...METRIC_SECTIONS,
       {
         key: 'projects',
         label: 'Projects heading',
@@ -393,24 +405,6 @@ const PAGES = {
           { key: 'body', label: 'Paragraph', type: 'text', maxLength: 300, rows: 3, default: "Give, volunteer, partner or sponsor a project. Tell us how you'd like to help and our team will reach out." },
         ],
       },
-    ],
-  },
-
-  results: {
-    label: 'Impact numbers',
-    path: '/',
-    summary: 'The words around the impact numbers on the home page. The numbers come only from approved field reports.',
-    sections: [
-      {
-        key: 'strip',
-        label: 'Impact strip',
-        hint: 'The band of numbers below "Who we are" on the home page. It only appears once approved field reports have given a number above zero.',
-        fields: [
-          { key: 'heading', label: 'Heading', type: 'line', maxLength: 60, default: 'Our impact so far' },
-          { key: 'note', label: 'Note under the numbers', type: 'text', maxLength: 200, rows: 2, default: 'Counted only from field reports our staff have checked and approved.' },
-        ],
-      },
-      ...METRIC_SECTIONS,
     ],
   },
 };

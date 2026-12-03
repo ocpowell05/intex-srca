@@ -14,6 +14,10 @@
  *   [data-js-hide]      buttons only needed without JavaScript are hidden
  *   [data-confirm]      form asks "are you sure?" before deleting
  *   [data-error-summary] gets focus so screen readers announce form errors
+ *   [data-preview-on-change] a form whose date change reloads its preview by submitting through its
+ *                       [data-preview] button (a GET), not its main POST button
+ *   [data-coord-pair]   on a latitude or longitude input: pasting "lat, lng" (as Google Maps copies it)
+ *                       fills both fields, named by data-coord-pair="<lat id>,<lng id>"
  *   [data-busy]         a submit button that starts a slow request (AI triage or drafting) shows its
  *                       data-busy text ("Drafting…") and can't be pressed twice
  * TALKS TO: /admin/crm routes
@@ -37,6 +41,13 @@
     });
   });
 
+  document.querySelectorAll('form[data-preview-on-change]').forEach((form) => {
+    const button = form.querySelector('[data-preview]');
+    form.addEventListener('change', () => {
+      if (button && form.checkValidity()) form.requestSubmit(button);
+    });
+  });
+
   document.querySelectorAll('form[data-confirm]').forEach((form) => {
     form.addEventListener('submit', (event) => {
       if (!window.confirm(form.dataset.confirm)) event.preventDefault();
@@ -48,6 +59,22 @@
     if (event.defaultPrevented || !button || !button.dataset.busy) return;
     button.textContent = button.dataset.busy;
     setTimeout(() => { button.disabled = true; }); // after the browser has read the form
+  });
+
+  const COORD_PAIR = /^\s*(-?\d{1,3}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/;
+  document.querySelectorAll('[data-coord-pair]').forEach((input) => {
+    input.addEventListener('paste', (event) => {
+      const text = (event.clipboardData || window.clipboardData)?.getData('text') || '';
+      const match = COORD_PAIR.exec(text);
+      if (!match) return;
+      const [latId, lngId] = input.dataset.coordPair.split(',');
+      const lat = document.getElementById(latId);
+      const lng = document.getElementById(lngId);
+      if (!lat || !lng) return;
+      event.preventDefault();
+      [, lat.value, lng.value] = match;
+      lng.focus();
+    });
   });
 
   const summary = document.querySelector('[data-error-summary]');
@@ -265,7 +292,7 @@
           if (el) el.textContent = value;
         });
         const stale = document.querySelector('[data-kpi="stale_count"]');
-        if (stale) stale.closest('.crm-kpi').classList.toggle('crm-kpi--warning', counts.stale_count > 0);
+        if (stale) stale.closest('.crm-needs').classList.toggle('crm-needs--on', counts.stale_count > 0);
       }
       const navLink = document.querySelector('.admin-nav__link[href="/admin/crm"]');
       const badge = navLink && navLink.querySelector('.badge');

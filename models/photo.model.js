@@ -6,7 +6,8 @@
  *          in config/contentSections.js). They are ordinary photos rows, stored under the "site/" key folder,
  *          so they appear on Photos & consent (Page 7) and follow the same consent rule as every other photo.
  * USED BY: controllers/cms.controller.js (upload, publish check), services/pagePhotos.service.js (public pages),
- *          controllers/home.controller.js (sends a public site photo)
+ *          controllers/home.controller.js (sends a public site photo), controllers/cmsStory.controller.js
+ *          (alt text typed on the story form: setAltTexts)
  *
  * Other photos are still read and written by their pages' own models (project.model.js, story.model.js,
  * consent.model.js, services/fieldSync.service.js).
@@ -15,7 +16,7 @@
 
 const crypto = require('crypto');
 const db = require('../config/db');
-const { whereUsableOnWebsite, statusOf } = require('./consent.model');
+const { whereUsableOnWebsite, statusOf, consentsJson } = require('./consent.model');
 
 const SITE_FOLDER = 'site'; // storage key folder of site page photos (middleware/upload.js storePhoto)
 
@@ -45,11 +46,7 @@ async function getSitePhotos(ids, trx = db) {
   if (!ids.length) return new Map();
   const rows = await sitePhotos(trx('photos')
     .select('photos.id', 'photos.file_path', 'photos.mime_type', 'photos.caption', 'photos.alt_text',
-      'photos.shows_people', 'photos.consent_id',
-      'c.subject_name as c_subject_name', 'c.subject_is_minor as c_subject_is_minor', 'c.scope as c_scope',
-      'c.relationship as c_relationship', 'c.guardian_name as c_guardian_name',
-      'c.guardian_consent_at as c_guardian_consent_at', 'c.withdrawn_at as c_withdrawn_at')
-    .leftJoin('consents as c', 'c.id', 'photos.consent_id')
+      'photos.shows_people', 'photos.consent_id', consentsJson('photos', trx))
     .whereIn('photos.id', ids));
   return new Map(rows.map((p) => [p.id, { ...p, consent_status: statusOf(p) }]));
 }
@@ -76,4 +73,22 @@ function getPublicSitePhoto(id) {
     .first();
 }
 
-module.exports = { SITE_FOLDER, createSitePhoto, getSitePhotos, usableSiteIds, getPublicSitePhoto };
+/**
+ * Saves alt text (the description for screen readers) for several photos at once: { [photoId]: text|null }.
+ * Alt text belongs to the photo, not to a story version, so it applies wherever the photo is used.
+ * Returns how many photos actually changed.
+ */
+async function setAltTexts(altTexts, trx = db) {
+  const ids = Object.keys(altTexts).map(Number);
+  if (!ids.length) return 0;
+  const before = new Map((await trx('photos').whereIn('id', ids).select('id', 'alt_text')).map((r) => [r.id, r.alt_text]));
+  let changed = 0;
+  for (const id of ids) {
+    if (!before.has(id) || (before.get(id) || null) === altTexts[id]) continue;
+    await trx('photos').where({ id }).update({ alt_text: altTexts[id] });
+    changed += 1;
+  }
+  return changed;
+}
+
+module.exports = { SITE_FOLDER, createSitePhoto, getSitePhotos, usableSiteIds, getPublicSitePhoto, setAltTexts };
