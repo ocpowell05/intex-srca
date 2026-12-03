@@ -2,10 +2,10 @@
   VIEW: views/partials/adminNav.ejs
   PAGE: 5–10
   PURPOSE: Staff sidebar (admin / editor / viewer), drawn from config/staffMenu.js. CRM, Projects, Site content, Consent, Field, Review,
-           Results, Team access (admins only), Getting started, Change password, with badges for stale inquiries and
+           Results, Team access (admins only), Getting started, Change password, Public site, with badges for stale inquiries and
            pending reviews. Role-specific actions are hidden on each page, not here.
            public/js/admin-nav.js collapses it to icons on desktop and turns it into a pop-up menu on
-           small screens (button in adminTopbar.ejs).
+           small screens (button in adminTopbar.ejs). Log out is in adminTopbar.ejs, next to the initials.
   DATA / LINKS:
     locals.activeNav           'crm' | 'projects' | 'content' | 'consent' | 'updates' | 'field' | 'review' | 'results' | 'team' | 'guide'
     can.admin                  shows the Manage group (Team access); the routes enforce it too
@@ -34,7 +34,7 @@ const navGroups = (locals.staffMenu || [])
 <script src="/js/admin-nav.js"></script>
 <aside class="admin-sidebar" id="admin-sidebar" aria-label="Staff menu">
   <a href="/admin/crm" class="admin-brand">
-    <img src="/images/srca-mark.png" alt="" width="40" height="40">
+    <img src="/images/srca-mark.png" alt="" width="34" height="34">
     <span class="admin-brand__text">
       <span class="admin-brand__name">Solomon Rise &amp; Care</span>
       <span class="admin-brand__sub">Staff workspace</span>
@@ -60,8 +60,5 @@ const navGroups = (locals.staffMenu || [])
     <a href="/staff/guide" class="admin-nav__link" title="Getting started"<% if (locals.activeNav === 'guide') { %> aria-current="page"<% } %>><%- include('icon', { name: 'circle-help' }) %><span class="admin-nav__label">Getting started</span></a>
     <a href="/account/password" class="admin-nav__link" title="Change password"><%- include('icon', { name: 'key-round' }) %><span class="admin-nav__label">Change password</span></a>
     <a href="/" class="admin-nav__link" title="Public site"><%- include('icon', { name: 'house' }) %><span class="admin-nav__label">Public site</span></a>
-    <form method="post" action="/logout">
-      <button type="submit" class="admin-nav__link" title="Log out"><%- include('icon', { name: 'log-out' }) %><span class="admin-nav__label">Log out</span></button>
-    </form>
   </div>
 </aside>

@@ -8,6 +8,8 @@
  *     ("Menu" / "Close") and opens the links as a panel below the top bar. Escape, a tap outside, or
  *     the button closes it. The breakpoint matches the 900px queries in styles.css.
  *   Without JavaScript the sidebar keeps its plain layout (full sidebar, or a strip on small screens).
+ *   Log out (form[data-logout-confirm] in adminTopbar.ejs) asks "Log out of the staff workspace?" first;
+ *     Cancel keeps the person signed in. Without JavaScript it logs out straight away.
  *
  * Loaded WITHOUT defer at the top of adminNav.ejs, so the saved collapsed state is applied before
  * the sidebar is drawn (no flash of the wide sidebar). Everything else waits for the page to load.
@@ -23,6 +25,13 @@
   if (read() === 'collapsed') root.classList.add('admin-collapsed');
 
   document.addEventListener('DOMContentLoaded', function () {
+    // Ask before logging out (top bar). Bound before the menu checks below so it always runs.
+    document.querySelectorAll('form[data-logout-confirm]').forEach(function (form) {
+      form.addEventListener('submit', function (event) {
+        if (!window.confirm(form.dataset.logoutConfirm)) event.preventDefault();
+      });
+    });
+
     var btn = document.querySelector('[data-admin-menu]');
     var sidebar = document.getElementById('admin-sidebar');
     var topbar = document.querySelector('.admin-topbar');
