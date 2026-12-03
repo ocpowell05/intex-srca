@@ -32,8 +32,8 @@
  * EMITS: window event 'srca:sync' with { state: 'idle'|'syncing'|'done'|'offline'|'not-ready'|'error', message }
  */
 
-import { listEntries, listPhotos, updateEntry, updatePhoto, setMeta } from './offline-db.js';
-import { uploadPhoto, ServerNotReady } from './photo-uploader.js';
+import { listEntries, listPhotos, updateEntry, updatePhoto, setMeta, pendingSummary, photoBytes, PhotoUnreadable } from './offline-db.js';
+import { uploadPhoto, ServerNotReady, SignInNeeded } from './photo-uploader.js';
 
 const BATCH = 10;
 const BACKOFF_MS = 10 * 60 * 1000; // after the server says "not ready", wait before automatic retries
@@ -96,11 +96,21 @@ async function sendPhotos(entries) {
   for (const entry of entries.filter((e) => e.sync === 'sent')) {
     for (const photo of await listPhotos(entry.client_uuid)) {
       if (photo.upload === 'done') continue;
+      if (photo.upload === 'unreadable') continue;
+      let bytes;
+      try {
+        bytes = await photoBytes(photo);
+      } catch (err) {
+        if (!(err instanceof PhotoUnreadable)) throw err;
+        // Retrying can't help, and it must not hold up the other photos: set it aside and say so.
+        await updatePhoto(photo.upload_id, { upload: 'unreadable' });
+        continue;
+      }
       await updatePhoto(photo.upload_id, { upload: 'uploading' });
       try {
-        await uploadPhoto(photo, (sent) => updatePhoto(photo.upload_id, { bytes_sent: sent }).then(() => emit('syncing', 'Sending photos')));
+        await uploadPhoto(photo, bytes, (sent) => updatePhoto(photo.upload_id, { bytes_sent: sent }).then(() => emit('syncing', 'Sending photos')));
         // Keep a tiny record but drop the image itself: the server has it now.
-        await updatePhoto(photo.upload_id, { upload: 'done', blob: null });
+        await updatePhoto(photo.upload_id, { upload: 'done', data: null, blob: null });
       } catch (err) {
         await updatePhoto(photo.upload_id, { upload: 'waiting' });
         throw err;
@@ -117,9 +127,13 @@ async function run() {
     if (waiting.length) await sendEntries(waiting);
     await sendPhotos(await listEntries());
     dropRetries = 0;
-    emit('done', 'Everything is sent.');
+    const { unreadable } = await pendingSummary();
+    emit('done', unreadable
+      ? `Everything else is sent. ${unreadable === 1 ? '1 photo' : `${unreadable} photos`} could not be read from this phone's storage: add ${unreadable === 1 ? 'it' : 'them'} again in a new entry.`
+      : 'Everything is sent.');
   } catch (err) {
-    if (err instanceof ServerNotReady) emit('not-ready', 'Saved on this phone. The SRCA server is not accepting field entries yet, so they will send later.');
+    if (err instanceof SignInNeeded) emit('error', `${err.message}. Entries are safe on this phone.`);
+    else if (err instanceof ServerNotReady) emit('not-ready', 'Saved on this phone. The SRCA server is not accepting field entries yet, so they will send later.');
     else if (err instanceof TypeError && /fetch|network|load failed/i.test(err.message)) {
       // fetch() reports a lost connection as a TypeError ("Failed to fetch", "network error").
       emit('offline', 'Connection dropped before the server confirmed. Checking again in a few seconds. Entries are safe on this phone.');
@@ -139,7 +153,7 @@ export function syncNow() {
 
 export function startAutoSync() {
   window.addEventListener('online', () => { dropRetries = 0; syncNow(); });
-  // Coming back to the app (e.g. after checking something in Chrome): check straight away.
+  // Coming back to the app (e.g. after switching to another app or browser tab): check straight away.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && navigator.onLine && Date.now() >= nextAutoSyncAt) syncNow();
   });

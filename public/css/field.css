@@ -16,6 +16,7 @@ body.field {
 .field-cta { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3.25rem; }
 .field-center { text-align: center; margin-top: -0.75rem; }
 .field-empty { color: var(--muted); }
+.field-hint { font-size: 0.875rem; color: var(--muted); text-align: center; margin: 0.5rem 0 0; }
 
 /* "3 waiting to sync" card on the home screen */
 .sync-card {

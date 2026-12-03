@@ -9,10 +9,20 @@
  * entries, caches the project list for offline use, and runs automatic sync (sync.js).
  */
 
-import { saveEntry, getEntry, replaceEntry, deleteEntry, listEntries, listPhotos, pendingSummary, getMeta, setMeta, requestPersistence, SENDING_MESSAGE } from './offline-db.js';
+import { saveEntry, getEntry, replaceEntry, deleteEntry, listEntries, listPhotos, pendingSummary, getMeta, setMeta, requestPersistence, SENDING_MESSAGE, photoBlob } from './offline-db.js';
 import { syncNow, startAutoSync } from './sync.js';
 import { getPosition } from './gps.js';
 import { shrinkPhoto } from './photo-uploader.js';
+
+// crypto.randomUUID needs Chrome 92+ / Safari 15.4+; older phones get the same format from random bytes.
+function newId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -129,11 +139,16 @@ async function initHome() {
   window.addEventListener('srca:sync', render);
   await render();
 
-  // Offer an install button when Chrome says the app can be installed.
+  // Offer an install button when Chrome says the app can be installed. Safari has no install
+  // prompt, so on an iPhone/iPad (not yet installed) explain Share → Add to Home Screen instead.
   let deferred;
   const btn = $('[data-install]');
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; btn.hidden = false; });
   btn.addEventListener('click', async () => { btn.hidden = true; deferred?.prompt(); deferred = null; });
+  const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installed = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  const hint = $('[data-install-ios]');
+  if (hint && iOS && !installed) hint.hidden = false;
 }
 
 // ---------- New entry / edit entry ----------
@@ -228,7 +243,7 @@ async function initNewEntry() {
       gpsBox.classList.add('is-ok');
     } else {
       gps = null;
-      gpsText.textContent = pos?.error === 'denied' ? 'Location is blocked. Allow it in Chrome settings to record GPS.' : 'No GPS fix yet. You can still save.';
+      gpsText.textContent = pos?.error === 'denied' ? 'Location is blocked. Allow location for this site in your browser settings (Chrome: site settings; iPhone: Settings → Privacy → Location Services → Safari Websites) to record GPS.' : 'No GPS fix yet. You can still save.';
       gpsBox.classList.add('is-warn');
       gpsRetry.hidden = false;
     }
@@ -241,7 +256,7 @@ async function initNewEntry() {
   function addPhotoItem({ upload_id: uploadId, blob, size, mime_type: mime, taken_at: takenAt, shows_people: showsPeople = true, consent = null }) {
     const li = tpl.content.firstElementChild.cloneNode(true);
     const photo = { upload_id: uploadId, blob, size, mime_type: mime || 'image/jpeg', taken_at: takenAt, el: li };
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob);  // blob comes from shrinkPhoto or photoBlob()
     $('img', li).src = url;
     $('img', li).alt = `Photo ${photos.length + 1}`;
     $('[data-photo-size]', li).textContent = formatSize(size);
@@ -260,10 +275,16 @@ async function initNewEntry() {
   }
   for (const input of $$('[data-photo-input]')) {
     input.addEventListener('change', async () => {
+      const problems = [];
       for (const file of input.files) {
-        const blob = await shrinkPhoto(file);
-        addPhotoItem({ upload_id: crypto.randomUUID(), blob, size: blob.size, taken_at: new Date(file.lastModified || Date.now()).toISOString() });
+        try {
+          const blob = await shrinkPhoto(file);
+          addPhotoItem({ upload_id: newId(), blob, size: blob.size, taken_at: new Date(file.lastModified || Date.now()).toISOString() });
+        } catch (err) {
+          problems.push([null, `${file.name || 'Photo'}: ${err.message}`]);
+        }
       }
+      if (problems.length) showErrors(problems);
       input.value = '';
     });
   }
@@ -304,7 +325,10 @@ async function initNewEntry() {
     form.story_title.value = editing.story_title || '';
     form.story_body.value = editing.story_body || '';
     fillConsent(storyConsent, editing.story_consent);
-    for (const p of await listPhotos(editUuid)) if (p.blob) addPhotoItem(p);
+    for (const p of await listPhotos(editUuid)) {
+      const blob = photoBlob(p);
+      if (blob) addPhotoItem({ ...p, blob });
+    }
     if (editing.lat != null) {
       gps = { lat: editing.lat, lng: editing.lng, accuracy: editing.gps_accuracy_m };
       gpsText.textContent = `Location kept from when it was recorded (±${editing.gps_accuracy_m ?? '?'} m)`;
@@ -365,7 +389,7 @@ async function initNewEntry() {
     const num = (name) => (form[name].value === '' ? null : Number(form[name].value));
     const timeNow = editing?.recorded_at ? new Date(editing.recorded_at).toTimeString().slice(0, 8) : new Date().toTimeString().slice(0, 8);
     const entry = {
-      client_uuid: editing ? editing.client_uuid : crypto.randomUUID(),
+      client_uuid: editing ? editing.client_uuid : newId(),
       entry_type: t,
       project_id: metrics ? null : Number(form.project_id.value),
       business_id: metrics ? Number(form.business_id.value) : null,

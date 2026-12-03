@@ -11,9 +11,13 @@
  *                               photo_ids: [upload_id], sync: 'waiting'|'sent'|'conflict',
  *                               sending (sent but not yet confirmed: locked from editing),
  *                               server_id, server_version, last_error, saved_at, label }
- *   photos   key upload_id    { upload_id, entry_uuid, blob, size, mime_type, taken_at,
+ *   photos   key upload_id    { upload_id, entry_uuid, data (ArrayBuffer), size, mime_type, taken_at,
  *                               shows_people, consent: {...} | null,
- *                               upload: 'waiting'|'uploading'|'done', bytes_sent }
+ *                               upload: 'waiting'|'uploading'|'done'|'unreadable', bytes_sent }
+ *            Photos are stored as plain bytes (ArrayBuffer), not as a Blob: iPhone Safari can lose
+ *            the file behind a Blob kept in IndexedDB, and the upload then fails with "Load failed"
+ *            before anything is sent. Records saved by older versions may still hold `blob`;
+ *            photoBlob() and photoBytes() read either kind.
  *   meta     key key          { key, value }  lookups, last sync time and message
  *
  * USED BY: public/js/field/app.js, public/js/field/sync.js
@@ -65,11 +69,38 @@ const req2p = (req) => new Promise((resolve, reject) => {
 
 export const SENDING_MESSAGE = 'This entry may already have reached the server. Wait until it shows as sent, then ask a reviewer for any change';
 
+// Turn each photo's Blob into plain bytes BEFORE opening the transaction: an IndexedDB
+// transaction closes as soon as it waits on anything else (like reading a Blob).
+async function toStoredPhotos(photos, entryUuid) {
+  return Promise.all(photos.map(async ({ blob, data, ...p }) => {
+    const bytes = data || (blob ? await blob.arrayBuffer() : null);
+    if (!bytes) throw new Error('A photo could not be read. Remove it and add it again');
+    return { ...p, data: bytes, size: bytes.byteLength, entry_uuid: entryUuid, upload: 'waiting', bytes_sent: 0 };
+  }));
+}
+
+/** The photo as a Blob, for showing it on screen. */
+export function photoBlob(photo) {
+  if (photo.data) return new Blob([photo.data], { type: photo.mime_type || 'image/jpeg' });
+  return photo.blob || null;
+}
+
+/** The photo's bytes for uploading. Throws PhotoUnreadable if the phone can no longer read it. */
+export class PhotoUnreadable extends Error {}
+export async function photoBytes(photo) {
+  try {
+    if (photo.data) return new Uint8Array(photo.data);
+    if (photo.blob) return new Uint8Array(await photo.blob.arrayBuffer());
+  } catch { /* fall through */ }
+  throw new PhotoUnreadable('A photo saved on this phone can no longer be read');
+}
+
 // Saves an entry and its photos together: either all of it is saved or none of it.
-export function saveEntry(entry, photos = []) {
+export async function saveEntry(entry, photos = []) {
+  const rows = await toStoredPhotos(photos, entry.client_uuid);
   return tx(['entries', 'photos'], 'readwrite', (entries, photoStore) => {
-    entries.put({ ...entry, photo_ids: photos.map((p) => p.upload_id), sync: 'waiting', saved_at: new Date().toISOString() });
-    photos.forEach((p) => photoStore.put({ ...p, entry_uuid: entry.client_uuid, upload: 'waiting', bytes_sent: 0 }));
+    entries.put({ ...entry, photo_ids: rows.map((p) => p.upload_id), sync: 'waiting', saved_at: new Date().toISOString() });
+    rows.forEach((p) => photoStore.put(p));
   });
 }
 
@@ -79,17 +110,18 @@ export function getEntry(clientUuid) {
 
 // Edit an entry that has not been sent yet: replaces its fields and its photo list together.
 // Refuses if sync already sent it in the meantime (then the change would be lost silently).
-export function replaceEntry(entry, photos = []) {
+export async function replaceEntry(entry, photos = []) {
+  const rows = await toStoredPhotos(photos, entry.client_uuid);
   return tx(['entries', 'photos'], 'readwrite', async (entries, photoStore) => {
     const current = await req2p(entries.get(entry.client_uuid));
     if (!current) throw new Error('This entry is no longer on the phone');
     if (current.sync !== 'waiting') throw new Error('This entry was already sent, so it can no longer be changed here');
     if (current.sending) throw new Error(SENDING_MESSAGE);
-    entries.put({ ...current, ...entry, photo_ids: photos.map((p) => p.upload_id), sync: 'waiting', needs_fix: false, last_error: null, edited_at: new Date().toISOString() });
-    const keep = new Set(photos.map((p) => p.upload_id));
+    entries.put({ ...current, ...entry, photo_ids: rows.map((p) => p.upload_id), sync: 'waiting', needs_fix: false, last_error: null, edited_at: new Date().toISOString() });
+    const keep = new Set(rows.map((p) => p.upload_id));
     const old = await req2p(photoStore.index('entry_uuid').getAllKeys(entry.client_uuid));
     old.filter((id) => !keep.has(id)).forEach((id) => photoStore.delete(id));
-    photos.forEach((p) => photoStore.put({ ...p, entry_uuid: entry.client_uuid, upload: 'waiting', bytes_sent: 0 }));
+    rows.forEach((p) => photoStore.put(p));
   });
 }
 
@@ -135,9 +167,14 @@ export async function pendingSummary() {
     listEntries(),
     tx(['photos'], 'readonly', (s) => req2p(s.getAll())),
   ]);
-  const photosLeft = photos.filter((p) => p.upload !== 'done');
+  const photosLeft = photos.filter((p) => p.upload !== 'done' && p.upload !== 'unreadable');
   const entriesLeft = entries.filter((e) => e.sync !== 'sent' || photosLeft.some((p) => p.entry_uuid === e.client_uuid));
-  return { entries: entriesLeft.length, photos: photosLeft.length, conflicts: entries.filter((e) => e.sync === 'conflict').length };
+  return {
+    entries: entriesLeft.length,
+    photos: photosLeft.length,
+    conflicts: entries.filter((e) => e.sync === 'conflict').length,
+    unreadable: photos.filter((p) => p.upload === 'unreadable').length,
+  };
 }
 
 export async function getMeta(key) {
@@ -149,7 +186,7 @@ export function setMeta(key, value) {
   return tx(['meta'], 'readwrite', (s) => { s.put({ key, value }); });
 }
 
-// Ask Android not to clear this app's storage when the phone runs low on space.
+// Ask the browser (Chrome or Safari) not to clear this app's storage when the phone runs low on space.
 export async function requestPersistence() {
   try {
     if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist();
