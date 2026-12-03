@@ -1,6 +1,35 @@
 <%#
   VIEW: views/staff/field/index.ejs
   PAGE: 8 — Offline Recording
-  PURPOSE: Field app home (PWA shell): online/offline indicator, sync status, new entry button.
-  DATA / LINKS: public/js/field/*, public/service-worker.js
+  PURPOSE: Field app home (PWA shell): online/offline indicator, sync status, new entry button,
+           recent entries saved on this phone.
+  DATA / LINKS: user; public/js/field/app.js fills [data-*] from IndexedDB; public/service-worker.js
 %>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/fieldHead') %>
+</head>
+<body class="app field" data-page="home">
+  <%- include('../../partials/fieldHeader') %>
+
+  <main id="main" class="field-content">
+    <p class="field-hello">Hi, <%= (user && user.name ? user.name : 'there').split(' ')[0] %></p>
+
+    <a href="/field/new" class="btn btn--primary btn--block field-cta">
+      <%- include('../../partials/icon', { name: 'plus' }) %> New entry
+    </a>
+
+    <a href="/field/queue" class="sync-card" data-sync-card>
+      <span class="sync-card__text" data-sync-summary>Checking this phone…</span>
+      <span class="sync-card__go" aria-hidden="true">›</span>
+    </a>
+
+    <h2>Recent entries</h2>
+    <ul class="entry-list" data-recent aria-live="polite"></ul>
+    <p class="field-empty" data-empty hidden>No entries on this phone yet. Tap <strong>New entry</strong> to record a visit.</p>
+
+    <button type="button" class="btn btn--outline btn--block" data-install hidden>Install SRCA Field on this phone</button>
+  </main>
+</body>
+</html>

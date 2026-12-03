@@ -1,6 +1,164 @@
 <%#
   VIEW: views/staff/field/new-entry.ejs
   PAGE: 8 — Offline Recording
-  PURPOSE: Entry form: project visit, people served, business metrics (employees, hours, monthly revenue), photos + consent, GPS, short note. Saves to phone first.
-  DATA / LINKS: public/js/field/offline-db.js, gps.js
+  PURPOSE: Record one entry: project visit, people served, or business metrics (employees, hours,
+           monthly revenue), with GPS, photos + consent for each person shown, and a short note.
+           Saving writes to the phone (IndexedDB) instantly, with or without a connection.
+  DATA / LINKS: projects/businesses come from /field/lookups.json (cached offline);
+                public/js/field/app.js handles the form; nothing is posted from here.
 %>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/fieldHead') %>
+</head>
+<body class="app field" data-page="new">
+  <%- include('../../partials/fieldHeader') %>
+
+  <main id="main" class="field-content">
+    <h1 data-form-title>New entry</h1>
+
+    <div class="error-summary" data-errors tabindex="-1" hidden>
+      <p class="error-summary__title">Fix these to save:</p>
+      <ul data-error-list></ul>
+    </div>
+
+    <form class="form-stack" data-entry-form novalidate>
+      <fieldset class="fieldset">
+        <legend class="field__label">What are you recording? <span class="field__required">*</span></legend>
+        <div class="choice-group" data-error-for="entry_type">
+          <label class="choice"><input type="radio" name="entry_type" value="visit" checked> Project visit</label>
+          <label class="choice"><input type="radio" name="entry_type" value="people_served"> People served</label>
+          <label class="choice"><input type="radio" name="entry_type" value="business_metrics"> Business results</label>
+          <label class="choice"><input type="radio" name="entry_type" value="story"> Story</label>
+        </div>
+      </fieldset>
+
+      <div class="field" data-show-for="visit people_served story">
+        <label class="field__label" for="project_id">Project <span class="field__required">*</span></label>
+        <select class="input" id="project_id" name="project_id" data-lookup="projects">
+          <option value="">Choose a project</option>
+        </select>
+      </div>
+
+      <div class="field" data-show-for="business_metrics" hidden>
+        <label class="field__label" for="business_id">Business <span class="field__required">*</span></label>
+        <select class="input" id="business_id" name="business_id" data-lookup="businesses">
+          <option value="">Choose a business</option>
+        </select>
+      </div>
+
+      <div class="form-row">
+        <div class="field">
+          <label class="field__label" for="date">Date <span class="field__required">*</span></label>
+          <input class="input" type="date" id="date" name="date" required>
+        </div>
+        <div class="field" data-show-for="business_metrics" hidden>
+          <label class="field__label" for="period_month">Month covered <span class="field__required">*</span></label>
+          <input class="input" type="month" id="period_month" name="period_month">
+        </div>
+      </div>
+
+      <div class="field" data-show-for="visit people_served">
+        <label class="field__label" for="people_served">People served <span class="field__required" data-required-for="people_served">*</span></label>
+        <input class="input" type="number" inputmode="numeric" min="0" step="1" id="people_served" name="people_served" placeholder="12">
+      </div>
+
+      <div class="form-row" data-show-for="business_metrics" hidden>
+        <div class="field">
+          <label class="field__label" for="employees">Employees <span class="field__required">*</span></label>
+          <input class="input" type="number" inputmode="numeric" min="0" step="1" id="employees" name="employees" placeholder="4">
+        </div>
+        <div class="field">
+          <label class="field__label" for="hours">Hours worked</label>
+          <input class="input" type="number" inputmode="decimal" min="0" step="0.5" id="hours" name="hours" placeholder="160">
+        </div>
+        <div class="field">
+          <label class="field__label" for="monthly_revenue">Revenue (SBD)</label>
+          <input class="input" type="number" inputmode="decimal" min="0" step="0.01" id="monthly_revenue" name="monthly_revenue" placeholder="3500">
+        </div>
+      </div>
+
+      <div class="form-stack" data-show-for="story" hidden>
+        <div class="field">
+          <label class="field__label" for="story_title">Story title <span class="field__required">*</span></label>
+          <input class="input" type="text" id="story_title" name="story_title" maxlength="200" placeholder="Clean water changes Mary's mornings">
+        </div>
+        <div class="field">
+          <label class="field__label" for="story_body">The story <span class="field__required">*</span></label>
+          <textarea class="input" id="story_body" name="story_body" rows="6" maxlength="5000" placeholder="What happened, in their words where possible."></textarea>
+        </div>
+        <fieldset class="fieldset consent consent--story" data-story-consent>
+          <legend class="field__label">Person in the story</legend>
+          <div class="field">
+            <label class="field__label" for="story_subject">Their name <span class="field__required">*</span></label>
+            <input class="input" type="text" id="story_subject" maxlength="200" data-subject-name>
+          </div>
+          <label class="check"><input type="checkbox" data-minor> Under 18</label>
+          <div class="field" data-guardian hidden>
+            <label class="field__label" for="story_guardian">Parent or guardian's name <span class="field__required">*</span></label>
+            <input class="input" type="text" id="story_guardian" maxlength="200" data-guardian-name>
+          </div>
+          <label class="check check--consent"><input type="checkbox" data-agreed> <span data-agreed-text>They agreed to SRCA sharing this story</span> <span class="field__required">*</span></label>
+        </fieldset>
+      </div>
+
+      <div class="gps-row" data-gps>
+        <%- include('../../partials/icon', { name: 'map-pin' }) %>
+        <span data-gps-text>Finding your location…</span>
+        <button type="button" class="link-button" data-gps-retry hidden>Try again</button>
+      </div>
+
+      <fieldset class="fieldset">
+        <legend class="field__label">Photos <span class="field__hint">(optional)</span></legend>
+        <div class="photo-buttons">
+          <label class="btn btn--outline">
+            <%- include('../../partials/icon', { name: 'camera' }) %> Take photo
+            <input type="file" accept="image/*" capture="environment" class="visually-hidden" data-photo-input>
+          </label>
+          <label class="btn btn--outline">
+            <%- include('../../partials/icon', { name: 'image' }) %> From phone
+            <input type="file" accept="image/*" multiple class="visually-hidden" data-photo-input>
+          </label>
+        </div>
+        <p class="field__hint">Photos are made smaller on this phone before they are sent.</p>
+        <ul class="photo-list" data-photo-list></ul>
+      </fieldset>
+
+      <div class="field">
+        <label class="field__label" for="note">Note</label>
+        <textarea class="input" id="note" name="note" rows="3" maxlength="2000" placeholder="Tank installed for a family of six."></textarea>
+      </div>
+
+      <button type="submit" class="btn btn--primary btn--block field-cta" data-save>Save</button>
+      <p class="field__hint field-center">Saves on this phone right away. Sends when you're online.</p>
+      <button type="button" class="btn btn--outline btn--block btn--danger-outline" data-delete hidden>Delete this entry</button>
+    </form>
+
+    <template data-photo-template>
+      <li class="photo-item">
+        <img class="photo-item__thumb" alt="">
+        <div class="photo-item__body">
+          <div class="photo-item__top">
+            <span class="photo-item__size" data-photo-size></span>
+            <button type="button" class="link-button" data-photo-remove>Remove</button>
+          </div>
+          <label class="check"><input type="checkbox" data-shows-people checked> Shows people</label>
+          <div class="consent" data-consent>
+            <div class="field">
+              <label class="field__label">Person's name <span class="field__required">*</span></label>
+              <input class="input" type="text" maxlength="200" data-subject-name>
+            </div>
+            <label class="check"><input type="checkbox" data-minor> Under 18</label>
+            <div class="field" data-guardian hidden>
+              <label class="field__label">Parent or guardian's name <span class="field__required">*</span></label>
+              <input class="input" type="text" maxlength="200" data-guardian-name>
+            </div>
+            <label class="check check--consent"><input type="checkbox" data-agreed> <span data-agreed-text>They agreed to SRCA sharing this photo</span> <span class="field__required">*</span></label>
+          </div>
+        </div>
+      </li>
+    </template>
+  </main>
+</body>
+</html>

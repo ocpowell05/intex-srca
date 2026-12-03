@@ -1,8 +1,17 @@
 {
-  "_comment": "Page 8 — PWA manifest so staff can install the field app on their phones. Fill in name, icons, start_url (/field), display: standalone.",
-  "name": "",
-  "short_name": "",
+  "name": "SRCA Field",
+  "short_name": "SRCA Field",
+  "description": "Record project visits, people served and business results, even with no signal.",
+  "id": "/field",
   "start_url": "/field",
+  "scope": "/field",
   "display": "standalone",
-  "icons": []
+  "orientation": "portrait",
+  "background_color": "#faf6ee",
+  "theme_color": "#0b5d63",
+  "icons": [
+    { "src": "/images/icons/field-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/images/icons/field-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/images/icons/field-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }
