@@ -81,6 +81,7 @@ function entryTitle(entry, lookups) {
 function entryStatus(entry, photos) {
   const photosLeft = photos.filter((p) => p.upload !== 'done').length;
   if (entry.sync === 'conflict') return { cls: 'status-pill--danger', text: 'Needs review' };
+  if (entry.needs_fix) return { cls: 'status-pill--danger', text: 'Needs fixing · Edit' };
   if (entry.sync === 'sent' && !photosLeft) return { cls: '', text: 'Sent' };
   if (entry.sync === 'sent') return { cls: 'status-pill--warning', text: `Sending ${photosLeft} photo${photosLeft === 1 ? '' : 's'}` };
   return { cls: 'status-pill--warning', text: 'Waiting · Edit' };
@@ -285,6 +286,7 @@ async function initNewEntry() {
       return;
     }
     $('[data-form-title]').textContent = 'Edit entry';
+    if (editing.needs_fix && editing.last_error) showErrors([[null, `The server could not save this entry: ${editing.last_error}. Fix it and save again.`]]);
     document.title = 'Edit entry · SRCA Field';
     form.querySelector(`input[name="entry_type"][value="${editing.entry_type}"]`).checked = true;
     if (editing.project_id) form.project_id.value = String(editing.project_id);

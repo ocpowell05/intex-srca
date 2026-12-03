@@ -81,7 +81,7 @@ export function replaceEntry(entry, photos = []) {
     const current = await req2p(entries.get(entry.client_uuid));
     if (!current) throw new Error('This entry is no longer on the phone');
     if (current.sync !== 'waiting') throw new Error('This entry was already sent, so it can no longer be changed here');
-    entries.put({ ...current, ...entry, photo_ids: photos.map((p) => p.upload_id), sync: 'waiting', edited_at: new Date().toISOString() });
+    entries.put({ ...current, ...entry, photo_ids: photos.map((p) => p.upload_id), sync: 'waiting', needs_fix: false, last_error: null, edited_at: new Date().toISOString() });
     const keep = new Set(photos.map((p) => p.upload_id));
     const old = await req2p(photoStore.index('entry_uuid').getAllKeys(entry.client_uuid));
     old.filter((id) => !keep.has(id)).forEach((id) => photoStore.delete(id));

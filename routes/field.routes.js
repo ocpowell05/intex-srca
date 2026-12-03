@@ -19,26 +19,17 @@
 const express = require('express');
 const field = require('../controllers/field.controller');
 const { CAN_EDIT } = require('../middleware/auth');
+const { devFieldUser } = require('../middleware/devFieldUser');
 
 const router = express.Router();
 
 // Recording field entries creates records, so it needs an editor or admin (viewers are read-only).
-// Dev-only stand-in for local testing without a database login: set FIELD_DEV_USER in .env
-// (e.g. FIELD_DEV_USER="Mere Tagini"). Ignored in production, where only real sessions get in.
-function fieldAccess(req, res, next) {
-  const devName = process.env.FIELD_DEV_USER;
-  if (process.env.NODE_ENV !== 'production' && devName && !req.session?.user) {
-    req.fieldUser = { id: null, name: devName, role: 'editor', dev: true };
-    res.locals.user = req.fieldUser;
-    return next();
-  }
-  return CAN_EDIT(req, res, () => {
-    req.fieldUser = req.session.user;
-    next();
-  });
-}
-
-router.use(fieldAccess);
+// For local testing without login + MFA, see middleware/devFieldUser.js (ignored in production).
+router.use(devFieldUser);
+router.use(CAN_EDIT, (req, res, next) => {
+  req.fieldUser = req.session.user;
+  next();
+});
 router.get('/', field.showApp);
 router.get('/new', field.showNewEntry);
 router.get('/queue', field.showQueue);

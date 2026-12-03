@@ -62,8 +62,12 @@ async function sendEntries(entries) {
     for (const r of results) {
       if (r.status === 'conflict') {
         await updateEntry(r.client_uuid, { sync: 'conflict', server_id: r.id, server_version: r.version, last_error: null });
+      } else if (r.status === 'rejected') {
+        // The server refused this one entry (e.g. a project that no longer exists). Keep it on the
+        // phone, stop retrying it, and let staff fix it from the list ("Needs fixing").
+        await updateEntry(r.client_uuid, { needs_fix: true, last_error: r.error || 'The server could not save this entry' });
       } else {
-        await updateEntry(r.client_uuid, { sync: 'sent', server_id: r.id, server_version: r.version, last_error: null });
+        await updateEntry(r.client_uuid, { sync: 'sent', server_id: r.id, server_version: r.version, last_error: null, needs_fix: false });
       }
     }
   }
@@ -90,7 +94,7 @@ async function run() {
   if (!navigator.onLine) return emit('offline', 'No connection. Entries are saved on this phone.');
   emit('syncing', 'Sending entries');
   try {
-    const waiting = (await listEntries()).filter((e) => e.sync === 'waiting');
+    const waiting = (await listEntries()).filter((e) => e.sync === 'waiting' && !e.needs_fix);
     if (waiting.length) await sendEntries(waiting);
     await sendPhotos(await listEntries());
     emit('done', 'Everything is sent.');
