@@ -9,7 +9,7 @@
  * entries, caches the project list for offline use, and runs automatic sync (sync.js).
  */
 
-import { saveEntry, getEntry, replaceEntry, deleteEntry, listEntries, listPhotos, pendingSummary, getMeta, setMeta, requestPersistence } from './offline-db.js';
+import { saveEntry, getEntry, replaceEntry, deleteEntry, listEntries, listPhotos, pendingSummary, getMeta, setMeta, requestPersistence, SENDING_MESSAGE } from './offline-db.js';
 import { syncNow, startAutoSync } from './sync.js';
 import { getPosition } from './gps.js';
 import { shrinkPhoto } from './photo-uploader.js';
@@ -84,6 +84,7 @@ function entryStatus(entry, photos) {
   if (entry.needs_fix) return { cls: 'status-pill--danger', text: 'Needs fixing · Edit' };
   if (entry.sync === 'sent' && !photosLeft) return { cls: '', text: 'Sent' };
   if (entry.sync === 'sent') return { cls: 'status-pill--warning', text: `Sending ${photosLeft} photo${photosLeft === 1 ? '' : 's'}` };
+  if (entry.sending) return { cls: 'status-pill--warning', text: 'Checking with server' };
   return { cls: 'status-pill--warning', text: 'Waiting · Edit' };
 }
 
@@ -105,7 +106,7 @@ async function renderEntryList(listEl, emptyEl, { limit, onlyUnsent }) {
       <span class="entry-row__detail">${escapeHtml(detail)}</span>${progress}</div>
       <span class="status-pill ${s.cls}">${escapeHtml(s.text)}</span>`;
     // Not sent yet → tap to fix or delete it.
-    return e.sync === 'waiting'
+    return e.sync === 'waiting' && !e.sending
       ? `<li><a class="entry-row entry-row--link" href="/field/new?edit=${encodeURIComponent(e.client_uuid)}" aria-label="Edit ${escapeHtml(entryTitle(e, lookups))}">${inner}</a></li>`
       : `<li class="entry-row">${inner}</li>`;
   }).join('');
@@ -282,6 +283,11 @@ async function initNewEntry() {
     }
     if (editing.sync !== 'waiting') {
       showErrors([[null, 'That entry was already sent, so it can no longer be changed here. Ask a reviewer to correct it.']]);
+      form.hidden = true;
+      return;
+    }
+    if (editing.sending) {
+      showErrors([[null, `${SENDING_MESSAGE}.`]]);
       form.hidden = true;
       return;
     }
