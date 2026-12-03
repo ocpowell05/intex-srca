@@ -3,6 +3,7 @@
   PAGE: 1–4 (public pages)
   PURPOSE: Public site header: logo + publicNav. Staff/admin pages use adminNav + adminTopbar instead,
            and the field app uses fieldHeader.
+  SCRIPTS: public/js/nav-menu.js (phone menu) and public/js/motion.js (sticky-header shadow, scroll reveal)
   DATA / LINKS: res.locals.user (set by middleware/auth.js attachUser) drives the nav links
                 locals.preview (staff previews of a draft, Page 6) adds partials/previewBanner above it
 %>
@@ -25,3 +26,4 @@
   </div>
 </header>
 <script src="/js/nav-menu.js" defer></script>
+<script src="/js/motion.js" defer></script>

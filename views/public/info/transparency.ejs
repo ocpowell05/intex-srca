@@ -1,8 +1,9 @@
 <%#
   VIEW: views/public/info/transparency.ejs
   PAGE: 3 — Transparency
-  PURPOSE: Our businesses (what each does, people employed, start date, progress toward self-sustaining)
-           and accountability (where the money goes, annual reports, governance documents).
+  PURPOSE: Our businesses (what each does, people employed, start date, progress toward self-sustaining),
+           accountability (where the money goes, annual reports, governance documents) and a closing
+           "Get Involved" invitation, like the home and About pages.
   DATA / LINKS: controllers/info.controller.js. Businesses: published rows + figures from approved field reports
                 (Page 10): employees and selfSustainingPct are null until an approved report gives them, and
                 figuresAsOf is the date of the latest one. Spending, reports and documents are still sample data.
@@ -30,6 +31,7 @@
           <a href="#accountability" class="btn btn--ghost-light">Accountability</a>
         </div>
       </div>
+      <%- include('../../partials/wave', { place: 'bottom' }) %>
     </section>
 
     <section id="businesses" class="section container" aria-labelledby="businesses-heading">
@@ -68,7 +70,7 @@
               </div>
               <% if (b.selfSustainingPct != null) { const bar = Math.min(b.selfSustainingPct, 100); %>
                 <div class="progress" role="progressbar" aria-labelledby="<%= progressId %>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= bar %>" aria-valuetext="<%= b.selfSustainingPct %>%">
-                  <div class="progress__bar" style="width: <%= bar %>%"></div>
+                  <div class="progress__bar" data-animate style="width: <%= bar %>%"></div>
                 </div>
               <% } %>
               <% if (b.figuresAsOf) { %><p class="business-card__asof">Figures as of <%= b.figuresAsOf %>, <%= content.card.asof %></p><% } %>
@@ -130,6 +132,15 @@
             </div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section class="section container">
+      <div class="cta">
+        <%- include('../../partials/ctaSun') %>
+        <h2 class="section-title"><%= content.cta.title %></h2>
+        <p class="cta__body"><%= content.cta.body %></p>
+        <a href="/get-involved" class="btn btn--accent">Get Involved</a>
       </div>
     </section>
   </main>

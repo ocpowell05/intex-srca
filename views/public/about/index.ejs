@@ -25,6 +25,7 @@
         <h1 class="page-hero__title"><%= content.hero.title %></h1>
         <p class="page-hero__lead"><%= content.hero.lead %></p>
       </div>
+      <%- include('../../partials/wave', { place: 'bottom' }) %>
     </section>
 
     <section class="section container" aria-labelledby="founders-heading">
@@ -104,6 +105,7 @@
 
     <section class="section container">
       <div class="cta">
+        <%- include('../../partials/ctaSun') %>
         <h2 class="section-title"><%= content.cta.title %></h2>
         <p class="cta__body"><%= content.cta.body %></p>
         <a href="/get-involved" class="btn btn--accent">Get Involved</a>

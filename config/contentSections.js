@@ -334,7 +334,7 @@ const PAGES = {
   transparency: {
     label: 'Transparency page',
     path: '/transparency',
-    summary: 'The top of the page and the words around the business profiles. Each business is edited under Business profiles.',
+    summary: 'The top of the page, the words around the business profiles and the closing invitation. Each business is edited under Business profiles.',
     sections: [
       {
         key: 'hero',
@@ -368,6 +368,15 @@ const PAGES = {
           { key: 'not_reported', label: 'When no employee figure has been reported', type: 'line', maxLength: 40, default: 'Not reported yet' },
           { key: 'no_figures', label: 'When no progress figure has been reported', type: 'line', maxLength: 40, default: 'No figures yet' },
           { key: 'asof', label: 'Note after the date of the figures', type: 'line', maxLength: 100, default: 'from approved field reports.' },
+        ],
+      },
+      {
+        key: 'cta',
+        label: 'Closing invitation',
+        hint: 'The box at the bottom of the page. The "Get Involved" button stays the same.',
+        fields: [
+          { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'Your support goes further here.' },
+          { key: 'body', label: 'Paragraph', type: 'text', maxLength: 300, rows: 3, default: "Give, volunteer, partner or sponsor a project. Tell us how you'd like to help and our team will reach out." },
         ],
       },
     ],

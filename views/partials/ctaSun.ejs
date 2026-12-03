@@ -1,0 +1,15 @@
+<%#
+  PARTIAL: ctaSun
+  PAGE: Home and About (the .cta band)
+  PURPOSE: The logo's sun rising over a horizon, in the corner of the call to action. Decorative only.
+           public/js/motion.js lets it rise once when the band scrolls into view; otherwise it just sits there.
+  Usage:  include('ctaSun')  as the first child of .cta
+%>
+<svg class="cta__sun" viewBox="0 0 200 110" aria-hidden="true" focusable="false">
+  <circle cx="100" cy="110" r="44" fill="currentColor"/>
+  <g stroke="currentColor" stroke-width="7" stroke-linecap="round">
+    <% for (let deg = 15; deg <= 165; deg += 25) { const r = deg * Math.PI / 180; %>
+      <line x1="<%= (100 + 58 * Math.cos(r)).toFixed(1) %>" y1="<%= (110 - 58 * Math.sin(r)).toFixed(1) %>" x2="<%= (100 + 84 * Math.cos(r)).toFixed(1) %>" y2="<%= (110 - 84 * Math.sin(r)).toFixed(1) %>"/>
+    <% } %>
+  </g>
+</svg>
