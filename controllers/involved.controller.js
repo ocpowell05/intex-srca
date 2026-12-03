@@ -34,20 +34,20 @@ const { PILLARS, CONTACT_TYPES, INTERESTS } = require('../config/constants');
 const NEEDS = [
   {
     pillar: 'education',
-    title: 'School costs keep children home',
-    body: "Families without a steady income often can't cover tuition, uniforms or books, so children fall behind or leave school.",
+    title: 'Keeping children in school',
+    body: 'We pay tuition and provide uniforms and books, so children from families without a steady income can keep learning from nursery through Form 7.',
     helps: ["Sponsor a student's tuition", 'Fund uniforms, books and supplies', 'Mentor a student'],
   },
   {
     pillar: 'basic_needs',
-    title: 'Unsafe homes and water',
-    body: 'Widows, elderly people and single parents often live in homes that need repair, and many rural families lack safe drinking water and sanitation.',
+    title: 'Safe homes and clean water',
+    body: 'We repair homes for widows, elderly people and single parents, and install water tanks and washing sinks so families have safe water close to home.',
     helps: ['Fund a water tank or washing sink', 'Support a home repair for a vulnerable family', 'Give to emergency relief after disasters'],
   },
   {
     pillar: 'jobs',
-    title: 'A path to self-reliance',
-    body: 'Steady work is hard to find, and families want to provide for themselves rather than depend on aid.',
+    title: 'Paid work that lasts',
+    body: 'Our projects hire local workers, so families earn a steady income and build skills to provide for themselves.',
     helps: ['Fund paid work on SRCA projects', 'Share your skills or training', 'Help build long-term funding'],
   },
 ];
