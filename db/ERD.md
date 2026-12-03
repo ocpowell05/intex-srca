@@ -1338,8 +1338,9 @@ CONTEXT
 - Its database is Amazon RDS for PostgreSQL 17. The app connects as the database user "srca_app", reads
   DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME from its environment, and in production ALWAYS uses TLS,
   verifying the server certificate against Amazon's RDS global CA bundle.
-- Every deploy runs `npx knex migrate:latest --env production` on one instance (leader_only). Migrations
-  own the schema. Do NOT run SQL, create or alter tables, or create database users yourself.
+- Every deploy runs `npx knex migrate:latest --env production` on one instance (leader_only), logged in as
+  "srca_migrator" (db/scripts/migrate-as-migrator.sh), which owns every table. "srca_app" can only
+  SELECT/INSERT/UPDATE/DELETE rows, so app code must never create or alter tables. Migrations own the schema. Do NOT run SQL, create or alter tables, or create database users yourself.
 - Only SRCA staff and admins log in (password + authenticator-app MFA checked by the app). Do NOT set up
   Cognito. Sessions are stored in the database too (table user_sessions).
 
