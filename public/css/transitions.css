@@ -1,0 +1,12 @@
+/* FILE: public/css/transitions.css
+ * PURPOSE: Smooth crossfade between public pages (cross-document view transitions; Chrome, Edge,
+ *          Safari 18.2+; other browsers ignore it). Kept out of styles.css because both pages of a
+ *          navigation must opt in, and staff pages (/admin, /staff, /field, /account) should stay instant.
+ * USED BY: views/partials/head.ejs, only on public paths.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.25s; }
+  /* The sticky header stays put while the page under it changes. */
+  .site-header { view-transition-name: site-header; }
+}

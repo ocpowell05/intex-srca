@@ -29,7 +29,9 @@
           <a href="/get-involved" class="btn btn--accent">Get Involved</a>
           <a href="#projects" class="btn btn--ghost-light">See our projects</a>
         </div>
+        <p class="trust-badge"><%- include('../../partials/icon', { name: 'shield-check', cls: 'icon--sm' }) %>Registered charitable trust, CT 134 of 2026</p>
       </div>
+      <%- include('../../partials/wave', { place: 'bottom' }) %>
     </section>
 
     <section class="section container" aria-labelledby="about-heading">
@@ -58,7 +60,8 @@
             <% impact.forEach((n) => { %>
               <div class="impact__item">
                 <dt class="impact__label"><%= n.label %></dt>
-                <dd class="impact__value"><%= n.value %></dd>
+                <%# The animated copy (public/js/motion.js counts it up) is hidden from screen readers; they read the exact value. %>
+                <dd class="impact__value"><span class="visually-hidden"><%= n.value %></span><span class="impact__count" aria-hidden="true"><%= n.value %></span></dd>
                 <dd class="impact__asof">As of <%= n.asOf %></dd>
               </div>
             <% }) %>
@@ -126,7 +129,9 @@
           <% stories.forEach((story, i) => { const photo = story.photos[0]; const pillar = pillarByKey[story.pillar_key]; %>
             <li class="story<%= i === 0 ? ' story--lead' : '' %><%= photo ? '' : ' story--no-photo' %><%= pillar ? ' pillar-' + pillar.key : '' %>">
               <% if (photo) { %>
-                <img class="story__photo" src="/stories/photos/<%= photo.id %>" alt="<%= photo.alt_text || photo.caption || '' %>" loading="lazy">
+                <div class="story__media">
+                  <img class="story__photo" src="/stories/photos/<%= photo.id %>" alt="<%= photo.alt_text || photo.caption || '' %>" loading="lazy">
+                </div>
               <% } %>
               <div class="story__text">
                 <% if (pillar) { %><span class="pillar-label"><span class="dot"></span><%= pillar.label %></span><% } %>
@@ -145,6 +150,7 @@
 
     <section class="section container">
       <div class="cta">
+        <%- include('../../partials/ctaSun') %>
         <h2 class="section-title"><%= content.cta.title %></h2>
         <p class="cta__body"><%= content.cta.body %></p>
         <a href="/get-involved" class="btn btn--accent">Get Involved</a>

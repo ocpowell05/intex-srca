@@ -1,0 +1,12 @@
+<%#
+  PARTIAL: wave
+  PAGE: 2–4 and About (public pages)
+  PURPOSE: Decorative ocean-wave divider (two layered curves). Purely visual: aria-hidden, no motion.
+  Usage:  include('wave', { place: 'bottom' })  inside a .hero / .page-hero: the page color rises into its foot
+          include('wave', { place: 'footer' })  first child of the footer: the footer color rises above it
+  The parent must be position: relative (styles.css section 8). Color comes from CSS (currentColor).
+%>
+<svg class="wave wave--<%= locals.place || 'bottom' %>" viewBox="0 0 1440 80" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+  <path class="wave__back" fill="currentColor" d="M0 34C260 6 520 66 780 38S1240 46 1440 22V80H0Z"/>
+  <path fill="currentColor" d="M0 52C240 82 480 18 720 42S1200 26 1440 48V80H0Z"/>
+</svg>

@@ -1,7 +1,7 @@
 <%#
   VIEW: views/partials/head.ejs
   PAGE: All
-  PURPOSE: <head> contents: meta, title, CSS, manifest link (for field PWA).
+  PURPOSE: <head> contents: meta, title, CSS (plus public/css/transitions.css on public paths), manifest link (for field PWA).
   DATA / LINKS: Included by every view
 %>
 <meta charset="utf-8">
@@ -14,3 +14,5 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,600&family=Public+Sans:wght@400;500;600;700&display=swap">
 <link rel="icon" type="image/png" href="/images/srca-mark.png">
 <link rel="stylesheet" href="/css/styles.css">
+<%# Page-to-page crossfade on public pages only; staff tools stay instant. %>
+<% if (!/^\/(admin|staff|field|account)(\/|$)/.test(locals.currentPath || '')) { %><link rel="stylesheet" href="/css/transitions.css"><% } %>
