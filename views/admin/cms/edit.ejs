@@ -36,7 +36,7 @@ const errorFields = Object.keys(errors);
           <div>
             <p class="eyebrow">Site content</p>
             <h1 class="page-header__title"><%= page.label %></h1>
-            <p class="page-header__subtitle">Change the words only. The layout, photos and buttons stay the same. Plain text: line breaks and formatting aren&rsquo;t kept.</p>
+            <p class="page-header__subtitle">Change the words<%= page.sections.some((s) => s.fields.some((f) => f.type === 'toggle')) ? ' and what is shown' : ' only' %>. The layout, photos and buttons stay the same. Plain text: line breaks and formatting aren&rsquo;t kept.</p>
           </div>
           <div class="page-header__actions">
             <a href="/admin/content/<%= pageKey %>/versions" class="btn btn--outline btn--sm"><%- icon('clock') %>History</a>
@@ -93,6 +93,12 @@ const errorFields = Object.keys(errors);
                 <legend class="field__label cms-section__title"><%= s.label %></legend>
                 <p class="field__hint"><%= s.hint %></p>
                 <% s.fields.forEach((f) => { const name = inputName(s, f); %>
+                  <% if (f.type === 'toggle') { %>
+                    <label class="checkbox cms-toggle">
+                      <input type="checkbox" id="<%= name %>" name="<%= name %>" value="yes"<% if (values[s.key][f.key] === 'yes') { %> checked<% } %>>
+                      <span><%= f.label %></span>
+                    </label>
+                    <% return; } %>
                   <%- include('../../partials/formField', { field: {
                     name,
                     label: f.label,

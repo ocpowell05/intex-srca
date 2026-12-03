@@ -13,17 +13,41 @@
  *           the database is unavailable or a field is missing (e.g. a field added after a version was
  *           saved), so a page always has something to show.
  *
- * FIELD TYPES (both plain text; whitespace and line breaks collapse to single spaces, and views print
- *              them with <%= %>, so typed HTML shows as text):
+ * FIELD TYPES (line and text are plain text; whitespace and line breaks collapse to single spaces, and
+ *              views print them with <%= %>, so typed HTML shows as text):
  *   line   one-line input
  *   text   a few sentences, shown as one paragraph (textarea in the form)
+ *   toggle a checkbox, stored as 'yes' or 'no' (default is one of those). Never empty, no length limit.
  *
  * ADDING A FIELD: add it here with a default, use content.<section>.<field> in the view.
+ *
+ * RESULTS ('results'): which impact numbers the home page shows, and their words. The numbers themselves
+ *          always come from headline_results (approved field reports, Page 10) and can't be typed in here.
+ *          Each metric has a section 'metric_<key>' { show, label }, where <key> is a metric key in
+ *          services/resultsCalculator.service.js METRICS (see METRIC_SECTIONS below).
  * ADDING A PAGE: add it here, then give controllers/cms.controller.js a preview renderer for it.
  *
  * USED BY: services/versioning.service.js, controllers/cms.controller.js, the public controllers,
  *          db/seeds/08_site_content.js
  */
+
+// Impact numbers on the home page: one section per organization-wide metric (resultsCalculator METRICS),
+// in the order the strip shows them. what: how the number is counted, shown to staff as a hint.
+const METRIC_SECTIONS = [
+  { key: 'people_served', label: 'People served', what: 'The total of "people served" on every approved report.' },
+  { key: 'site_visits', label: 'Site visits', what: 'The number of approved site visit reports.' },
+  { key: 'businesses_supported', label: 'Businesses supported', what: 'Businesses with at least one approved report.' },
+  { key: 'jobs_created', label: 'Jobs at supported businesses', what: 'Employees at each supported business, from its latest approved monthly figures, added together.' },
+  { key: 'revenue_generated', label: 'Revenue generated', what: 'Monthly revenue of supported businesses, added up. Shown in SBD.' },
+].map((m) => ({
+  key: `metric_${m.key}`,
+  label: `Number: ${m.label}`,
+  hint: `${m.what} The number itself can't be changed here. Even when ticked, it stays hidden while it's zero.`,
+  fields: [
+    { key: 'show', label: 'Show this number on the home page', type: 'toggle', default: 'yes' },
+    { key: 'label', label: 'Label above the number', type: 'line', maxLength: 50, default: m.label },
+  ],
+}));
 
 const PAGES = {
   home: {
@@ -290,6 +314,24 @@ const PAGES = {
       },
     ],
   },
+
+  results: {
+    label: 'Impact numbers',
+    path: '/',
+    summary: 'The words around the impact numbers on the home page. The numbers come only from approved field reports.',
+    sections: [
+      {
+        key: 'strip',
+        label: 'Impact strip',
+        hint: 'The band of numbers below "Who we are" on the home page. It only appears once approved field reports have given a number above zero.',
+        fields: [
+          { key: 'heading', label: 'Heading', type: 'line', maxLength: 60, default: 'Our impact so far' },
+          { key: 'note', label: 'Note under the numbers', type: 'text', maxLength: 200, rows: 2, default: 'Counted only from field reports our staff have checked and approved.' },
+        ],
+      },
+      ...METRIC_SECTIONS,
+    ],
+  },
 };
 
 const pageKeys = Object.keys(PAGES);
@@ -330,6 +372,7 @@ function withDefaults(pageKey, body) {
 }
 
 // Reads a submitted form into { values (body shape), errors { inputName: message } }.
+// A toggle is 'yes' when its checkbox was ticked (browsers send nothing for an unticked box).
 function readForm(pageKey, formBody) {
   const values = {};
   const errors = {};
@@ -337,6 +380,10 @@ function readForm(pageKey, formBody) {
     values[s.key] = {};
     for (const f of s.fields) {
       const name = inputName(s, f);
+      if (f.type === 'toggle') {
+        values[s.key][f.key] = formBody?.[name] === 'yes' ? 'yes' : 'no';
+        continue;
+      }
       const text = cleanText(formBody?.[name]);
       values[s.key][f.key] = text;
       if (!text) errors[name] = 'This can’t be empty.';
@@ -352,7 +399,12 @@ function changedFields(pageKey, before, after) {
   const b = withDefaults(pageKey, after);
   const out = [];
   for (const s of getPage(pageKey).sections) {
-    for (const f of s.fields) if (a[s.key][f.key] !== b[s.key][f.key]) out.push(`${s.label}: ${f.label}`);
+    for (const f of s.fields) {
+      if (a[s.key][f.key] === b[s.key][f.key]) continue;
+      // A toggle says which way it went, e.g. "Number: Site visits: hidden".
+      if (f.type === 'toggle') out.push(`${s.label}: ${b[s.key][f.key] === 'yes' ? 'shown' : 'hidden'}`);
+      else out.push(`${s.label}: ${f.label}`);
+    }
   }
   return out;
 }

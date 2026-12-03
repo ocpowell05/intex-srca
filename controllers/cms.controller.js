@@ -9,12 +9,13 @@
  *   publish                  makes the latest version live (editor+)
  *   showVersions, restore    history; restoring copies an old version into a new draft (editor+)
  *
- * Built so far: page text (config/contentSections.js) for the Home, About and Get Involved pages.
+ * Built so far: page text (config/contentSections.js) for the Home, About and Get Involved pages, and
+ * the words around the impact numbers ('results'; the numbers themselves come only from Page 10).
  * Still to build: business profiles, result labels, stories (see db/ERD.md "How CMS editing works").
  *
  * MODELS: content        SERVICES: versioning
  * VIEWS: views/admin/cms/{list,edit,versions}.ejs; previews render the public view with `preview` set
- * PUBLISHES TO: Page 2 (home), About, Page 4 (get involved)
+ * PUBLISHES TO: Page 2 (home, incl. impact numbers), About, Page 4 (get involved)
  */
 
 const Content = require('../models/content.model');
@@ -22,6 +23,7 @@ const versioning = require('../services/versioning.service');
 const sections = require('../config/contentSections');
 const fmt = require('../services/formatters');
 const { renderHome } = require('./home.controller');
+const { getPublishedPage } = versioning;
 const { renderAbout } = require('./about.controller');
 const { renderInvolved } = require('./involved.controller');
 
@@ -33,6 +35,8 @@ const PREVIEW_RENDERERS = {
   home: renderHome,
   about: renderAbout,
   involved: renderInvolved,
+  // Impact numbers appear on the home page: the published home text with the draft's labels.
+  results: async (req, res, { content, preview }) => renderHome(req, res, { content: await getPublishedPage('home'), results: content, preview }),
 };
 
 const notFound = (res) => res.status(404).render('errors/404', { title: `Page not found | ${SITE}` });
