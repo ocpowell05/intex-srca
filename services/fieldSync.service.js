@@ -14,21 +14,19 @@
  *     • entry_type 'story'           → saved as an unpublished story + its consent (stories,
  *                                       consents, consent_audit); idempotent by slug field-<uuid>
  *
- *   Photo uploads: photoStatus / startPhoto / appendPhotoChunk. Pieces are appended to
- *   uploads/field/partial/<upload_id>.part; when every byte has arrived the real file type is
- *   checked (JPEG/PNG/WebP from its first bytes) and the file moves to uploads/field/YYYY/MM/.
- *   photos.file_path stays relative to uploads/ like every other photo (services/photoFile.service.js).
+ *   Photo uploads: photoStatus / appendPhotoChunk. Each piece is stored on its own as
+ *   field/partial/<upload_id>/<start offset> (services/storage.service.js: S3 in production), so a
+ *   resumed upload works even if its pieces reach different servers. When every byte has arrived the
+ *   pieces are joined, the real file type is checked (JPEG/PNG/WebP from its first bytes) and the photo
+ *   is saved as field/YYYY/MM/<upload_id>.<ext>; the pieces are then deleted.
  *
  * Every consent created here writes a consent_audit row ('created'), like models/consent.model.js.
  */
 
-const fs = require('fs');
-const path = require('path');
 const db = require('../config/db');
+const storage = require('./storage.service');
 const { snapshot } = require('./conflict.service');
 
-const UPLOADS_DIR = path.resolve(__dirname, '..', 'uploads');
-const PARTIAL_DIR = path.join(UPLOADS_DIR, 'field', 'partial');
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ENTRY_TYPES = ['visit', 'people_served', 'business_metrics'];
@@ -217,7 +215,8 @@ async function saveEntryOnce(e, user) {
 
 // ---------- photos ----------
 
-const partPath = (uploadId) => path.join(PARTIAL_DIR, `${uploadId}.part`);
+const partsFolder = (uploadId) => `field/partial/${uploadId}/`;
+const partKey = (uploadId, start) => `${partsFolder(uploadId)}${String(start).padStart(9, '0')}`;
 
 const SIGNATURES = [
   { mime: 'image/jpeg', ext: 'jpg', test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
@@ -257,7 +256,7 @@ async function appendPhotoChunk(p, user) {
       const showsPeople = meta.shows_people !== false;
       const consent = showsPeople ? cleanConsent(meta.consent, 'Photo') : null;
       [row] = await trx('photos').insert({
-        file_path: `field/partial/${p.uploadId}.part`,
+        file_path: `field/partial/${p.uploadId}`,
         mime_type: 'application/octet-stream',
         shows_people: showsPeople,
         field_entry_id: entry.id,
@@ -274,8 +273,7 @@ async function appendPhotoChunk(p, user) {
         const c = await insertConsent(trx, consent, user.id, { type: 'photo', id: row.id });
         await trx('photos').where({ id: row.id }).update({ consent_id: c.id });
       }
-      await fs.promises.mkdir(PARTIAL_DIR, { recursive: true });
-      await fs.promises.rm(partPath(p.uploadId), { force: true });
+      await storage.remove(await storage.list(partsFolder(p.uploadId))); // left over from an earlier try
     }
 
     if (row.upload_status === 'complete') return { received: row.bytes_expected, complete: true };
@@ -284,31 +282,36 @@ async function appendPhotoChunk(p, user) {
     // A piece the server already has, or one that skips ahead: tell the phone where to continue.
     if (p.start !== row.bytes_received) return { received: row.bytes_received, complete: false };
 
-    await fs.promises.appendFile(partPath(p.uploadId), p.bytes);
+    await storage.putBuffer(partKey(p.uploadId, p.start), p.bytes);
     const received = row.bytes_received + p.bytes.length;
     if (received < row.bytes_expected) {
       await trx('photos').where({ id: row.id }).update({ bytes_received: received });
       return { received, complete: false };
     }
 
-    // Every byte is here: check the real file type, then move it into place.
-    const fd = await fs.promises.open(partPath(p.uploadId), 'r');
-    const head = Buffer.alloc(16);
-    try { await fd.read(head, 0, 16, 0); } finally { await fd.close(); }
-    const type = SIGNATURES.find((s) => s.test(head));
+    // Every byte is here: join the pieces, check the real file type, then save the photo.
+    const keys = await storage.list(partsFolder(p.uploadId));
+    const pieces = await Promise.all(keys.map((k) => storage.getBuffer(k)));
+    const whole = Buffer.concat(pieces.filter(Boolean));
+    if (whole.length !== received) {
+      // A piece went missing: start this photo again from 0.
+      await storage.remove(keys);
+      await trx('photos').where({ id: row.id }).update({ bytes_received: 0 });
+      return { received: 0, complete: false };
+    }
+    const type = SIGNATURES.find((s) => s.test(whole.subarray(0, 16)));
     if (!type) {
-      await fs.promises.rm(partPath(p.uploadId), { force: true });
+      await storage.remove(keys);
       await trx('photos').where({ id: row.id }).update({ bytes_received: received, upload_status: 'failed' });
       throw new SyncError('That file is not a JPEG, PNG or WebP photo', 422);
     }
     const now = new Date();
-    const folder = path.join('field', String(now.getUTCFullYear()), String(now.getUTCMonth() + 1).padStart(2, '0'));
-    await fs.promises.mkdir(path.join(UPLOADS_DIR, folder), { recursive: true });
-    const filePath = path.join(folder, `${p.uploadId}.${type.ext}`).split(path.sep).join('/');
-    await fs.promises.rename(partPath(p.uploadId), path.join(UPLOADS_DIR, filePath));
+    const filePath = `field/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}/${p.uploadId}.${type.ext}`;
+    await storage.putBuffer(filePath, whole, type.mime);
     await trx('photos').where({ id: row.id }).update({
       file_path: filePath, mime_type: type.mime, size_bytes: received, bytes_received: received, upload_status: 'complete',
     });
+    storage.remove(keys); // pieces no longer needed
     return { received, complete: true };
   });
 }

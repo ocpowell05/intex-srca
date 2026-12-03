@@ -1244,7 +1244,7 @@ Which approved entries make up each number. Powers the Page 10 drill-down.
 
 - **Rate limits:** express-rate-limit's in-memory store. Each AWS instance counts separately, so a shared store would be needed if that becomes a problem.
 - **Unsynced field entries:** stay in the phone's IndexedDB (`public/js/field/offline-db.js`) until they reach `/api/sync`.
-- **Uploaded files** live outside the database. Today they go to `uploads/` on the Beanstalk instance's disk, which is lost on redeploy and not shared between instances. Moving to S3 later only changes what goes in the `file_path` columns, not the schema.
+- **Uploaded files** live outside the database, in the private S3 bucket named by `PHOTO_BUCKET` (services/storage.service.js), so they survive deploys and are shared by every server. `file_path` columns hold the S3 key (e.g. `field/2026/12/<uuid>.jpg`). Without `PHOTO_BUCKET` (a laptop) the same keys are files under `uploads/`.
 
 ---
 
