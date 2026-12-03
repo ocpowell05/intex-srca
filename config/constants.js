@@ -109,7 +109,37 @@ const FIELD_ENTRY_STATUSES = [
   { value: 'conflict', label: 'Conflict' },
 ];
 
+// Photo & story consent (consents table, Page 7). Values match the CHECKs in
+// db/migrations/20261202000004_create_consent_and_media_tables.js.
+const CONSENT_RELATIONSHIPS = [
+  { value: 'self', label: 'The person in the photo' },
+  { value: 'parent', label: 'Parent' },
+  { value: 'guardian', label: 'Legal guardian' },
+  { value: 'other', label: 'Someone else' },
+];
+const CONSENT_METHODS = [
+  { value: 'written_form', label: 'Signed form' },
+  { value: 'verbal', label: 'Spoken (verbal)' },
+  { value: 'digital', label: 'Online or by message' },
+];
+const CONSENT_SCOPES = [
+  { value: 'all', label: 'Everywhere (website, social media and print)' },
+  { value: 'website', label: 'Website only' },
+  { value: 'social', label: 'Social media only' },
+  { value: 'print', label: 'Print only' },
+];
+// Where a photo stands for use on the public website (models/consent.model.js statusOf).
+const PHOTO_CONSENT_STATUSES = [
+  { value: 'missing', label: 'Needs consent', usable: false },
+  { value: 'guardian_needed', label: 'Child: needs parent consent', usable: false },
+  { value: 'not_for_website', label: 'Consent doesn’t cover the website', usable: false },
+  { value: 'withdrawn', label: 'Consent withdrawn', usable: false },
+  { value: 'ok', label: 'Consent on file', usable: true },
+  { value: 'no_people', label: 'No people shown', usable: true },
+];
+
 module.exports = {
   PILLARS, CONTACT_TYPES, CONTACT_STATUSES, INTERESTS, ROLES, DONATION_KINDS, STALE_AFTER_BUSINESS_DAYS, TIME_ZONE,
   PROVINCES, PROJECT_STATUSES, FIELD_ENTRY_TYPES, FIELD_ENTRY_STATUSES,
+  CONSENT_RELATIONSHIPS, CONSENT_METHODS, CONSENT_SCOPES, PHOTO_CONSENT_STATUSES,
 };

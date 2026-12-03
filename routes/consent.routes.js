@@ -1,19 +1,55 @@
 /**
  * FILE: routes/consent.routes.js — PAGE 7: Story & Photo Consent
- * ACCESS: staff (limited) | admin (full)
+ * ACCESS: viewer (read only) | editor (record, update, withdraw consent; photo details) | admin (+ reinstate, delete)
  *
- * ROUTES (staff + admin):
- *   GET  /admin/consent                 → all stories/photos with consent status
- *                                         (filter: missing consent, child w/o guardian, withdrawn)
- *   GET  /admin/consent/:itemType/:id   → consent detail: who gave consent, when, guardian (if minor)
- *   POST /admin/consent/:itemType/:id   → record/update consent (upload signed form)
- *   POST /admin/consent/:itemType/:id/withdraw → withdraw item → immediately hidden from public site
+ * ROUTES (any staff role):
+ *   GET  /admin/consent                                → photo library with consent status
+ *                                                        (?status=missing|guardian_needed|not_for_website|withdrawn|ok|no_people, ?project=id)
+ *   GET  /admin/consent/photos/:id                     → photo, details, consent, other photos it covers, change log
+ *   GET  /admin/consent/photos/:id/file                → the image (staff only)
+ *   GET  /admin/consent/forms/:consentId               → the signed consent form (staff only)
+ *
+ * ROUTES (editor + admin):
+ *   POST /admin/consent/photos/:id                     → caption, alt text, shows people
+ *   POST /admin/consent/photos/:id/consent             → record a new consent (optional signed form: photo or PDF)
+ *   POST /admin/consent/photos/:id/consent/:consentId  → update the photo's current consent
+ *   POST /admin/consent/photos/:id/link                → use an existing consent for this photo
+ *   POST /admin/consent/photos/:id/withdraw            → withdraw → every photo under that consent is hidden publicly
  *
  * ROUTES (admin only):
- *   POST /admin/consent/:itemType/:id/delete
- *   POST /admin/consent/:itemType/:id/reinstate
+ *   POST /admin/consent/photos/:id/reinstate
+ *   POST /admin/consent/photos/:id/delete
+ *
+ * Stories (Page 6) will get the same routes under /admin/consent/stories/:id once the CMS exists.
  *
  * HANDLER: controllers/consent.controller.js
  * AFFECTS: Pages 2, 3 (public display), Page 6 (publish check), Page 8 (field photos arrive
  *          with consent info), Page 9 (review shows consent status)
  */
+
+const express = require('express');
+const consent = require('../controllers/consent.controller');
+const { loadNavCounts } = require('../controllers/crm.controller');
+const { ANY_STAFF, CAN_EDIT, ADMIN } = require('../middleware/auth');
+const { photoUpload } = require('../middleware/upload');
+
+const router = express.Router();
+
+router.use(ANY_STAFF, loadNavCounts);
+
+router.get('/', consent.list);
+router.get('/forms/:consentId', consent.formFile);
+router.get('/photos/:id', consent.show);
+router.get('/photos/:id/file', consent.photoFile);
+
+// Role check first, so a viewer's upload is refused before any file is received.
+const formUpload = photoUpload('form_file', { maxFiles: 1, allowPdf: true });
+router.post('/photos/:id', CAN_EDIT, consent.savePhotoDetails);
+router.post('/photos/:id/consent', CAN_EDIT, formUpload, consent.saveConsent);
+router.post('/photos/:id/consent/:consentId', CAN_EDIT, formUpload, consent.saveConsent);
+router.post('/photos/:id/link', CAN_EDIT, consent.linkConsent);
+router.post('/photos/:id/withdraw', CAN_EDIT, consent.withdraw);
+router.post('/photos/:id/reinstate', ADMIN, consent.reinstate);
+router.post('/photos/:id/delete', ADMIN, consent.removePhoto);
+
+module.exports = router;

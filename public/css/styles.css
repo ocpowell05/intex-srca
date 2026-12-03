@@ -201,6 +201,8 @@ a.stat-card:hover { border-color: var(--primary); }
 }
 .tag[class*="pillar-"] { background: color-mix(in srgb, var(--pillar) 14%, white); color: var(--pillar-ink); }
 .tag--accent { background: var(--warning-bg); color: var(--warning); }
+a.tag--link { text-decoration: none; }
+a.tag--link:hover { text-decoration: underline; }
 
 .status-pill {
   display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.75rem; border-radius: 999px;
@@ -1147,6 +1149,40 @@ a.person__line { color: var(--primary); }
 .conflict-pick:has(input:checked) span { font-weight: 600; color: var(--ink); }
 .conflict-actions { padding: 1.25rem 1.5rem 1.5rem; border-top: 1px solid var(--border); }
 .conflict-actions .crm-form__actions { flex-wrap: wrap; margin-top: 1rem; }
+
+/* --- Photos & consent (views/admin/consent/*) --- */
+.consent-filters { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.consent-filters .filter { display: inline-flex; align-items: center; gap: 0.25rem; text-decoration: none; }
+.consent-filters .filter[aria-current="page"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.consent-filters .filter[aria-current="page"] .review-tabs__count { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.consent-empty { padding: 2rem; text-align: center; }
+.consent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; }
+.consent-card { padding: 0; overflow: hidden; }
+.consent-card__link { display: block; color: inherit; text-decoration: none; }
+.consent-card__link img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--band); }
+.consent-card__link:hover .consent-card__caption { color: var(--primary); text-decoration: underline; }
+.consent-card__body { display: flex; flex-direction: column; align-items: flex-start; gap: 0.375rem; padding: 0.875rem 1rem 1rem; }
+.consent-card__caption { font-weight: 600; font-size: 0.9375rem; }
+.consent-card__meta { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.8125rem; color: var(--muted); }
+
+.consent-status { display: flex; gap: 0.625rem; align-items: flex-start; margin-bottom: 1.5rem; padding: 0.875rem 1.125rem; border-radius: var(--radius); border: 1px solid; font-size: 0.9375rem; }
+.consent-status .icon { margin-top: 0.125rem; flex: none; }
+.consent-status--ok { background: var(--success-bg); border-color: #cfe4d4; color: var(--success); }
+.consent-status--warn { background: var(--warning-bg); border-color: #f1d9a6; color: var(--warning); }
+.consent-status--bad { background: var(--danger-bg); border-color: #f0c2bd; color: var(--danger); }
+.consent-photo { display: block; width: 100%; max-height: 32rem; object-fit: contain; border-radius: var(--radius-sm); background: var(--band); }
+.consent-details { margin-top: 1.25rem; }
+.consent-facts { margin-top: 1rem; }
+.consent-missing { color: var(--danger); font-weight: 600; }
+.consent-notes { white-space: pre-line; }
+.consent-form-wrap { margin-top: 1.25rem; }
+.consent-form-wrap > summary { list-style: none; }
+.consent-form-wrap > summary::-webkit-details-marker { display: none; }
+.consent-form { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+.consent-form:has(input[name="subject_is_minor"]:not(:checked)) .consent-guardian,
+.consent-form:has(select[name="relationship"] option[value="parent"]:checked) .consent-guardian,
+.consent-form:has(select[name="relationship"] option[value="guardian"]:checked) .consent-guardian { display: none; }
+.consent-link, .consent-withdraw { margin-top: 1.25rem; }
 
 /* Full-size photo over the page (public/js/photo-viewer.js) */
 .photo-viewer {

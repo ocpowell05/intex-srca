@@ -111,6 +111,7 @@ app.use('/admin/team', require('./routes/team.routes'));
 app.use('/account', require('./routes/account.routes'));
 app.use('/admin/projects', require('./routes/projects.routes'));
 app.use('/staff/review', require('./routes/review.routes'));
+app.use('/admin/consent', require('./routes/consent.routes'));
 
 // No route matched.
 app.use((req, res) => {

@@ -1,6 +1,103 @@
 <%#
   VIEW: views/admin/consent/list.ejs
   PAGE: 7 — Consent
-  PURPOSE: Stories/photos with consent status; filters for missing consent, minors without guardian consent, withdrawn.
-  DATA / LINKS: consent.controller.js
+  PURPOSE: Every photo with its consent status, as a grid. Filter by status (needs consent, child without
+           guardian consent, doesn't cover the website, withdrawn, on file, no people) and by project.
+           Stories join this page once the CMS (Page 6) exists.
+  DATA / LINKS: controllers/consent.controller.js list → /admin/consent/photos/:id
+    photos (+ consent_status, project_name, c_subject_name)   counts { status: n }   needsAttention
+    projects [{ id, name }]   filters { status, projectId }   statuses (PHOTO_CONSENT_STATUSES), fmt
 %>
+<%
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+// Library URL for a status, keeping the project filter.
+const url = (status) => {
+  const qs = [status && `status=${status}`, filters.projectId && `project=${filters.projectId}`].filter(Boolean).join('&');
+  return `/admin/consent${qs ? `?${qs}` : ''}`;
+};
+const pill = (s) => (s.usable ? (s.value === 'no_people' ? 'status-pill--muted' : '') : (s.value === 'withdrawn' ? 'status-pill--danger' : 'status-pill--warning'));
+const statusOf = (v) => statuses.find((s) => s.value === v);
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <%- include('../../partials/flash') %>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Story &amp; photo consent</p>
+            <h1 class="page-header__title">Photos &amp; consent</h1>
+            <p class="page-header__subtitle">A photo of people can appear on the public site only with consent on file. For a child, a parent or guardian must also consent.</p>
+          </div>
+        </header>
+
+        <div class="review-summary<%= needsAttention ? '' : ' review-summary--clear' %>" role="status">
+          <% if (needsAttention) { %>
+            <p><strong><%= needsAttention %> <%= needsAttention === 1 ? 'photo can’t' : 'photos can’t' %> be used publicly yet:</strong></p>
+            <ul class="review-summary__list" role="list">
+              <% statuses.filter((s) => !s.usable && counts[s.value]).forEach((s) => { %>
+                <li><a href="<%= url(s.value) %>"<% if (s.value === 'withdrawn') { %> class="review-summary__warn"<% } %>><%= counts[s.value] %> &middot; <%= s.label %></a></li>
+              <% }) %>
+            </ul>
+          <% } else { %>
+            <p><%- icon('check-circle') %>Every photo is cleared for the public site.</p>
+          <% } %>
+        </div>
+
+        <div class="crm-toolbar">
+          <nav class="consent-filters" aria-label="Consent status">
+            <a href="<%= url('') %>" class="filter"<% if (!filters.status) { %> aria-current="page"<% } %>>All <span class="review-tabs__count"><%= Object.values(counts).reduce((a, b) => a + b, 0) %></span></a>
+            <% statuses.forEach((s) => { %>
+              <a href="<%= url(s.value) %>" class="filter"<% if (filters.status === s.value) { %> aria-current="page"<% } %>><%= s.label %> <span class="review-tabs__count"><%= counts[s.value] %></span></a>
+            <% }) %>
+          </nav>
+          <form method="get" action="/admin/consent" class="crm-filters" data-crm-filters>
+            <% if (filters.status) { %><input type="hidden" name="status" value="<%= filters.status %>"><% } %>
+            <label class="visually-hidden" for="consent-project">Project</label>
+            <select id="consent-project" name="project" class="input">
+              <option value="">All projects</option>
+              <% projects.forEach((p) => { %><option value="<%= p.id %>"<% if (filters.projectId === p.id) { %> selected<% } %>><%= p.name %></option><% }) %>
+            </select>
+            <button type="submit" class="btn btn--primary btn--sm" data-js-hide>Apply</button>
+          </form>
+        </div>
+
+        <% if (!photos.length) { %>
+          <p class="empty card consent-empty">
+            <% if (filters.status || filters.projectId) { %>No photos match these filters. <a href="/admin/consent">Show all photos</a>
+            <% } else { %>No photos yet. Photos added with field reports appear here.<% } %>
+          </p>
+        <% } else { %>
+          <ul class="consent-grid" role="list">
+            <% photos.forEach((p) => { const s = statusOf(p.consent_status); %>
+              <li class="card consent-card">
+                <a href="/admin/consent/photos/<%= p.id %>" class="consent-card__link">
+                  <img src="/admin/consent/photos/<%= p.id %>/file" alt="<%= p.alt_text || p.caption || `Photo #${p.id}` %>" loading="lazy">
+                  <span class="consent-card__body">
+                    <span class="status-pill <%= pill(s) %>"><%= s.label %></span>
+                    <span class="consent-card__caption"><%= p.caption || `Photo #${p.id}` %></span>
+                    <span class="consent-card__meta"><%= p.project_name || 'No project' %> &middot; <%= fmt.shortDate(p.taken_at || p.created_at) %></span>
+                    <% if (p.c_subject_name) { %><span class="consent-card__meta"><%- icon('shield-check', 'icon--xs') %><%= p.c_subject_name %></span><% } %>
+                  </span>
+                </a>
+              </li>
+            <% }) %>
+          </ul>
+        <% } %>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

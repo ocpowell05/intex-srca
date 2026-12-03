@@ -41,14 +41,17 @@ const SIGNATURES = [
   { mime: 'image/png', ext: 'png', test: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
   { mime: 'image/webp', ext: 'webp', test: (b) => b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' },
 ];
+// Signed consent forms may also be PDFs (photoUpload(..., { allowPdf: true })).
+const PDF = { mime: 'application/pdf', ext: 'pdf', test: (b) => b.toString('ascii', 0, 5) === '%PDF-' };
 const isHeic = (b) => b.toString('ascii', 4, 8) === 'ftyp' && /^(heic|heix|hevc|mif1|msf1)$/.test(b.toString('ascii', 8, 12));
 
-function sniff(filePath) {
+function sniff(filePath, allowPdf) {
   const fd = fs.openSync(filePath, 'r');
   try {
     const head = Buffer.alloc(16);
     fs.readSync(fd, head, 0, 16, 0);
-    return { type: SIGNATURES.find((s) => s.test(head)) || null, heic: isHeic(head) };
+    const types = allowPdf ? [...SIGNATURES, PDF] : SIGNATURES;
+    return { type: types.find((s) => s.test(head)) || null, heic: isHeic(head) };
   } finally {
     fs.closeSync(fd);
   }
@@ -76,9 +79,10 @@ const LIMIT_MESSAGES = {
 
 /**
  * @param {string} field  form field name of the <input type="file" multiple>
- * @param {object} opts   { maxFiles }
+ * @param {object} opts   { maxFiles, allowPdf (also accept PDF, e.g. a scanned consent form) }
  */
-function photoUpload(field, { maxFiles = 6 } = {}) {
+function photoUpload(field, { maxFiles = 6, allowPdf = false } = {}) {
+  const kinds = allowPdf ? 'a JPEG, PNG, WebP or PDF file' : 'a JPEG, PNG or WebP photo';
   const upload = multer({
     storage,
     limits: { fileSize: MAX_PHOTO_BYTES, files: maxFiles, fields: 30, fieldSize: 20 * 1024, parts: maxFiles + 30 },
@@ -100,14 +104,14 @@ function photoUpload(field, { maxFiles = 6 } = {}) {
       }
       // Check every file's real type before the controller sees it.
       for (const f of req.files) {
-        const { type, heic } = sniff(f.path);
+        const { type, heic } = sniff(f.path, allowPdf);
         if (!type) {
           discardFiles(req.files);
           req.files = [];
-        req.uploadDiscarded = true;
+          req.uploadDiscarded = true;
           req.uploadError = heic
             ? `${f.originalname} is an iPhone HEIC photo, which browsers can’t show. Choose JPEG, or set the phone’s camera to “Most Compatible”.`
-            : `${f.originalname} isn’t a JPEG, PNG or WebP photo.`;
+            : `${f.originalname} isn’t ${kinds}.`;
           return next();
         }
         f.detected = type;

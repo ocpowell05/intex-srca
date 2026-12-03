@@ -38,7 +38,7 @@ const figures = (r) => [
       <figcaption>
         <% if (p.caption) { %><span><%= p.caption %></span><% } %>
         <span class="photo-tile__meta"><%= fmt.dateTime(p.taken_at || p.created_at) %><% if (p.uploaded_by_name) { %> &middot; <%= p.uploaded_by_name %><% } %></span>
-        <% if (p.shows_people && !p.consent_id) { %><span class="tag tag--accent">No consent on file</span><% } %>
+        <% if (p.shows_people && !p.consent_id) { %><a href="/admin/consent/photos/<%= p.id %>#consent" class="tag tag--accent tag--link">No consent on file: record it</a><% } %>
       </figcaption>
     </figure>
   </li>
