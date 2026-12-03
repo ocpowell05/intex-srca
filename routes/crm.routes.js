@@ -18,6 +18,11 @@
  *   POST /admin/crm/:id/people               → add an additional contact person
  *   POST /admin/crm/:id/people/:personId/delete
  *   POST /admin/crm/:id/donations            → record a gift or pledge
+ *   POST /admin/crm/:id/inquiries/:inquiryId/triage         → run AI triage again (needs ANTHROPIC_API_KEY)
+ *   POST /admin/crm/:id/inquiries/:inquiryId/triage/decide  → accept or change each AI suggestion (logged per field)
+ *   POST /admin/crm/:id/inquiries/:inquiryId/reply-draft    → draft a first reply (AI, or a template while AI is off)
+ *   POST /admin/crm/:id/replies/:draftId/send               → send the edited reply by email; marks the inquiry responded
+ *   POST /admin/crm/:id/replies/:draftId/discard
  *
  * ROUTES (admin only):
  *   GET  /admin/crm/export.csv               → CSV export of the current filter
@@ -61,6 +66,12 @@ router.post('/:id/notes/:noteId/delete', CAN_EDIT, crm.removeNote);
 
 router.post('/:id/inquiries/:inquiryId/responded', CAN_EDIT, crm.markResponded);
 router.post('/:id/inquiries/:inquiryId/delete', ADMIN, crm.removeInquiry);
+
+router.post('/:id/inquiries/:inquiryId/triage', CAN_EDIT, crm.rerunTriage);
+router.post('/:id/inquiries/:inquiryId/triage/decide', CAN_EDIT, crm.decideTriage);
+router.post('/:id/inquiries/:inquiryId/reply-draft', CAN_EDIT, crm.draftReply);
+router.post('/:id/replies/:draftId/send', CAN_EDIT, crm.sendReply);
+router.post('/:id/replies/:draftId/discard', CAN_EDIT, crm.discardReply);
 
 router.post('/:id/people', CAN_EDIT, crm.addPerson);
 router.post('/:id/people/:personId/delete', CAN_EDIT, crm.removePerson);

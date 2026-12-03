@@ -2,8 +2,8 @@
  * FILE: services/email.service.js
  *
  * PURPOSE: Send email (SMTP settings from .env). Templates: auto-reply to inquiry submitter, alert
- *          staff about a new inquiry, notify a staff member they were assigned a contact, and the
- *          stale-inquiry reminder.
+ *          staff about a new inquiry, notify a staff member they were assigned a contact, the
+ *          stale-inquiry reminder, and a staff member's own reply to an inquiry (sendReply, Reply-To: them).
  * USED BY: Page 4 (inquiry submit), Page 5 (owner assignment), services/staleInquiry.job
  *
  * Without SMTP_HOST (local development) emails are printed to the console instead of sent.
@@ -33,15 +33,15 @@ const labelFor = (list, value) => list.find((o) => o.value === value)?.label || 
 const fullName = (c) => [c.first_name, c.last_name].filter(Boolean).join(' ');
 const contactUrl = (contactId) => `${APP_URL}/admin/crm/${contactId}`;
 
-async function send({ to, subject, text }) {
+async function send({ to, subject, text, replyTo }) {
   const recipients = [].concat(to).filter(Boolean);
   if (recipients.length === 0) return false;
   if (!transport) {
-    console.log(`[email not sent: no SMTP_HOST] To: ${recipients.join(', ')} | ${subject}\n${text}\n`);
+    console.log(`[email not sent: no SMTP_HOST] To: ${recipients.join(', ')}${replyTo ? ` (Reply-To: ${replyTo})` : ''} | ${subject}\n${text}\n`);
     return true;
   }
   try {
-    await transport.sendMail({ from: FROM, to: recipients, subject, text });
+    await transport.sendMail({ from: FROM, to: recipients, subject, text, replyTo });
     return true;
   } catch (err) {
     console.error(`Email "${subject}" to ${recipients.join(', ')} failed:`, err.message);
@@ -116,4 +116,10 @@ function sendStaleReminder(recipients, contact, inquiry) {
   });
 }
 
-module.exports = { sendInquiryAutoReply, sendNewInquiryAlert, sendOwnerAssigned, sendStaleReminder };
+// A staff member's reply to an inquiry (written or edited on the contact page). Replies go to that staff member.
+function sendReply(contact, subject, body, staff) {
+  if (!contact.email) return Promise.resolve(false);
+  return send({ to: contact.email, subject, text: body, replyTo: staff.email ? `${staff.name} <${staff.email}>` : undefined });
+}
+
+module.exports = { sendInquiryAutoReply, sendNewInquiryAlert, sendOwnerAssigned, sendStaleReminder, sendReply };
