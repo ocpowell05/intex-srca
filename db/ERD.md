@@ -1046,7 +1046,7 @@ Unique: `(content_item_id, version_number)`.
 ### Accountability (Page 3)
 
 #### `documents`
-Annual reports, governance documents and financial statements, downloadable from `/transparency/documents/:id`.
+Annual reports, governance documents and financial statements, downloadable from `/transparency/documents/:id` (published rows only). Staff add and edit them in Site content → Documents (Page 6) with the same draft/publish history as business profiles (content_items entity_type `document`); each version body names its own PDF, so restoring a version brings its file back. No page shows `financial` yet.
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | id | serial PK | | |
@@ -1054,8 +1054,8 @@ Annual reports, governance documents and financial statements, downloadable from
 | type | varchar(20) | no | CHECK `annual_report`, `governance`, `financial` |
 | year | int | yes | required for annual reports |
 | description | text | yes | |
-| file_path | varchar(500) | no | relative to the `uploads/` folder (e.g. `field/2026/12/abc.jpg`). Staff see images through `/admin/projects/:id/photos/:photoId`, which only serves finished images inside `uploads/` |
-| mime_type | varchar(100) | no | PDF |
+| file_path | varchar(500) | no | storage key `documents/<uuid>.pdf` (S3 in production, see "Uploaded files"). PDFs are checked by their bytes, never overwritten or deleted |
+| mime_type | varchar(100) | no | `application/pdf` |
 | size_bytes | int | no | |
 | uploaded_by | int | yes | → users, SET NULL |
 | sort_order | int | no | default 0 |

@@ -1,18 +1,18 @@
 /**
  * FILE: controllers/info.controller.js — PAGE 3: Transparency
  *
- * FUNCTIONS: showTransparency, renderTransparency (also used for Page 6 previews)
- * FUNCTIONS TO BUILD: downloadDocument
+ * FUNCTIONS: showTransparency, renderTransparency (also used for Page 6 previews), downloadDocument
  *   - Business profiles: published, active rows from businesses, with their latest figures from
  *     headline_results (Page 10, approved field reports only): employees and progress toward
  *     self-sustaining (latest monthly revenue ÷ the business's self_sustain_target)
- *   - Accountability: spending breakdown, annual reports, governance docs
+ *   - Accountability: annual reports and governance documents are the published documents rows (Page 6
+ *     Documents, PDFs in storage). The spending breakdown is still sample data.
  *
  *   - Page text and card labels: the published 'transparency' content (Page 6, config/contentSections.js).
  *     Business names, summaries etc. are the live businesses rows, which change only when a business
  *     profile version is published (Page 6 Business profiles).
  *
- * MODELS: business, result (later: document, photo, consent)
+ * MODELS: business, result, document
  * VIEWS: views/public/info/transparency.ejs
  */
 
@@ -21,6 +21,10 @@ const Business = require('../models/business.model');
 const Result = require('../models/result.model');
 const fmt = require('../services/formatters');
 const { getPublishedPage } = require('../services/versioning.service');
+const Document = require('../models/document.model');
+const storage = require('../services/storage.service');
+const { DOCUMENT_TYPES } = require('../config/constants');
+const { fileSize, downloadName } = require('../config/documentProfile');
 
 // TODO: Sample data. Replace with the latest audited figures (Page 6).
 const SPENDING = {
@@ -32,18 +36,24 @@ const SPENDING = {
   ],
 };
 
-// TODO: Sample data. Replace with published documents (Page 6) once downloads are built.
-const SAMPLE_REPORTS = [
-  { title: 'Annual Report 2025', year: 2025 },
-  { title: 'Annual Report 2024', year: 2024 },
-  { title: 'Annual Report 2023', year: 2023 },
-];
-
-const SAMPLE_GOVERNANCE_DOCS = [
-  { title: 'Constitution and bylaws' },
-  { title: 'Board members and conflict-of-interest policy' },
-  { title: 'Financial controls policy' },
-];
+// Published documents for each card: { annual_report: [...], governance: [...] }, each { id, title, href, size }.
+// draft (previews only): { id, row, href } — that document as the draft would publish it: row replaces its live
+// data, or is added if it isn't listed yet; row null leaves it out. href is the staff-only link to the draft's file.
+async function loadDocuments(draft = null) {
+  let docs = await Document.listPublished();
+  if (draft) {
+    docs = docs.filter((d) => d.id !== draft.id);
+    if (draft.row) docs.push({ id: draft.id, ...draft.row, href: draft.href });
+    // Same order as listPublished: annual reports newest year first, then by title.
+    docs.sort((a, b) => ((b.year ?? -1) - (a.year ?? -1)) || a.title.localeCompare(b.title));
+  }
+  return Object.fromEntries(DOCUMENT_TYPES.map((t) => [t.value, docs.filter((d) => d.type === t.value).map((d) => ({
+    id: d.id,
+    title: d.title,
+    href: d.href || `/transparency/documents/${d.id}`,
+    size: fileSize(d.size_bytes),
+  }))]));
+}
 
 // 'YYYY-MM-DD' (or a Date from a Postgres date column) → "March 2022".
 function formatMonth(date) {
@@ -83,13 +93,20 @@ async function loadBusinesses(draft = null) {
 
 // Renders the Transparency page with the given text. Used for the public page (published text) and by
 // Page 6 previews: page text drafts (content + preview) and business profile drafts (draftBusiness + preview).
-async function renderTransparency(req, res, { content, preview = null, draftBusiness = null }) {
-  // Public pages render without a database: the businesses section then shows its empty state.
+// draftDocument: the same for a document draft (see loadDocuments).
+async function renderTransparency(req, res, { content, preview = null, draftBusiness = null, draftDocument = null }) {
+  // Public pages render without a database: the businesses and document cards then show their empty state.
   let businesses = [];
+  let documents = Object.fromEntries(DOCUMENT_TYPES.map((t) => [t.value, []]));
   try {
     businesses = await loadBusinesses(draftBusiness);
   } catch (err) {
     console.error('Transparency page: could not load businesses:', err.message);
+  }
+  try {
+    documents = await loadDocuments(draftDocument);
+  } catch (err) {
+    console.error('Transparency page: could not load documents:', err.message);
   }
   res.render('public/info/transparency', {
     title: 'Transparency | Solomon Rise & Care Association',
@@ -98,8 +115,8 @@ async function renderTransparency(req, res, { content, preview = null, draftBusi
     preview,
     businesses,
     spending: SPENDING,
-    reports: SAMPLE_REPORTS,
-    governanceDocs: SAMPLE_GOVERNANCE_DOCS,
+    reports: documents.annual_report,
+    governanceDocs: documents.governance,
   });
 }
 
@@ -108,4 +125,16 @@ async function showTransparency(req, res) {
   await renderTransparency(req, res, { content: await getPublishedPage('transparency') });
 }
 
-module.exports = { showTransparency, renderTransparency };
+// GET /transparency/documents/:id — a published document's PDF, opened in the browser's PDF viewer.
+// no-cache, so hiding or replacing a document takes effect right away.
+async function downloadDocument(req, res) {
+  const id = Number(req.params.id);
+  const doc = Number.isInteger(id) && id > 0 ? await Document.getPublished(id) : null;
+  const notFound = () => res.status(404).render('errors/404', { title: 'Page not found | Solomon Rise & Care Association' });
+  if (!doc || doc.mime_type !== 'application/pdf') return notFound();
+  res.set('Cache-Control', 'no-cache');
+  res.set('Content-Disposition', `inline; filename="${downloadName(doc.title)}"`);
+  return storage.send(res, doc.file_path, 'application/pdf', notFound);
+}
+
+module.exports = { showTransparency, renderTransparency, downloadDocument };

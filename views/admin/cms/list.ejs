@@ -6,7 +6,7 @@
            the Edit / Preview / History links show for editors and admins (the routes enforce it too).
   DATA / LINKS: controllers/cms.controller.js showList
     pages [{ key, label, path, summary, hasDraft, currentNumber, publishedNumber, savedAt, authorName, publishedAt }]
-    businessCount, storyCount  how many businesses and stories (their rows link to their own lists)
+    businessCount, storyCount, documentCount  how many businesses, stories and documents (their rows link to their own lists)
     recentChanges [{ id, baseUrl, pageLabel, originalLabel, version_number, created_at, author_name, published_at,
                      restored_from_number, changes: [label] | null (first version), isLatest, isLive }]
     fmt
@@ -105,6 +105,19 @@
                 <% if (can.edit) { %>
                   <td class="data-table__nowrap cms-actions">
                     <a class="btn btn--outline btn--sm" href="/admin/content/stories"><%- icon('file-text') %>Open</a>
+                  </td>
+                <% } %>
+              </tr>
+              <tr>
+                <td>
+                  <span class="data-table__primary"><% if (can.edit) { %><a href="/admin/content/documents">Documents</a><% } else { %>Documents<% } %></span>
+                  <span class="data-table__secondary">Annual reports and governance documents (PDFs) on the Transparency page.</span>
+                </td>
+                <td class="data-table__nowrap"><span class="data-table__secondary"><%= documentCount %> document<%= documentCount === 1 ? '' : 's' %></span></td>
+                <td class="data-table__nowrap"><span class="data-table__secondary">Each document has its own history</span></td>
+                <% if (can.edit) { %>
+                  <td class="data-table__nowrap cms-actions">
+                    <a class="btn btn--outline btn--sm" href="/admin/content/documents"><%- icon('file-text') %>Open</a>
                   </td>
                 <% } %>
               </tr>

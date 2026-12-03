@@ -334,7 +334,7 @@ const PAGES = {
   transparency: {
     label: 'Transparency page',
     path: '/transparency',
-    summary: 'The top of the page, the words around the business profiles and the closing invitation. Each business is edited under Business profiles.',
+    summary: 'The top of the page, the words around the business profiles and documents, and the closing invitation. Each business is edited under Business profiles, each document under Documents.',
     sections: [
       {
         key: 'hero',
@@ -368,6 +368,19 @@ const PAGES = {
           { key: 'not_reported', label: 'When no employee figure has been reported', type: 'line', maxLength: 40, default: 'Not reported yet' },
           { key: 'no_figures', label: 'When no progress figure has been reported', type: 'line', maxLength: 40, default: 'No figures yet' },
           { key: 'asof', label: 'Note after the date of the figures', type: 'line', maxLength: 100, default: 'from approved field reports.' },
+        ],
+      },
+      {
+        key: 'documents',
+        label: 'Annual reports and governance documents',
+        hint: 'The headings in "How we use what we receive", and what each card says while it has no documents. The documents themselves are added under Documents.',
+        fields: [
+          { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'Accountability' },
+          { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'How we use what we receive' },
+          { key: 'reports_heading', label: 'Annual reports card heading', type: 'line', maxLength: 60, default: 'Annual reports' },
+          { key: 'reports_empty', label: 'When no annual reports are published', type: 'text', maxLength: 200, rows: 2, default: 'Our annual reports will be published here.' },
+          { key: 'governance_heading', label: 'Governance card heading', type: 'line', maxLength: 60, default: 'Governance documents' },
+          { key: 'governance_empty', label: 'When no governance documents are published', type: 'text', maxLength: 200, rows: 2, default: 'Our governance documents will be published here.' },
         ],
       },
       {

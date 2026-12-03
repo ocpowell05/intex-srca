@@ -1,0 +1,152 @@
+<%#
+  VIEW: views/admin/cms/document-form.ejs
+  PAGE: 6 — Site Management, Transparency documents (editors and admins)
+  PURPOSE: Add a document (POST /admin/content/documents, a PDF is required) or save a new draft version of one
+           (POST /admin/content/documents/:id, a new PDF is optional). multipart/form-data.
+  DATA / LINKS: controllers/cmsDocument.controller.js showNew / createDocument / showEdit / saveDraft
+    doc        live documents row when editing, null when adding
+    values     { title, type, year, listed 'yes'|'no', file_path, file_name, size_bytes }
+    errors     { field: message } (file: the upload)
+    conflict   null, or the newer version someone else saved (nothing was saved)
+    baseVersionId, current, published, hasDraft
+    file       { name, size } of the PDF this version has, or null when adding; fileUrl opens it (staff only)
+    fileLost   a chosen PDF wasn't kept (a browser can't refill a file input), so ask again
+    labels, max, types (DOCUMENT_TYPES), maxMb, fmt
+%>
+<%
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const editing = Boolean(doc);
+const base = editing ? `/admin/content/documents/${doc.id}` : null;
+const action = editing ? base : '/admin/content/documents';
+const errorFields = Object.keys(errors);
+const withBlank = (blank, list) => [{ value: '', label: blank }, ...list];
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/admin/content/documents" class="crm-back"><%- icon('chevron-left') %>Documents</a>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Documents</p>
+            <h1 class="page-header__title"><%= editing ? doc.title : 'Add a document' %></h1>
+            <p class="page-header__subtitle"><%= editing
+              ? 'Saving makes a new draft version. The public site changes only when a version is published.'
+              : 'It’s saved as a draft and stays off the public site until someone publishes it.' %></p>
+          </div>
+          <% if (editing) { %>
+            <div class="page-header__actions">
+              <a href="<%= base %>/versions" class="btn btn--outline btn--sm"><%- icon('clock') %>History</a>
+              <a href="/transparency#accountability" class="btn btn--outline btn--sm" target="_blank" rel="noopener"><%- icon('house') %>Live page</a>
+            </div>
+          <% } %>
+        </header>
+
+        <%- include('../../partials/flash') %>
+
+        <% if (editing && current) { %>
+          <section class="card cms-status" aria-labelledby="status-heading">
+            <h2 id="status-heading" class="visually-hidden">Status</h2>
+            <div class="cms-status__text">
+              <p>
+                <% if (hasDraft) { %><span class="status-pill status-pill--warning"><span class="dot"></span>Unpublished changes</span><% } else { %><span class="status-pill"><span class="dot"></span>Published</span><% } %>
+                <% if (doc.published_at) { %><span class="status-pill"><span class="dot"></span>Shown on the website</span><% } else { %><span class="status-pill status-pill--muted"><span class="dot"></span>Hidden from the website</span><% } %>
+              </p>
+              <% if (hasDraft) { %>
+                <p>Version <%= current.version_number %> was saved <%= fmt.dateTime(current.created_at) %><%= current.author_name ? ` by ${current.author_name}` : '' %>. <%= published ? `The public site still uses version ${published.version_number}.` : 'No version has been published yet.' %></p>
+              <% } else { %>
+                <p>The public site uses version <%= current.version_number %><% if (published && published.published_at) { %>, published <%= fmt.dateTime(published.published_at) %><%= published.publisher_name ? ` by ${published.publisher_name}` : '' %><% } %>.</p>
+              <% } %>
+            </div>
+            <div class="cms-status__actions">
+              <a href="<%= base %>/preview" class="btn btn--outline btn--sm">Preview version <%= current.version_number %></a>
+              <% if (hasDraft) { %>
+                <form method="post" action="<%= base %>/publish" data-confirm="Publish version <%= current.version_number %>? It replaces what the public sees now.">
+                  <input type="hidden" name="version_id" value="<%= current.id %>">
+                  <button type="submit" class="btn btn--primary btn--sm">Publish version <%= current.version_number %></button>
+                </form>
+              <% } %>
+              <%- include('../../partials/cmsDiscard', { baseUrl: base, current, published }) %>
+            </div>
+          </section>
+        <% } %>
+
+        <div class="card crm-form cms-form">
+          <% if (conflict) { %>
+            <div class="flash flash--error" role="alert">
+              <%- icon('alert-circle', '') %>
+              <p>Not saved: <%= conflict.author_name || 'someone' %> saved version <%= conflict.version_number %> while you were editing. Your changes are still below<%= fileLost ? ', but choose the PDF again' : '' %>. Check <a href="<%= base %>/preview?version=<%= conflict.id %>" target="_blank" rel="noopener">their version</a>, then save again to make yours the newest draft.</p>
+            </div>
+          <% } %>
+
+          <% if (errorFields.length) { %>
+            <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+              <p class="error-summary__title">Please fix <%= errorFields.length === 1 ? 'this' : 'these' %> before saving:</p>
+              <ul>
+                <% errorFields.forEach((f) => { %><li><a href="#<%= f %>"><%= labels[f] %>: <%= errors[f] %></a></li><% }) %>
+              </ul>
+            </div>
+          <% } %>
+
+          <form method="post" action="<%= action %>" class="form-stack" enctype="multipart/form-data" novalidate>
+            <% if (editing) { %><input type="hidden" name="base_version_id" value="<%= baseVersionId %>"><% } %>
+
+            <fieldset class="fieldset">
+              <legend class="field__label cms-section__title">Document</legend>
+              <p class="field__hint">The title is the link visitors click. Plain text only.</p>
+              <%- include('../../partials/formField', { field: { name: 'title', label: labels.title, value: values.title, error: errors.title, required: true, maxlength: max.title, autocomplete: 'off', placeholder: 'e.g. Annual Report 2025' } }) %>
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'type', label: labels.type, type: 'select', value: values.type, error: errors.type, required: true, hint: 'Which card it appears in.', options: withBlank('Choose…', types) } }) %>
+                <%- include('../../partials/formField', { field: { name: 'year', label: labels.year, value: values.year, error: errors.year, maxlength: 4, autocomplete: 'off', placeholder: 'e.g. 2025', hint: 'Required for an annual report; newest years are listed first.' } }) %>
+              </div>
+            </fieldset>
+
+            <fieldset class="fieldset">
+              <legend class="field__label cms-section__title">PDF file</legend>
+              <% if (file) { %>
+                <p class="cms-file">
+                  <%- icon('file-text') %>
+                  <% if (fileUrl) { %><a class="text-link" href="<%= fileUrl %>" target="_blank" rel="noopener"><%= file.name || 'Current PDF' %></a><% } else { %><span><%= file.name || 'Current PDF' %></span><% } %>
+                  <span class="data-table__secondary"><%= file.size %></span>
+                </p>
+              <% } %>
+              <% if (fileLost) { %><p class="field__hint report-form__lost">The PDF you chose wasn&rsquo;t saved because of the problem above. Please choose it again.</p><% } %>
+              <div class="field<%= errors.file ? ' field--error' : '' %>">
+                <label class="field__label" for="file"><%= file ? 'Replace with a new PDF' : 'Choose the PDF' %><% if (!file) { %><span class="field__required" aria-hidden="true"> *</span><% } %></label>
+                <input class="input" type="file" id="file" name="file" accept="application/pdf,.pdf" aria-describedby="file-hint<%= errors.file ? ' file-error' : '' %>"<% if (errors.file) { %> aria-invalid="true"<% } %>>
+                <p class="field__hint" id="file-hint">PDF only, up to <%= maxMb %> MB. <%= file ? 'Leave this empty to keep the current file. Older versions keep their own file, so restoring one brings it back.' : 'Visitors open it in their browser.' %></p>
+                <% if (errors.file) { %><p class="field__error" id="file-error"><%- icon('alert-circle', 'icon--xs') %><%= errors.file %></p><% } %>
+              </div>
+            </fieldset>
+
+            <fieldset class="fieldset">
+              <legend class="field__label cms-section__title">Website</legend>
+              <label class="checkbox cms-toggle">
+                <input type="checkbox" id="listed" name="listed" value="yes"<% if (values.listed === 'yes') { %> checked<% } %>>
+                <span>Show this document on the Transparency page <span class="checkbox__hint">Takes effect when this version is published. Untick and publish to take it off the site.</span></span>
+              </label>
+            </fieldset>
+
+            <div class="crm-form__actions">
+              <button type="submit" class="btn btn--primary"><%= editing ? 'Save draft' : 'Add as draft' %></button>
+              <a href="/admin/content/documents" class="btn btn--outline">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>

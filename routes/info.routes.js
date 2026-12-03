@@ -8,7 +8,7 @@
  *                           employed, start date, progress toward self-sustaining)
  *                         - Accountability: where the money goes, annual reports, governance documents
  *
- *   TODO: GET /transparency/documents/:id → download a published report/governance document
+ *   GET /transparency/documents/:id → a published annual report or governance document (PDF)
  *
  * HANDLER: controllers/info.controller.js
  * DATA FROM: Page 6 (business profiles + documents edited by staff), Page 10 (business metrics
@@ -21,5 +21,6 @@ const info = require('../controllers/info.controller');
 const router = express.Router();
 
 router.get('/', info.showTransparency);
+router.get('/documents/:id', info.downloadDocument);
 
 module.exports = router;
