@@ -1,0 +1,148 @@
+<%#
+  PARTIAL: views/admin/crm/_inquiryAi.ejs (included by detail.ejs for each inquiry)
+  PURPOSE: AI assist for one inquiry.
+    Triage: the AI's suggested type, pillar, likely value, owner and spam flag. Editors accept or change each one
+      and save; every field is logged as accepted or overridden (triage_decisions). Viewers see it read-only.
+    Reply: draft a first reply (AI, or a template while AI is off), edit it, send it by email; or see the sent reply.
+  DATA: i (inquiry), t (inquiry_triage row or undefined), draft (open reply draft or undefined),
+        sentReply (latest sent reply or undefined), plus detail.ejs locals (contact, owners, can, aiOn, fmt, option lists,
+        replyLimits). Every form works without JavaScript; [data-busy] buttons say "Drafting…" while a request runs.
+%>
+<%
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const ownerLabel = (id) => (id ? (owners.find((o) => o.id === id)?.name || 'A former staff member') : 'No owner');
+const shown = {
+  type: (v) => fmt.label(contactTypes, v),
+  pillar: (v) => (v ? fmt.label(pillars, v) : 'No clear pillar'),
+  value: (v) => fmt.label(likelyValues, v),
+  spam: (v) => (v ? 'Spam' : 'Not spam'),
+};
+const base = `/admin/crm/${contact.id}`;
+const open = t && t.status === 'done' && !t.decided_at;
+-%>
+<div class="inquiry-ai">
+  <%# ---------- Triage ---------- %>
+  <section class="ai-block" aria-labelledby="triage-<%= i.id %>">
+    <h3 class="ai-block__title" id="triage-<%= i.id %>"><%- icon('clipboard-check', 'icon--xs') %>AI triage</h3>
+
+    <% if (!t) { %>
+      <p class="muted ai-block__text"><%= aiOn ? 'No suggestions yet.' : 'AI triage isn’t switched on yet.' %></p>
+    <% } else if (t.status === 'failed') { %>
+      <p class="ai-block__text ai-block__text--warn">Triage didn’t finish: <%= t.error || 'unknown error' %></p>
+    <% } else if (open && can.edit) { %>
+      <form method="post" action="<%= base %>/inquiries/<%= i.id %>/triage/decide" class="ai-triage">
+        <% if (t.is_spam) { %><p class="ai-flag ai-flag--warn"><%- icon('alert-circle', 'icon--xs') %>Looks like spam<%= t.spam_reason ? `: ${t.spam_reason}` : '' %></p><% } %>
+        <% if (t.rationale) { %><p class="ai-block__text"><%= t.rationale %></p><% } %>
+        <div class="ai-triage__grid">
+          <div class="field">
+            <label class="field__label" for="tt-<%= i.id %>">Type</label>
+            <select class="input" id="tt-<%= i.id %>" name="type">
+              <% contactTypes.forEach((o) => { %><option value="<%= o.value %>"<% if (o.value === (t.suggested_type || contact.type)) { %> selected<% } %>><%= o.label %></option><% }) %>
+            </select>
+            <p class="field__hint">AI: <%= t.suggested_type ? shown.type(t.suggested_type) : '—' %></p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="tp-<%= i.id %>">Pillar</label>
+            <select class="input" id="tp-<%= i.id %>" name="pillar_key">
+              <option value="">No clear pillar</option>
+              <% pillars.forEach((p) => { %><option value="<%= p.key %>"<% if (p.key === t.suggested_pillar) { %> selected<% } %>><%= p.label %></option><% }) %>
+            </select>
+            <p class="field__hint">AI: <%= shown.pillar(t.suggested_pillar) %></p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="tv-<%= i.id %>">Likely value</label>
+            <select class="input" id="tv-<%= i.id %>" name="likely_value">
+              <% likelyValues.forEach((o) => { %><option value="<%= o.value %>"<% if (o.value === (t.likely_value || 'medium')) { %> selected<% } %>><%= o.label %></option><% }) %>
+            </select>
+            <p class="field__hint">AI: <%= t.likely_value ? shown.value(t.likely_value) : '—' %></p>
+          </div>
+          <div class="field">
+            <label class="field__label" for="to-<%= i.id %>">Owner</label>
+            <select class="input" id="to-<%= i.id %>" name="owner_id">
+              <option value="">No owner</option>
+              <% owners.forEach((o) => { %><option value="<%= o.id %>"<% if (o.id === t.suggested_owner_id) { %> selected<% } %>><%= o.name %><%= o.id === user.id ? ' (me)' : '' %></option><% }) %>
+            </select>
+            <p class="field__hint">AI: <%= t.suggested_owner_name || 'No owner' %><%= contact.owner_id && contact.owner_id !== t.suggested_owner_id ? ` · now ${ownerLabel(contact.owner_id)}` : '' %></p>
+          </div>
+        </div>
+        <fieldset class="ai-triage__spam">
+          <legend class="field__label">Spam?</legend>
+          <label class="choice"><input type="radio" name="spam" value="no"<% if (!t.is_spam) { %> checked<% } %>> Not spam</label>
+          <label class="choice"><input type="radio" name="spam" value="yes"<% if (t.is_spam) { %> checked<% } %>> Spam: close this contact</label>
+        </fieldset>
+        <div class="ai-triage__actions">
+          <button type="submit" class="btn btn--primary btn--sm">Save review</button>
+          <span class="muted">Changes from the AI’s suggestions are logged.</span>
+        </div>
+      </form>
+    <% } else if (open) { %>
+      <p class="ai-block__text"><%= shown.type(t.suggested_type) %> · <%= shown.pillar(t.suggested_pillar) %> · <%= shown.value(t.likely_value) %> value · <%= t.suggested_owner_name || 'No owner' %> · <%= shown.spam(t.is_spam) %> <span class="muted">(waiting for an editor to review)</span></p>
+      <% if (t.rationale) { %><p class="muted ai-block__text"><%= t.rationale %></p><% } %>
+    <% } else { %>
+      <%# Reviewed: what staff chose, with the AI's suggestion where they differed. %>
+      <%
+        const diff = (field, ai, chosen) => (String(ai ?? '') !== String(chosen ?? '') ? ` (AI: ${shown[field] ? shown[field](ai) : ownerLabel(ai)})` : '');
+      %>
+      <p class="ai-block__text">
+        <%= shown.type(t.decided_type) %><%= diff('type', t.suggested_type, t.decided_type) %> ·
+        <%= shown.pillar(t.decided_pillar) %><%= diff('pillar', t.suggested_pillar, t.decided_pillar) %> ·
+        <%= shown.value(t.decided_value) %> value<%= diff('value', t.likely_value, t.decided_value) %> ·
+        <%= ownerLabel(t.decided_owner_id) %><%= diff('owner', t.suggested_owner_id, t.decided_owner_id) %> ·
+        <%= shown.spam(t.decided_spam) %><%= diff('spam', t.is_spam, t.decided_spam) %>
+      </p>
+      <p class="muted ai-block__meta">Reviewed by <%= t.decided_by_name || 'a former staff member' %>, <%= fmt.dateTime(t.decided_at) %></p>
+    <% } %>
+
+    <% if (can.edit && aiOn) { %>
+      <form method="post" action="<%= base %>/inquiries/<%= i.id %>/triage" class="inline-form">
+        <button type="submit" class="link-button" data-busy="Triaging…"><%= t ? 'Run triage again' : 'Run triage' %></button>
+      </form>
+    <% } %>
+  </section>
+
+  <%# ---------- Reply ---------- %>
+  <% if (can.edit || sentReply) { %>
+    <section class="ai-block" aria-labelledby="reply-<%= i.id %>">
+      <h3 class="ai-block__title" id="reply-<%= i.id %>"><%- icon('mail', 'icon--xs') %>Reply</h3>
+
+      <% if (sentReply) { %>
+        <details class="ai-sent">
+          <summary>Sent to <%= sentReply.sent_to %> by <%= sentReply.sent_by_name || 'a former staff member' %>, <%= fmt.dateTime(sentReply.sent_at) %>: <strong><%= sentReply.sent_subject %></strong></summary>
+          <p class="ai-sent__body"><%= sentReply.sent_body %></p>
+          <p class="muted ai-block__meta">Started from <%= sentReply.source === 'ai' ? 'an AI draft' : 'the template' %><%= sentReply.sent_body === sentReply.draft_body ? ', sent unchanged' : ', edited before sending' %>.</p>
+        </details>
+      <% } %>
+
+      <% if (can.edit && draft) { %>
+        <form method="post" action="<%= base %>/replies/<%= draft.id %>/send" class="ai-reply" id="reply-form-<%= draft.id %>">
+          <p class="ai-flag<%= draft.source === 'ai' ? '' : ' ai-flag--muted' %>">
+            <%= draft.source === 'ai' ? 'AI draft' : 'Template' %> from <%= fmt.dateTime(draft.created_at) %>. Check every detail before sending.
+          </p>
+          <p class="ai-reply__to">To: <% if (contact.email) { %><strong><%= contact.email %></strong> <span class="muted">· replies come to <%= user.email %></span><% } else { %><span class="ai-block__text--warn">No email address on file. Reply by phone and add a note.</span><% } %></p>
+          <div class="field">
+            <label class="field__label" for="rs-<%= draft.id %>">Subject</label>
+            <input class="input" id="rs-<%= draft.id %>" name="subject" value="<%= draft.draft_subject %>" maxlength="<%= replyLimits.subject %>" required>
+          </div>
+          <div class="field">
+            <label class="field__label" for="rb-<%= draft.id %>">Message</label>
+            <textarea class="input ai-reply__body" id="rb-<%= draft.id %>" name="body" rows="12" maxlength="<%= replyLimits.body %>" required><%= draft.draft_body %></textarea>
+          </div>
+        </form>
+        <div class="ai-reply__actions">
+          <button type="submit" form="reply-form-<%= draft.id %>" class="btn btn--primary btn--sm"<% if (!contact.email) { %> disabled<% } %>><%- icon('mail', 'icon--xs') %>Send email</button>
+          <form method="post" action="<%= base %>/replies/<%= draft.id %>/discard" class="inline-form">
+            <button type="submit" class="link-button">Discard draft</button>
+          </form>
+        </div>
+      <% } else if (can.edit && !i.first_response_at) { %>
+        <form method="post" action="<%= base %>/inquiries/<%= i.id %>/reply-draft" class="inline-form">
+          <button type="submit" class="btn btn--outline btn--sm" data-busy="Drafting…"><%= aiOn ? 'Draft a reply with AI' : 'Start a reply' %></button>
+        </form>
+      <% } else if (can.edit && !sentReply) { %>
+        <form method="post" action="<%= base %>/inquiries/<%= i.id %>/reply-draft" class="inline-form">
+          <button type="submit" class="link-button" data-busy="Drafting…">Write another reply</button>
+        </form>
+      <% } %>
+    </section>
+  <% } %>
+</div>

@@ -50,7 +50,7 @@ function excerpt(body) {
   return `${first.slice(0, cut > 0 ? cut : EXCERPT_LENGTH).replace(/[,.;:]$/, '')}…`;
 }
 
-// Drop photos whose file is gone (uploads/ is wiped on deploy) so the page never shows a broken image.
+// Drop photos whose file is missing (e.g. old uploads lost before the S3 move) so the page never shows a broken image.
 async function withFiles(story) {
   const kept = await Promise.all(story.photos.map((p) => storedFileExists(p.file_path)));
   return { ...story, photos: story.photos.filter((p, i) => kept[i]) };

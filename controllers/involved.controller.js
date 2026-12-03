@@ -20,7 +20,7 @@
  * under 'involved'), falling back to the original text without a database. The form never changes.
  *
  * MODELS: contact (via contactMatcher), inquiry, university, content
- * SERVICES: contactMatcher, formHelpers, email, versioning
+ * SERVICES: contactMatcher, formHelpers, email, versioning, triage (AI suggestions for staff, run after the redirect)
  * VIEWS: views/public/involved/index.ejs (+ project board views when built)
  */
 
@@ -30,6 +30,7 @@ const Contact = require('../models/contact.model');
 const User = require('../models/user.model');
 const { findOrCreateContact } = require('../services/contactMatcher.service');
 const { sendInquiryAutoReply, sendNewInquiryAlert } = require('../services/email.service');
+const { runInBackground } = require('../services/triage.service');
 const { readValues, isOption, isEmail, isPhone, hasErrors } = require('../services/formHelpers');
 const { PILLARS, CONTACT_TYPES, INTERESTS } = require('../config/constants');
 const { getPublishedPage } = require('../services/versioning.service');
@@ -140,8 +141,17 @@ async function submitInquiry(req, res) {
       formError: "You've sent several requests in a short time. Please wait 15 minutes and try again.",
     });
   }
-  // Look successful to bots, but save nothing.
+  // Honeypot filled: look successful to bots, but save nothing.
   if (req.isSpam) return res.redirect(303, '/get-involved?submitted=1#inquiry');
+  // Sent too quickly (often autofill): could be a person, so keep what they typed and ask again.
+  // The re-rendered form has a fresh form_started, so sending it again after a moment goes through.
+  if (req.submittedTooFast) {
+    return renderPage(res.status(422), {
+      content: await getPublishedPage('involved'),
+      values,
+      formError: 'Please check your details below, then select "Send my details" again.',
+    });
+  }
 
   const errors = validate(values);
   if (hasErrors(errors)) return renderPage(res.status(422), { content: await getPublishedPage('involved'), values, errors });
@@ -195,6 +205,8 @@ async function submitInquiry(req, res) {
   // Emails go out after the redirect so a slow mail server never delays the visitor.
   res.redirect(303, '/get-involved?submitted=1#inquiry');
   notifyAboutInquiry(saved.contact, saved.inquiry).catch((err) => console.error('Inquiry emails failed:', err));
+  // AI triage suggestions for staff (does nothing while AI is off; never affects the visitor).
+  runInBackground(saved.inquiry.id);
 }
 
 // Auto-reply to the submitter, and alert the contact's owner (or the admins if nobody owns it yet).

@@ -24,13 +24,13 @@
  * AFFECTS: Pages 2, 3, 6, 8, 9
  */
 
-const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const db = require('../config/db');
 const Consent = require('../models/consent.model');
 const fmt = require('../services/formatters');
-const { sendPhoto, UPLOADS_DIR } = require('../services/photoFile.service');
+const { sendPhoto } = require('../services/photoFile.service');
+const storage = require('../services/storage.service');
 const { discardFiles, removeStored } = require('../middleware/upload');
 const { readValues, isOption, hasErrors, toDateTimeInput } = require('../services/formHelpers');
 const {
@@ -218,13 +218,11 @@ function consentData(v) {
   };
 }
 
-// Move an uploaded form into uploads/consents/ and return its path.
+// Move an uploaded form into storage under consents/ and return its key.
 async function storeForm(file) {
-  const dir = path.join(UPLOADS_DIR, 'consents');
-  await fs.promises.mkdir(dir, { recursive: true });
-  const name = `${crypto.randomUUID()}.${file.detected.ext}`;
-  await fs.promises.rename(file.path, path.join(dir, name));
-  return `consents/${name}`;
+  const key = `consents/${crypto.randomUUID()}.${file.detected.ext}`;
+  await storage.putFile(key, file.path, file.detected.mime);
+  return key;
 }
 
 /** POST .../consent: record a new consent, or (with consent_id in the URL) update the current one. */

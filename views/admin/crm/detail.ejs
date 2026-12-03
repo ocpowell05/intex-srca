@@ -7,7 +7,10 @@
   DATA / LINKS: controllers/crm.controller.js showContact, public/js/crm.js (confirm dialogs, auto-submit)
     contact (+ owner_name, owner_email), inquiries (+ responded_by_name, daysWaiting), notes (+ author_name),
     people, activity (+ actor_name), donations (+ recorded_by_name), donationTotals { gift, pledge },
-    owners, userNames (Map id → name), fmt, today ('YYYY-MM-DD'), option lists
+    owners, userNames (Map id → name), fmt, today ('YYYY-MM-DD'), option lists (+ likelyValues)
+    aiOn (ANTHROPIC_API_KEY set), triage (Map inquiry id → inquiry_triage row + suggested_owner_name, decided_by_name),
+    replies { open: Map inquiry id → unsent draft, sent: Map inquiry id → latest sent reply }, replyLimits { subject, body }
+    Each inquiry has an AI panel (views/admin/crm/_inquiryAi.ejs): triage suggestions to accept or change, and the reply draft.
 %>
 <%
 const fullName = `${contact.first_name} ${contact.last_name}`;
@@ -90,7 +93,7 @@ function describe(a) {
               <% } %>
               <ul class="crm-list" role="list">
                 <% inquiries.forEach((i) => { const stale = i.stale_flag && !i.first_response_at; %>
-                  <li class="inquiry-item<%= stale ? ' inquiry-item--stale' : '' %>">
+                  <li class="inquiry-item<%= stale ? ' inquiry-item--stale' : '' %>" id="inquiry-<%= i.id %>">
                     <div class="inquiry-item__meta">
                       <span class="tag tag--accent"><%= fmt.label(interests, i.interest) %></span>
                       <% if (i.pillar_key) { %><span class="tag pillar-<%= i.pillar_key %>"><%= fmt.label(pillars, i.pillar_key) %></span><% } %>
@@ -116,6 +119,7 @@ function describe(a) {
                         </form>
                       <% } %>
                     </div>
+                    <%- include('_inquiryAi', { i, t: triage.get(i.id), draft: replies.open.get(i.id), sentReply: replies.sent.get(i.id) }) %>
                   </li>
                 <% }) %>
               </ul>

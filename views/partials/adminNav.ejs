@@ -7,7 +7,7 @@
            public/js/admin-nav.js collapses it to icons on desktop and turns it into a pop-up menu on
            small screens (button in adminTopbar.ejs).
   DATA / LINKS:
-    locals.activeNav           'crm' | 'projects' | 'content' | 'consent' | 'field' | 'review' | 'results' | 'team' | 'guide'
+    locals.activeNav           'crm' | 'projects' | 'content' | 'consent' | 'updates' | 'field' | 'review' | 'results' | 'team' | 'guide'
     can.admin                  shows the Manage group (Team access); the routes enforce it too
     locals.staleInquiryCount   number (optional badge)
     locals.pendingReviewCount  number (optional badge)
@@ -26,6 +26,7 @@ const navGroups = [
     { key: 'projects', label: 'Projects', href: '/admin/projects', icon: 'folder' },
     { key: 'content', label: 'Site content', href: '/admin/content', icon: 'file-text' },
     { key: 'consent', label: 'Photos & consent', href: '/admin/consent', icon: 'shield-check' },
+    { key: 'updates', label: 'Donor updates', href: '/admin/updates', icon: 'mail' },
   ] },
   { heading: 'Field', items: [
     { key: 'field', label: 'Field app', href: '/field', icon: 'map-pin' },

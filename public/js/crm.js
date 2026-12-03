@@ -14,6 +14,8 @@
  *   [data-js-hide]      buttons only needed without JavaScript are hidden
  *   [data-confirm]      form asks "are you sure?" before deleting
  *   [data-error-summary] gets focus so screen readers announce form errors
+ *   [data-busy]         a submit button that starts a slow request (AI triage or drafting) shows its
+ *                       data-busy text ("Drafting…") and can't be pressed twice
  * TALKS TO: /admin/crm routes
  */
 
@@ -39,6 +41,13 @@
     form.addEventListener('submit', (event) => {
       if (!window.confirm(form.dataset.confirm)) event.preventDefault();
     });
+  });
+
+  document.addEventListener('submit', (event) => {
+    const button = event.submitter;
+    if (event.defaultPrevented || !button || !button.dataset.busy) return;
+    button.textContent = button.dataset.busy;
+    setTimeout(() => { button.disabled = true; }); // after the browser has read the form
   });
 
   const summary = document.querySelector('[data-error-summary]');

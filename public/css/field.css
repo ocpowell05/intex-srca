@@ -1,0 +1,93 @@
+/* Field app (Page 8) styles, loaded only by views/partials/fieldHead.ejs.
+ * Builds on styles.css tokens (--primary, --surface, --border, --warning…).
+ * System fonts instead of web fonts: nothing extra to download on a slow, costly connection. */
+
+/* body.field only: ".field" alone is also the class on every form-field wrapper (styles.css). */
+body.field {
+  --font-display: Georgia, 'Times New Roman', serif;
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  min-height: 100vh;
+}
+.field-header { padding-top: max(0.875rem, env(safe-area-inset-top)); position: sticky; top: 0; z-index: 5; }
+.field-header .status-pill.is-offline { background: var(--accent); color: var(--on-accent); }
+.field-header .status-pill .dot { background: currentColor; }
+
+.field-hello { font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; margin: 0 0 1rem; }
+.field-cta { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3.25rem; }
+.field-center { text-align: center; margin-top: -0.75rem; }
+.field-empty { color: var(--muted); }
+
+/* "3 waiting to sync" card on the home screen */
+.sync-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  margin: 1rem 0 0; padding: 0.875rem 1rem; border-radius: var(--radius-sm);
+  background: var(--warning-bg); color: var(--warning); font-weight: 600; text-decoration: none;
+}
+.sync-card.is-clear { background: var(--success-bg); color: var(--success); }
+.sync-card.is-alert { background: var(--danger-bg); color: var(--danger); }
+.sync-card__go { font-size: 1.5rem; line-height: 1; }
+
+/* Entry lists (home: recent; queue: unsent) */
+.entry-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.entry-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem;
+  padding: 0.75rem 0.875rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.entry-row--link { color: inherit; text-decoration: none; }
+.entry-row--link:hover, .entry-row--link:focus-visible { border-color: var(--primary); }
+.entry-row--link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btn--danger-outline { background: var(--surface); color: var(--danger); border-color: var(--danger-bg); }
+.btn--danger-outline:hover { border-color: var(--danger); }
+.consent--story { padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.entry-row__main { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; flex: 1; }
+.entry-row__title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entry-row__detail { font-size: 0.8125rem; color: var(--muted); }
+.entry-row .status-pill { flex: none; }
+.progress { height: 6px; margin-top: 0.375rem; border-radius: 3px; background: var(--band); overflow: hidden; }
+.progress span { display: block; height: 100%; background: var(--primary); }
+
+/* Sync screen message */
+.sync-message {
+  margin-bottom: 1rem; padding: 0.875rem 1rem; border-radius: var(--radius-sm);
+  background: var(--surface); border: 1px solid var(--border);
+}
+.sync-message.is-ok { background: var(--success-bg); color: var(--success); border-color: transparent; }
+.sync-message.is-warn { background: var(--warning-bg); color: var(--warning); border-color: transparent; }
+.sync-message.is-alert { background: var(--danger-bg); color: var(--danger); border-color: transparent; }
+
+/* GPS row */
+.gps-row {
+  display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+  padding: 0.75rem 0.875rem; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border);
+}
+.gps-row [data-gps-text] { flex: 1; min-width: 0; }
+.gps-row.is-ok { color: var(--success); }
+.gps-row.is-warn { color: var(--warning); }
+
+/* Photos + consent */
+.photo-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.photo-buttons .btn { display: flex; align-items: center; justify-content: center; gap: 0.375rem; cursor: pointer; }
+.photo-buttons .btn:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.photo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+.photo-item {
+  display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.75rem; align-items: start;
+  padding: 0.75rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.photo-item__thumb { width: 5.5rem; height: 5.5rem; object-fit: cover; border-radius: 6px; background: var(--band); }
+.photo-item__body { display: flex; flex-direction: column; gap: 0.625rem; min-width: 0; }
+.photo-item__top { display: flex; justify-content: space-between; align-items: center; font-size: 0.8125rem; color: var(--muted); }
+.consent { display: flex; flex-direction: column; gap: 0.625rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
+.check { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.9375rem; }
+.check input { width: 1.25rem; height: 1.25rem; margin: 0.1rem 0 0; accent-color: var(--primary); flex: none; }
+.check--consent { font-weight: 600; }
+
+/* "Saved on this phone ✓" */
+.toast {
+  margin: 0 0 1rem; padding: 0.75rem 1rem; border-radius: var(--radius-sm);
+  background: var(--success-bg); color: var(--success); font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: field-toast-in 0.25s ease-out; }
+  @keyframes field-toast-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+}

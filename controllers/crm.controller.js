@@ -14,14 +14,18 @@
  *   markResponded, removeInquiry (admin)   inquiry handling
  *   addPerson, removePerson                additional contacts at an organization
  *   addDonation, removeDonation (admin)    gifts and pledges on donor records
+ *   rerunTriage, decideTriage (editor+)    AI triage suggestions on an inquiry: run again; accept or change each
+ *                                          value (type, pillar, likely value, owner, spam), logged per field
+ *   draftReply, sendReply, discardReply    AI (or template) first reply to an inquiry; staff edit, then send by
+ *     (editor+)                            email (Reply-To: the sender) and the inquiry is marked responded
  *
  * RESPONSES: "first_response_at" on inquiries is what the 5-business-day flag watches. It is set when
  *   staff move the contact to a new status, tick "I've replied" on a note, or click "Mark as responded".
  *
  * Still to build on this page (see routes/crm.routes.js): university applications, rubric, milestones.
  *
- * MODELS: contact, inquiry, user
- * SERVICES: email (owner assignment notice), csvExport, businessDays, formatters, formHelpers
+ * MODELS: contact, inquiry, user, triage, replyDraft
+ * SERVICES: email (owner notice, replies), csvExport, businessDays, formatters, formHelpers, ai, triage, replyDraft
  * VIEWS: views/admin/crm/list.ejs, detail.ejs, form.ejs
  */
 
@@ -31,13 +35,18 @@ const FieldEntry = require('../models/fieldEntry.model');
 const Inquiry = require('../models/inquiry.model');
 const User = require('../models/user.model');
 const Holiday = require('../models/holiday.model');
+const Triage = require('../models/triage.model');
+const ReplyDraft = require('../models/replyDraft.model');
+const { isConfigured: aiOn } = require('../services/ai.service');
+const triageService = require('../services/triage.service');
+const replyService = require('../services/replyDraft.service');
 const { toCsv } = require('../services/csvExport.service');
-const { sendOwnerAssigned } = require('../services/email.service');
+const { sendOwnerAssigned, sendReply: emailReply } = require('../services/email.service');
 const { businessDaysBetween, localDay } = require('../services/businessDays.service');
 const fmt = require('../services/formatters');
 const { readValues, isOption, isEmail, isPhone, hasErrors } = require('../services/formHelpers');
 const {
-  PILLARS, CONTACT_TYPES, CONTACT_STATUSES, INTERESTS, DONATION_KINDS,
+  PILLARS, CONTACT_TYPES, CONTACT_STATUSES, INTERESTS, DONATION_KINDS, LIKELY_VALUES,
 } = require('../config/constants');
 
 const TITLE = (page) => `${page} | Solomon Rise & Care Association`;
@@ -46,6 +55,7 @@ const BASE = '/admin/crm';
 // Lists every CRM view needs for labels and dropdowns.
 const OPTIONS = {
   pillars: PILLARS, contactTypes: CONTACT_TYPES, statuses: CONTACT_STATUSES, interests: INTERESTS, donationKinds: DONATION_KINDS,
+  likelyValues: LIKELY_VALUES,
 };
 
 const toId = (value) => (/^\d{1,9}$/.test(String(value)) ? Number(value) : null);
@@ -122,6 +132,10 @@ async function showBoard(req, res) {
     c.daysWaiting = c.oldest_unanswered_at ? businessDaysBetween(c.oldest_unanswered_at, now, holidays) : null;
     c.daysInStatus = calendarDaysBetween(localDay(c.status_since), today);
   }
+
+  // Unreviewed AI triage: "Possible spam" / "High value" tags on cards.
+  const aiFlags = await Triage.getBoardFlags(contacts.map((c) => c.id));
+  for (const c of contacts) c.aiFlags = aiFlags.get(c.id) || null;
 
   // The board always shows every stage; moving a card between columns changes its status.
   const columns = CONTACT_STATUSES.map((s) => ({ ...s, contacts: contacts.filter((c) => c.status === s.value) }));
@@ -331,6 +345,10 @@ async function showContact(req, res) {
   for (const i of inquiries) {
     i.daysWaiting = i.first_response_at ? null : businessDaysBetween(i.submitted_at, new Date(), holidays);
   }
+  const [triage, replies] = await Promise.all([
+    Triage.getForInquiries(inquiries.map((i) => i.id)),
+    ReplyDraft.getForContact(contact.id),
+  ]);
   const userNames = new Map(owners.map((o) => [String(o.id), o.name]));
   const totals = { gift: 0, pledge: 0 };
   for (const d of donations) totals[d.kind] += Number(d.amount);
@@ -351,6 +369,10 @@ async function showContact(req, res) {
     userNames,
     fmt,
     today: localDay(new Date()),
+    aiOn: aiOn(),
+    triage,
+    replies,
+    replyLimits: { subject: replyService.SUBJECT_MAX, body: replyService.BODY_MAX },
   });
 }
 
@@ -508,6 +530,168 @@ async function removeInquiry(req, res) {
   res.redirect(303, `${BASE}/${contact.id}#inquiries`);
 }
 
+// ---------- AI triage (suggestions; staff decide) ----------
+
+// The inquiry, only if it belongs to this contact.
+async function loadInquiry(req, res, contact) {
+  const inquiryId = toId(req.params.inquiryId);
+  const inquiry = inquiryId && (await Inquiry.getByContact(contact.id)).find((i) => i.id === inquiryId);
+  if (!inquiry) res.status(404).render('errors/404', { title: TITLE('Inquiry not found') });
+  return inquiry || null;
+}
+
+async function rerunTriage(req, res) {
+  const contact = await loadContact(req, res);
+  if (!contact) return;
+  const inquiry = await loadInquiry(req, res, contact);
+  if (!inquiry) return;
+  const anchor = `${BASE}/${contact.id}#inquiry-${inquiry.id}`;
+  if (!aiOn()) {
+    req.flash('error', 'AI triage isn’t switched on yet. An admin needs to add ANTHROPIC_API_KEY.');
+    return res.redirect(303, anchor);
+  }
+  const result = await triageService.run(inquiry.id);
+  if (result?.status === 'done') req.flash('success', 'New AI suggestions are ready to review.');
+  else req.flash('error', result?.error || 'Triage didn’t finish. Try again.');
+  res.redirect(303, anchor);
+}
+
+async function decideTriage(req, res) {
+  const contact = await loadContact(req, res);
+  if (!contact) return;
+  const inquiry = await loadInquiry(req, res, contact);
+  if (!inquiry) return;
+  const anchor = `${BASE}/${contact.id}#inquiry-${inquiry.id}`;
+  const triage = await Triage.getByInquiry(inquiry.id);
+  if (!triage || triage.status !== 'done') {
+    req.flash('error', 'There are no AI suggestions to review for this inquiry.');
+    return res.redirect(303, anchor);
+  }
+
+  const owners = await User.getAssignable();
+  const v = readValues(req.body, ['type', 'pillar_key', 'likely_value', 'owner_id', 'spam']);
+  const chosen = {
+    type: v.type,
+    pillar: v.pillar_key || null,
+    value: v.likely_value,
+    owner_id: toId(v.owner_id),
+    spam: v.spam === 'yes',
+  };
+  const invalid = !isOption(CONTACT_TYPES, chosen.type)
+    || (chosen.pillar && !isOption(PILLARS, chosen.pillar))
+    || !isOption(LIKELY_VALUES, chosen.value)
+    || (v.owner_id && !owners.some((o) => o.id === chosen.owner_id))
+    || !['yes', 'no'].includes(v.spam);
+  if (invalid) {
+    req.flash('error', 'Choose a value from each list before saving the review.');
+    return res.redirect(303, anchor);
+  }
+
+  const actor = req.session.user;
+  const changed = await db.transaction(async (trx) => {
+    const overridden = await Triage.recordDecision(triage, contact.id, chosen, actor.id, trx);
+    const updates = { type: chosen.type, pillar_key: chosen.pillar };
+    if (chosen.owner_id !== contact.owner_id) {
+      updates.owner_id = chosen.owner_id;
+      await recordOwnerChange(trx, contact, chosen.owner_id, actor);
+    }
+    // Confirmed spam: close the contact. Like any move along the pipeline, that also clears "needs a response".
+    if (chosen.spam && contact.status !== 'closed') {
+      updates.status = 'closed';
+      await recordStatusChange(trx, contact, 'closed', actor);
+    }
+    await Contact.update(contact.id, updates, trx);
+    await Contact.logActivity({
+      contact_id: contact.id, actor_id: actor.id, activity_type: 'updated',
+      to_value: overridden.length ? `Reviewed AI triage (changed: ${overridden.join(', ')})` : 'Reviewed AI triage (accepted all)',
+      details: { inquiry_id: inquiry.id, overridden },
+    }, trx);
+    return overridden;
+  });
+  if (chosen.owner_id !== contact.owner_id) await notifyNewOwner({ ...contact, owner_id: chosen.owner_id }, actor);
+
+  req.flash('success', [
+    chosen.spam ? 'Marked as spam and closed.' : 'Triage saved.',
+    changed.length ? `You changed ${changed.length} of the AI’s suggestions (${changed.join(', ')}); that’s logged.` : 'You accepted every AI suggestion.',
+  ].join(' '));
+  res.redirect(303, anchor);
+}
+
+// ---------- reply drafts ----------
+
+async function draftReply(req, res) {
+  const contact = await loadContact(req, res);
+  if (!contact) return;
+  const inquiry = await loadInquiry(req, res, contact);
+  if (!inquiry) return;
+  const actor = req.session.user;
+  const d = await replyService.draft({ contact, inquiry, staff: actor });
+  await ReplyDraft.create({
+    contact_id: contact.id, inquiry_id: inquiry.id, source: d.source, model: d.model,
+    draft_subject: d.subject, draft_body: d.body, created_by: actor.id,
+  });
+  req.flash(d.source === 'ai' ? 'success' : 'error', d.notice);
+  res.redirect(303, `${BASE}/${contact.id}#inquiry-${inquiry.id}`);
+}
+
+async function loadDraft(req, res, contact) {
+  const draftId = toId(req.params.draftId);
+  const draft = draftId && await ReplyDraft.getById(contact.id, draftId);
+  if (!draft) res.status(404).render('errors/404', { title: TITLE('Draft not found') });
+  return draft || null;
+}
+
+async function sendReply(req, res) {
+  const contact = await loadContact(req, res);
+  if (!contact) return;
+  const draft = await loadDraft(req, res, contact);
+  if (!draft) return;
+  const anchor = `${BASE}/${contact.id}#inquiry-${draft.inquiry_id}`;
+  if (draft.sent_at || draft.discarded_at) {
+    req.flash('error', draft.sent_at ? 'This reply was already sent.' : 'This draft was discarded.');
+    return res.redirect(303, anchor);
+  }
+  const subject = typeof req.body.subject === 'string' ? req.body.subject.trim() : '';
+  const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
+  let problem = null;
+  if (!contact.email) problem = 'This contact has no email address. Reply by phone, then add a note.';
+  else if (!subject || subject.length > replyService.SUBJECT_MAX) problem = `Give the email a subject of up to ${replyService.SUBJECT_MAX} characters.`;
+  else if (/[\r\n]/.test(subject)) problem = 'The subject must be on one line.';
+  else if (!body || body.length > replyService.BODY_MAX) problem = `Write a reply of up to ${replyService.BODY_MAX.toLocaleString('en-AU')} characters.`;
+  if (problem) {
+    req.flash('error', problem);
+    return res.redirect(303, anchor);
+  }
+
+  const actor = req.session.user;
+  if (!await emailReply(contact, subject, body, actor)) {
+    req.flash('error', 'The email couldn’t be sent. Your draft is kept; try again in a few minutes.');
+    return res.redirect(303, anchor);
+  }
+  await db.transaction(async (trx) => {
+    const sent = await ReplyDraft.markSent(draft.id, { sent_to: contact.email, sent_subject: subject, sent_body: body, sent_by: actor.id }, trx);
+    if (!sent) return;
+    await Contact.logActivity({ contact_id: contact.id, actor_id: actor.id, activity_type: 'email_sent', to_value: `Reply: ${subject}`.slice(0, 200), details: { reply_draft_id: draft.id } }, trx);
+    const answered = await respond(trx, contact.id, actor, draft.inquiry_id);
+    if (answered.length && contact.status === 'new') {
+      await Contact.update(contact.id, { status: 'contacted' }, trx);
+      await Contact.logActivity({ contact_id: contact.id, actor_id: actor.id, activity_type: 'status_changed', from_value: 'new', to_value: 'contacted' }, trx);
+    }
+  });
+  req.flash('success', `Reply sent to ${contact.email}. Their answer will come to you.`);
+  res.redirect(303, anchor);
+}
+
+async function discardReply(req, res) {
+  const contact = await loadContact(req, res);
+  if (!contact) return;
+  const draft = await loadDraft(req, res, contact);
+  if (!draft) return;
+  await ReplyDraft.discard(contact.id, draft.id);
+  req.flash('success', 'Draft discarded.');
+  res.redirect(303, `${BASE}/${contact.id}#inquiry-${draft.inquiry_id}`);
+}
+
 // ---------- additional people ----------
 
 const PERSON_FIELDS = ['name', 'title', 'email', 'phone', 'is_primary'];
@@ -604,6 +788,11 @@ module.exports = {
   removeNote,
   markResponded,
   removeInquiry,
+  rerunTriage,
+  decideTriage,
+  draftReply,
+  sendReply,
+  discardReply,
   addPerson,
   removePerson,
   addDonation,

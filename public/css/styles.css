@@ -249,7 +249,8 @@ textarea.input { resize: vertical; min-height: 6rem; }
 
 /* Password field with a Show/Hide button inside it (formField reveal: true) */
 .input-reveal { position: relative; }
-.input-reveal .input { padding-right: 4.75rem; }
+/* .field .input (field layout) sets padding later with the same specificity, so match it here too. */
+.input-reveal .input, .field .input-reveal .input { padding-right: 4.75rem; }
 .input-reveal .input::-ms-reveal { display: none; } /* Edge's own eye icon would sit under ours */
 .input-reveal__btn {
   position: absolute; top: 50%; right: 0.375rem; transform: translateY(-50%);
@@ -396,7 +397,14 @@ textarea.input { resize: vertical; min-height: 6rem; }
   .site-logo img { width: 38px; height: 38px; }
   .site-logo__text { font-size: 1rem; }
   .section { padding-block: 3.5rem; }
+  .site-header__inner { column-gap: 0.75rem; }
+  .menu-toggle { flex: none; padding: 0.5rem 0.875rem; }
+  /* With the phone menu active (nav-menu.js), the logo and Menu button always share one line; the logo
+     text wraps instead. Without JavaScript the nav links stay inline and the row may still wrap. */
+  .site-header__inner:has(.site-nav--collapsible) { flex-wrap: nowrap; }
+  .site-logo { min-width: 0; }
 }
+@media (max-width: 380px) { .site-logo__text { font-size: 0.9375rem; } }
 
 /* ========== 5. Admin layout ==========
  * <body class="app">
@@ -443,7 +451,17 @@ textarea.input { resize: vertical; min-height: 6rem; }
 .breadcrumbs [aria-current="page"] { color: var(--ink); font-weight: 600; }
 .admin-topbar__user { display: flex; align-items: center; gap: 0.75rem; }
 .admin-topbar__name { font-size: 0.875rem; font-weight: 600; }
-@media (max-width: 640px) { .admin-topbar__name { display: none; } }
+@media (max-width: 640px) {
+  .admin-topbar { gap: 0.75rem; }
+  .admin-topbar__name { display: none; }
+  /* Room for the page name: only the current breadcrumb, on one line; the role pill is left for wider
+     screens (the Getting started page still states the role). */
+  .admin-topbar__user .status-pill { display: none; }
+  .breadcrumbs { flex-wrap: nowrap; }
+  .breadcrumbs li:not(:last-child) { display: none; }
+  .breadcrumbs li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .breadcrumbs li + li::before { content: none; }
+}
 .admin-content { flex: 1; padding: 2.5rem; }
 
 .page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 2rem; }
@@ -972,6 +990,35 @@ body.crm-is-dragging, body.crm-is-dragging * { cursor: grabbing !important; user
 .inquiry-item__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-size: 0.8125rem; }
 .inquiry-item__message { margin-top: 0.625rem; white-space: pre-line; }
 .inquiry-item__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }
+
+/* AI assist on an inquiry (views/admin/crm/_inquiryAi.ejs): triage suggestions and the reply draft. */
+.inquiry-ai { display: flex; flex-direction: column; gap: 1rem; margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--border); }
+.ai-block { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.ai-block__title {
+  display: inline-flex; align-items: center; gap: 0.375rem; font-family: var(--font-body);
+  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted);
+}
+.ai-block__text { font-size: 0.9375rem; }
+.ai-block__text--warn { color: var(--warning); }
+.ai-block__meta { font-size: 0.8125rem; }
+.ai-flag { display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.25rem 0.625rem; border-radius: var(--radius-sm); font-size: 0.8125rem; font-weight: 600; background: color-mix(in srgb, var(--primary) 9%, white); color: var(--primary-dark); }
+.ai-flag--warn { background: var(--danger-bg); color: var(--danger); }
+.ai-flag--muted { background: #eef0ec; color: var(--muted); }
+.ai-triage, .ai-reply { display: flex; flex-direction: column; gap: 0.875rem; width: 100%; }
+.ai-triage__grid { display: grid; gap: 0.875rem; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+.ai-triage .field__hint { margin-top: 0.25rem; }
+.ai-triage .input, .ai-reply .input { padding: 0.625rem 0.75rem; font-size: 0.9375rem; }
+.ai-triage__spam { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin: 0; padding: 0; border: 0; }
+.ai-triage__spam legend { margin-bottom: 0.25rem; }
+.ai-triage__actions, .ai-reply__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.ai-triage__actions .muted { font-size: 0.8125rem; }
+.ai-reply__to { font-size: 0.875rem; overflow-wrap: anywhere; }
+.ai-reply__body { font-family: var(--font-body); line-height: 1.55; }
+.ai-sent { width: 100%; font-size: 0.875rem; }
+.ai-sent summary { cursor: pointer; }
+.ai-sent__body { margin-top: 0.5rem; padding: 0.75rem 1rem; white-space: pre-wrap; background: var(--bg); border-radius: var(--radius-sm); }
+.crm-card__ai { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.375rem; }
+.tag--warn { background: var(--danger-bg); color: var(--danger); }
 .inquiry-item__delete { margin-left: auto; }
 .crm-list > li.inquiry-item--stale { margin-inline: -1.5rem; padding: 1rem 1.5rem; background: color-mix(in srgb, var(--warning-bg) 60%, white); }
 
@@ -1042,6 +1089,7 @@ a.person__line { color: var(--primary); }
 .tutorial-banner__text { flex: 1 1 20rem; font-size: 0.9375rem; }
 .tutorial-banner__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
 @media (max-width: 900px) { .tutorial-banner { padding-inline: 1.25rem; } }
+@media (max-width: 640px) { .tutorial-banner > .icon { display: none; } }
 
 .guide { display: grid; gap: 2rem; }
 .guide__toc { font-size: 0.9375rem; }
@@ -1097,6 +1145,29 @@ kbd {
 .results-table td.results-table__num a { font-weight: 600; font-variant-numeric: tabular-nums; }
 .results-footnote { margin-top: 0.75rem; font-size: 0.875rem; }
 .results-facts { max-width: 44rem; }
+
+/* --- Donor updates (views/admin/updates/*). Figures in the preview link to their source reports. --- */
+.updates-new { max-width: 44rem; }
+.updates-new__form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; margin-top: 0.75rem; }
+.updates-new__form .field { min-width: 10rem; }
+.updates-warnings { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+.updates-layout { display: grid; gap: 1.5rem; align-items: start; }
+.updates-preview { padding: 2rem; font-size: 1.0625rem; line-height: 1.7; max-width: 44rem; }
+.updates-preview__title { font-size: 1.5rem; margin-bottom: 1rem; }
+.updates-preview p + p { margin-top: 1rem; }
+.fact-ref { font-weight: 700; color: var(--primary-dark); text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; }
+.fact-ref:hover { text-decoration-style: solid; }
+.fact-missing { background: var(--danger-bg); color: var(--danger); padding: 0 0.25rem; border-radius: 4px; }
+.updates-facts { display: flex; flex-direction: column; gap: 0.75rem; }
+.updates-fact { font-size: 0.875rem; padding-left: 0.75rem; border-left: 3px solid var(--border); scroll-margin-top: 1.5rem; }
+.updates-fact:target { border-left-color: var(--accent); background: var(--warning-bg); }
+.updates-fact code { font-size: 0.75rem; color: var(--muted); }
+.updates-fact__reports { margin-top: 0.125rem; color: var(--muted); }
+.updates-sources__sub { margin: 1.5rem 0 0.75rem; font-size: 1rem; }
+.updates-plain { font-family: var(--font-body); line-height: 1.55; margin-top: 0.75rem; }
+@media (min-width: 1100px) {
+  .updates-layout { grid-template-columns: minmax(0, 44rem) minmax(16rem, 1fr); }
+}
 
 /* --- Team access (views/admin/team/*.ejs) --- */
 .team-table { overflow: visible; }  /* the Manage menu may drop below the last row */

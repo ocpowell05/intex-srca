@@ -30,6 +30,7 @@
  *   /admin/projects   routes/projects.routes.js   Project management (field reports + photos)
  *   /admin/content    routes/cms.routes.js        Page 6
  *   /admin/consent    routes/consent.routes.js    Page 7
+ *   /admin/updates    routes/updates.routes.js    Donor updates (AI drafts from approved field data)
  *   /field            routes/field.routes.js      Page 8
  *   /staff/review     routes/review.routes.js     Page 9
  *   /staff/guide      routes/guide.routes.js      Getting started guide + CRM tour (any staff)
@@ -103,7 +104,7 @@ app.use('/get-involved', require('./routes/involved.routes'));
 app.use('/', require('./routes/auth.routes'));
 
 // Staff pages hold private contact details: never let the browser or a proxy cache them.
-app.use(['/admin', '/staff', '/field', '/account'], (req, res, next) => {
+app.use(['/admin', '/staff', '/field', '/account', '/api'], (req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
 });
@@ -111,8 +112,11 @@ app.use('/admin/crm', require('./routes/crm.routes'));
 app.use('/admin/team', require('./routes/team.routes'));
 app.use('/account', require('./routes/account.routes'));
 app.use('/admin/projects', require('./routes/projects.routes'));
+app.use('/field', require('./routes/field.routes'));
+app.use('/api/sync', require('./routes/api/sync.routes'));
 app.use('/staff/review', require('./routes/review.routes'));
 app.use('/admin/consent', require('./routes/consent.routes'));
+app.use('/admin/updates', require('./routes/updates.routes'));
 app.use('/staff/guide', require('./routes/guide.routes'));
 app.use('/staff/results', require('./routes/results.routes'));
 app.use('/admin/content', require('./routes/cms.routes'));
