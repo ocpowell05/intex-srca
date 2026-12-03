@@ -2,7 +2,8 @@
  * FILE: controllers/home.controller.js — PAGE 2: Home
  *
  * BUILT: showHome (with the impact numbers and Stories sections), renderHome (also used for Page 6
- *        previews of the 'home' and 'results' content), showStory, sendStoryPhoto
+ *        previews of the 'home' and 'results' content), showStory, renderStory (also used for Page 6 story
+ *        previews), sendStoryPhoto
  * FUNCTIONS TO BUILD: showPillar, showMap, mapData
  *   - Page text is the PUBLISHED version from Site content (services/versioning.service.js,
  *     fields in config/contentSections.js); it falls back to the default text without a database
@@ -106,17 +107,25 @@ async function showHome(req, res) {
   await renderHome(req, res, { content: await getPublishedPage('home') });
 }
 
-async function showStory(req, res) {
-  const found = await storyModel.getPublicBySlug(req.params.slug);
-  if (!found) return res.status(404).render('errors/404', { title: `Page not found | ${SITE}` });
-  const story = await withFiles(found);
+// Renders one story. story: { title, body, pillar_key, project_name, project_province, published_at,
+// photos [{ id, src, caption, alt_text }] }. Used by the public page and by Page 6 previews, whose photo
+// src points at the staff-only image route (the draft's photos aren't public yet).
+function renderStory(req, res, { story, preview = null }) {
   res.render('public/home/story', {
     title: `${story.title} | ${SITE}`,
     description: excerpt(story.body),
     pillar: PILLARS.find((p) => p.key === story.pillar_key),
     story: { ...story, paragraphs: paragraphs(story.body) },
+    preview,
     fmt,
   });
+}
+
+async function showStory(req, res) {
+  const found = await storyModel.getPublicBySlug(req.params.slug);
+  if (!found) return res.status(404).render('errors/404', { title: `Page not found | ${SITE}` });
+  const story = await withFiles(found);
+  renderStory(req, res, { story: { ...story, photos: story.photos.map((p) => ({ ...p, src: `/stories/photos/${p.id}` })) } });
 }
 
 // Sends a story photo to anyone, but only while the story is public and the photo's consent is valid.
@@ -128,4 +137,4 @@ async function sendStoryPhoto(req, res) {
   sendPhoto(res, photo, () => res.status(404).render('errors/404', { title: `Page not found | ${SITE}` }));
 }
 
-module.exports = { showHome, renderHome, showStory, sendStoryPhoto };
+module.exports = { showHome, renderHome, showStory, renderStory, sendStoryPhoto };

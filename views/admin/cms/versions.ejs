@@ -6,7 +6,7 @@
   DATA / LINKS: controllers/cms.controller.js and cmsBusiness.controller.js showVersions / restore
     baseUrl (e.g. /admin/content/home), itemLabel (e.g. 'Home page'), originalLabel (who version 1 is
     credited to when no one saved it), fmt
-    versions [{ id, version_number, created_at, author_name, published_at, publisher_name,
+    versions [{ id, version_number, created_at, author_name, published_at, publisher_name, discarded_at, discarder_name,
                 restored_from_number, changes: [label] | null (first version), isLatest, isLive }]
 %>
 <% const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls }); -%>
@@ -54,6 +54,7 @@
                     <span class="data-table__primary">Version <%= v.version_number %></span>
                     <% if (v.isLive) { %><span class="status-pill"><span class="dot"></span>Live</span><% } %>
                     <% if (v.isLatest && !v.isLive) { %><span class="status-pill status-pill--warning"><span class="dot"></span>Latest draft</span><% } %>
+                    <% if (v.discarded_at) { %><span class="status-pill status-pill--muted"><span class="dot"></span>Discarded</span><% } %>
                   </td>
                   <td class="data-table__nowrap">
                     <%= fmt.dateTime(v.created_at) %>
@@ -61,6 +62,7 @@
                   </td>
                   <td>
                     <% if (v.restored_from_number) { %><p class="cms-change-note">Restored from version <%= v.restored_from_number %></p><% } %>
+                    <% if (v.discarded_at) { %><p class="cms-change-note cms-change-note--muted">Discarded <%= fmt.dateTime(v.discarded_at) %><%= v.discarder_name ? ` by ${v.discarder_name}` : '' %>, never published</p><% } %>
                     <% if (v.changes === null) { %>
                       <span class="data-table__secondary">First version</span>
                     <% } else if (v.changes.length === 0) { %>

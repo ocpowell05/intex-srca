@@ -1038,6 +1038,8 @@ Unique: `(entity_type, entity_id)`. CHECK: `entity_type = 'page'` requires `slug
 | published_at | timestamptz | yes | set if this version was ever published |
 | published_by | int | yes | → users, SET NULL |
 | restored_from_version_id | int | yes | → content_versions |
+| discarded_at | timestamptz | yes | set when "Discard changes" dropped this unpublished draft; the item went back to its live version. The row is kept |
+| discarded_by | int | yes | → users, SET NULL |
 
 Unique: `(content_item_id, version_number)`.
 

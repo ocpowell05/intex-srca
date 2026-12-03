@@ -77,6 +77,7 @@ const listedLive = editing && Boolean(business.published_at);
                   <button type="submit" class="btn btn--primary btn--sm">Publish version <%= current.version_number %></button>
                 </form>
               <% } %>
+              <%- include('../../partials/cmsDiscard', { baseUrl: base, current, published }) %>
             </div>
           </section>
         <% } %>

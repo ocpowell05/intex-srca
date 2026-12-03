@@ -8,11 +8,12 @@
  *   preview                  the real public template with a version's text (editor+)
  *   publish                  makes the latest version live (editor+)
  *   showVersions, restore    history; restoring copies an old version into a new draft (editor+)
+ *   discard                  "Discard changes": back to the live version without publishing (editor+)
  *
  * Built so far: page text (config/contentSections.js) for the Home, About, Get Involved and Transparency
  * pages, and the words around the impact numbers ('results'; the numbers themselves come only from Page 10).
- * Business profiles have their own controller (controllers/cmsBusiness.controller.js); the content list
- * links to them and its Recent changes include their saves.
+ * Business profiles and stories have their own controllers (cmsBusiness.controller.js, cmsStory.controller.js);
+ * the content list links to them and its Recent changes include their saves.
  * Still to build: business profiles, result labels, stories (see db/ERD.md "How CMS editing works").
  *
  * MODELS: content        SERVICES: versioning
@@ -30,7 +31,9 @@ const { renderAbout } = require('./about.controller');
 const { renderInvolved } = require('./involved.controller');
 const { renderTransparency } = require('./info.controller');
 const businessProfile = require('../config/businessProfile');
+const storyProfile = require('../config/storyProfile');
 const Business = require('../models/business.model');
+const Story = require('../models/story.model');
 
 const SITE = 'Solomon Rise & Care Association';
 const LIST_URL = '/admin/content';
@@ -69,24 +72,26 @@ async function showList(req, res) {
       publishedAt: item?.published_at ?? null,
     };
   });
-  // Every page's and business profile's saves in one list, so staff can see what each change was made on.
-  // Pages no longer in config/contentSections.js are skipped.
+  // Every page's, business profile's and story's saves in one list, so staff can see what each change was
+  // made on. Pages no longer in config/contentSections.js are skipped.
+  const KINDS = {
+    business: (v) => ({ baseUrl: `${LIST_URL}/businesses/${v.entity_id}`, pageLabel: `Business: ${v.business_name}`, originalLabel: 'Profile before version history', diff: businessProfile.changedFields }),
+    story: (v) => ({ baseUrl: `${LIST_URL}/stories/${v.entity_id}`, pageLabel: `Story: ${v.story_title}`, originalLabel: 'Story before version history', diff: storyProfile.changedFields }),
+    page: (v) => ({ baseUrl: `${LIST_URL}/${v.slug}`, pageLabel: sections.getPage(v.slug).label, originalLabel: 'Original site text', diff: (a, b) => sections.changedFields(v.slug, a, b) }),
+  };
   const recentChanges = (await Content.listRecentVersions(RECENT_CHANGES))
-    .filter((v) => v.entity_type === 'business' || sections.getPage(v.slug))
+    .filter((v) => v.entity_type !== 'page' || sections.getPage(v.slug))
     .map((v) => {
-      const isBusiness = v.entity_type === 'business';
+      const { diff, ...kind } = KINDS[v.entity_type](v);
       return {
         ...v,
-        baseUrl: isBusiness ? `${LIST_URL}/businesses/${v.entity_id}` : `${LIST_URL}/${v.slug}`,
-        pageLabel: isBusiness ? `Business: ${v.business_name}` : sections.getPage(v.slug).label,
-        originalLabel: isBusiness ? 'Profile before version history' : 'Original site text',
-        changes: v.version_number === 1 ? null
-          : (isBusiness ? businessProfile.changedFields(v.previous_body, v.body) : sections.changedFields(v.slug, v.previous_body, v.body)),
+        ...kind,
+        changes: v.version_number === 1 ? null : diff(v.previous_body, v.body),
         isLatest: v.id === v.current_version_id,
         isLive: v.id === v.published_version_id,
       };
     });
-  const businessCount = (await Business.getAllForStaff()).length;
+  const [businessCount, storyCount] = (await Promise.all([Business.getAllForStaff(), Story.getAllForStaff()])).map((rows) => rows.length);
   res.render('admin/cms/list', {
     title: `Site content | ${SITE}`,
     activeNav: 'content',
@@ -94,6 +99,7 @@ async function showList(req, res) {
     pages,
     recentChanges,
     businessCount,
+    storyCount,
     fmt,
   });
 }
@@ -253,4 +259,17 @@ async function restore(req, res) {
   res.redirect(303, editUrl(pageKey));
 }
 
-module.exports = { showList, showEdit, saveDraft, preview, publish, showVersions, restore };
+// POST /admin/content/:page/discard   body: current_version_id (the latest version they were looking at)
+// Drops the unpublished draft(s); the editor goes back to the live text. Nothing is published or deleted.
+async function discard(req, res) {
+  const pageKey = req.params.page;
+  if (!sections.getPage(pageKey)) return notFound(res);
+  const item = await versioning.ensurePageItem(pageKey);
+  const result = await versioning.discardDraft({ itemId: item.id, currentVersionId: positiveInt(req.body.current_version_id), userId: req.session.user.id });
+
+  const message = versioning.discardMessage(result);
+  req.flash(message.type, message.text);
+  res.redirect(303, editUrl(pageKey));
+}
+
+module.exports = { showList, showEdit, saveDraft, preview, publish, showVersions, restore, discard };

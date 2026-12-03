@@ -8,6 +8,7 @@
  *   preview                  the real Transparency page with a version of the profile
  *   publish                  copies the latest version into the live businesses row
  *   showVersions, restore    history; restoring copies an old version into a new draft
+ *   discard                  "Discard changes": drops unpublished drafts, back to the live version
  *
  * Fields, checks and the version → live row mapping: config/businessProfile.js. The workflow rules
  * (never overwrite, publish only the latest, restore never publishes) are services/versioning.service.js.
@@ -47,24 +48,10 @@ async function loadBusiness(req, res) {
   return business || null;
 }
 
-// The business's content item, creating it if the business was added before profiles were versioned:
-// version 1 is the live row as it is (published if the business is on the site).
-async function ensureItem(business) {
-  const existing = await Content.findByEntity('business', business.id);
-  if (existing) return existing;
-  try {
-    return await db.transaction(async (trx) => {
-      const listed = Boolean(business.published_at);
-      const item = await Content.createItem({ entity_type: 'business', entity_id: business.id, status: listed ? 'published' : 'draft' }, trx);
-      const version = await Content.createVersion({ content_item_id: item.id, body: profile.bodyFromRow(business), author_id: null }, trx);
-      if (listed) await Content.markVersionPublished(version.id, null, trx);
-      return Content.updateItem(item.id, { current_version_id: version.id, published_version_id: listed ? version.id : null }, trx);
-    });
-  } catch (err) {
-    if (err.code === '23505') return Content.findByEntity('business', business.id); // created by a request at the same moment
-    throw err;
-  }
-}
+// The business's content item; a business added before profiles were versioned gets version 1 from its live row.
+const ensureItem = (business) => versioning.ensureRecordItem('business', business.id, {
+  initialBody: profile.bodyFromRow(business), listed: Boolean(business.published_at),
+});
 
 // "Gizo Fish Co-op" → "gizo-fish-co-op", plus "-2", "-3"… if taken. Set once when the business is added.
 async function uniqueSlug(name, trx) {
@@ -142,9 +129,7 @@ async function createBusiness(req, res) {
       slug: await uniqueSlug(values.name, trx),
       active: true,
     }, trx);
-    const item = await Content.createItem({ entity_type: 'business', entity_id: row.id, status: 'draft', created_by: req.session.user.id }, trx);
-    const version = await Content.createVersion({ content_item_id: item.id, body: values, author_id: req.session.user.id }, trx);
-    await Content.updateItem(item.id, { current_version_id: version.id }, trx);
+    await versioning.createRecordItem(trx, { entityType: 'business', entityId: row.id, body: values, userId: req.session.user.id });
     return row;
   });
   req.flash('success', `${business.name} was added as draft version 1. It isn’t on the public site yet: preview it, then publish when it’s ready.`);
@@ -294,4 +279,17 @@ async function restore(req, res) {
   res.redirect(303, editUrl(business.id));
 }
 
-module.exports = { showList, showNew, createBusiness, showEdit, saveDraft, preview, publish, showVersions, restore };
+
+// POST /admin/content/businesses/:id/discard   body: current_version_id
+// "Discard changes": drops the unpublished draft(s), back to the live version. Nothing is published or deleted.
+async function discard(req, res) {
+  const business = await loadBusiness(req, res);
+  if (!business) return;
+  const item = await ensureItem(business);
+  const result = await versioning.discardDraft({ itemId: item.id, currentVersionId: positiveInt(req.body.current_version_id), userId: req.session.user.id });
+  const message = versioning.discardMessage(result);
+  req.flash(message.type, message.text);
+  res.redirect(303, editUrl(business.id));
+}
+
+module.exports = { showList, showNew, createBusiness, showEdit, saveDraft, preview, publish, showVersions, restore, discard };

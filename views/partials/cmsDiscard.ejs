@@ -1,0 +1,16 @@
+<%#
+  PARTIAL: cmsDiscard
+  PAGE: 6 — Site Management (every editor's status box: pages, business profiles, stories)
+  PURPOSE: "Discard changes": drops the unpublished draft(s) and puts the editor back to the live version.
+           Nothing on the public site changes and nothing is deleted (discarded drafts stay in History).
+           Shown only while there's a draft AND a live version to go back to.
+  DATA / LINKS: { baseUrl (e.g. /admin/content/home), current, published } (content_versions rows, published
+                may be null) and fmt. Posts current_version_id so a draft saved by someone else since isn't
+                discarded unseen (services/versioning.service.js discardDraft).
+%>
+<% if (published && current && current.id !== published.id) { -%>
+  <form method="post" action="<%= baseUrl %>/discard" data-confirm="Discard version <%= current.version_number %> and any other unpublished changes? The editor goes back to version <%= published.version_number %>, the version on the public site<%= published.published_at ? ` (published ${fmt.calendarDate(published.published_at)})` : '' %>. The public site doesn’t change, and discarded drafts stay in History.">
+    <input type="hidden" name="current_version_id" value="<%= current.id %>">
+    <button type="submit" class="btn btn--outline btn--sm">Discard changes</button>
+  </form>
+<% } -%>

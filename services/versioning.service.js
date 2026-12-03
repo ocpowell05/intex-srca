@@ -13,6 +13,8 @@
  *     so nobody publishes text they haven't seen.
  *   - Restoring copies an old version into a NEW draft (restored_from_version_id). It never publishes.
  *   - Saves check which version the form started from; if someone else saved since, nothing is saved.
+ *   - Discarding puts the item back to its live version without publishing anything. The dropped drafts
+ *     are kept and marked discarded (who + when); they can still be previewed and restored from History.
  *   Role checks (admin/editor only) are on the routes (routes/cms.routes.js).
  *
  * content_items.status: 'published' when the latest version is the live one, otherwise 'draft'.
@@ -22,6 +24,7 @@
 
 const db = require('../config/db');
 const Content = require('../models/content.model');
+const fmt = require('./formatters');
 const { getPage, defaultBody, withDefaults } = require('../config/contentSections');
 
 // What the public page shows. Falls back to the default text if the page was never published or the
@@ -55,6 +58,33 @@ async function ensurePageItem(pageKey) {
   }
 }
 
+/**
+ * The content item of a record (business, story), creating it if the record existed before it was versioned:
+ * version 1 is the live record as it is (initialBody), published if the record is on the site (listed).
+ */
+async function ensureRecordItem(entityType, entityId, { initialBody, listed }) {
+  const existing = await Content.findByEntity(entityType, entityId);
+  if (existing) return existing;
+  try {
+    return await db.transaction(async (trx) => {
+      const item = await Content.createItem({ entity_type: entityType, entity_id: entityId, status: listed ? 'published' : 'draft' }, trx);
+      const version = await Content.createVersion({ content_item_id: item.id, body: initialBody, author_id: null }, trx);
+      if (listed) await Content.markVersionPublished(version.id, null, trx);
+      return Content.updateItem(item.id, { current_version_id: version.id, published_version_id: listed ? version.id : null }, trx);
+    });
+  } catch (err) {
+    if (err.code === '23505') return Content.findByEntity(entityType, entityId); // created by a request at the same moment
+    throw err;
+  }
+}
+
+/** A new record's content item with the person's first draft as version 1 (inside the caller's transaction). */
+async function createRecordItem(trx, { entityType, entityId, body, userId }) {
+  const item = await Content.createItem({ entity_type: entityType, entity_id: entityId, status: 'draft', created_by: userId }, trx);
+  const version = await Content.createVersion({ content_item_id: item.id, body, author_id: userId }, trx);
+  return Content.updateItem(item.id, { current_version_id: version.id }, trx);
+}
+
 const sameBody = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // Pages normalize through their section definitions; records pass their own normalize.
 const normalizerFor = ({ pageKey, normalize }) => normalize || ((body) => withDefaults(pageKey, body));
@@ -83,7 +113,9 @@ async function saveDraft({ itemId, pageKey, normalize, body, baseVersionId, user
 /**
  * Publishes versionId, which must be the latest version. onPublish(trx, body) (records only) writes the
  * version into the live table in the same transaction, so the live row and the history never disagree.
- * Returns { status: 'published', version } | { status: 'already' } | { status: 'stale' }
+ * onPublish may refuse by returning { status: 'blocked', reasons: [...] } before writing anything
+ * (stories without usable consent); then nothing is published.
+ * Returns { status: 'published', version } | { status: 'already' } | { status: 'stale' } | { status: 'blocked', reasons }
  *   stale: a newer version was saved after the person loaded this one; nothing was published.
  */
 async function publish({ itemId, versionId, userId, onPublish = null }) {
@@ -93,7 +125,10 @@ async function publish({ itemId, versionId, userId, onPublish = null }) {
     if (item.published_version_id === item.current_version_id) return { status: 'already' };
 
     const version = await Content.getVersion(itemId, item.current_version_id, trx);
-    if (onPublish) await onPublish(trx, version.body);
+    if (onPublish) {
+      const refused = await onPublish(trx, version.body);
+      if (refused?.status === 'blocked') return refused;
+    }
     await Content.markVersionPublished(item.current_version_id, userId, trx);
     await Content.updateItem(itemId, { published_version_id: item.current_version_id, status: 'published' }, trx);
     return { status: 'published', version };
@@ -122,4 +157,49 @@ async function restore({ itemId, pageKey, normalize, versionId, userId }) {
   });
 }
 
-module.exports = { getPublishedPage, ensurePageItem, saveDraft, publish, restore };
+/**
+ * Drops the unpublished drafts: the latest version becomes the live one again. Nothing is deleted.
+ * currentVersionId is the latest version the person was looking at, so nobody discards a draft they
+ * haven't seen (someone may have saved a newer one since).
+ * Returns { status: 'discarded', numbers, live } | { status: 'nothing' } | { status: 'stale' } | { status: 'no_live' }
+ *   numbers: the version numbers just marked discarded; live: the live version (+ publisher_name)
+ */
+async function discardDraft({ itemId, currentVersionId, userId }) {
+  return db.transaction(async (trx) => {
+    const item = await Content.lockById(itemId, trx);
+    if (Number(currentVersionId) !== item.current_version_id) return { status: 'stale' };
+    if (item.current_version_id === item.published_version_id) return { status: 'nothing' };
+    if (!item.published_version_id) return { status: 'no_live' }; // never published: nothing to go back to
+    const live = await Content.getVersion(itemId, item.published_version_id, trx);
+    const numbers = await Content.markDiscardedAfter(itemId, live.version_number, userId, trx);
+    await Content.updateItem(itemId, { current_version_id: live.id, status: 'published' }, trx);
+    return { status: 'discarded', numbers, live };
+  });
+}
+
+/**
+ * The flash message after discardDraft, the same for every editor. Says plainly which version is live
+ * (with its publish date) and which version numbers were dropped, since numbers keep climbing even when
+ * nothing new was published.
+ */
+function discardMessage(result) {
+  if (result.status === 'stale') {
+    return { type: 'error', text: 'Nothing was discarded: someone saved a newer version after you opened this page. Check it, then discard again if you still want to.' };
+  }
+  if (result.status === 'no_live') {
+    return { type: 'error', text: 'Nothing was discarded: this has never been published, so there’s no live version to go back to.' };
+  }
+  if (result.status === 'nothing') return { type: 'success', text: 'There were no unpublished changes to discard.' };
+  const { numbers, live } = result;
+  const range = numbers.length === 1 ? `Version ${numbers[0]} was`
+    : (numbers[numbers.length - 1] - numbers[0] + 1 === numbers.length
+      ? `Versions ${numbers[0]}–${numbers[numbers.length - 1]} were`
+      : `Versions ${numbers.slice(0, -1).join(', ')} and ${numbers[numbers.length - 1]} were`);
+  const when = live.published_at ? ` (published ${fmt.calendarDate(live.published_at)}${live.publisher_name ? ` by ${live.publisher_name}` : ''})` : '';
+  return {
+    type: 'success',
+    text: `Changes discarded. The editor shows version ${live.version_number} again, the version on the public site${when}. ${range} never published; ${numbers.length === 1 ? 'it’s' : 'they’re'} kept in History, marked Discarded.`,
+  };
+}
+
+module.exports = { getPublishedPage, ensurePageItem, ensureRecordItem, createRecordItem, saveDraft, publish, restore, discardDraft, discardMessage };

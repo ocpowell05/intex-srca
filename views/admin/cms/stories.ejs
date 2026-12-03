@@ -1,0 +1,103 @@
+<%#
+  VIEW: views/admin/cms/stories.ejs
+  PAGE: 6 — Site Management, stories (editors and admins)
+  PURPOSE: Every success story: whether it's on the website, its consent status (a published story whose
+           consent was withdrawn is hidden automatically) and whether it has unpublished changes.
+  DATA / LINKS: controllers/cmsStory.controller.js showList
+    stories [{ id, title, slug, person_name, pillarLabel, published_at, consentStatus { value, label, usable },
+               c_subject_name, hasDraft, current_number, current_saved_at, current_author_name }]
+    fmt
+%>
+<%
+const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
+const pill = (s) => (s.usable ? '' : (s.value === 'withdrawn' ? 'status-pill--danger' : 'status-pill--warning'));
+-%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <a href="/admin/content" class="crm-back"><%- icon('chevron-left') %>Site content</a>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Site content</p>
+            <h1 class="page-header__title">Stories</h1>
+            <p class="page-header__subtitle">Success stories on the home page. Each one needs the person&rsquo;s recorded consent to be published, and withdrawing that consent on the Photos &amp; consent page takes it off the site straight away.</p>
+          </div>
+          <div class="page-header__actions">
+            <a href="/admin/content/stories/new" class="btn btn--primary btn--sm"><%- icon('plus') %>Add a story</a>
+            <a href="/#stories" class="btn btn--outline btn--sm" target="_blank" rel="noopener"><%- icon('house') %>Live page</a>
+          </div>
+        </header>
+
+        <%- include('../../partials/flash') %>
+
+        <% if (!stories.length) { %>
+          <p class="cms-note">No stories yet. Add one to show it on the home page.</p>
+        <% } else { %>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Story</th>
+                  <th scope="col">On the website</th>
+                  <th scope="col">Consent</th>
+                  <th scope="col">Last saved</th>
+                  <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                <% stories.forEach((s) => { %>
+                  <tr>
+                    <td>
+                      <span class="data-table__primary"><a href="/admin/content/stories/<%= s.id %>/edit"><%= s.title %></a></span>
+                      <span class="data-table__secondary"><%= [s.person_name, s.pillarLabel].filter(Boolean).join(' · ') %></span>
+                    </td>
+                    <td class="data-table__nowrap">
+                      <% if (s.published_at && s.consentStatus.usable) { %>
+                        <span class="status-pill"><span class="dot"></span>Shown</span>
+                      <% } else if (s.published_at) { %>
+                        <span class="status-pill status-pill--danger"><span class="dot"></span>Hidden: consent</span>
+                      <% } else { %>
+                        <span class="status-pill status-pill--muted"><span class="dot"></span>Hidden</span>
+                      <% } %>
+                      <% if (s.hasDraft) { %><span class="status-pill status-pill--warning"><span class="dot"></span>Unpublished changes</span><% } %>
+                    </td>
+                    <td>
+                      <span class="status-pill <%= pill(s.consentStatus) %>"><%= s.consentStatus.label %></span>
+                      <% if (s.c_subject_name) { %><span class="data-table__secondary"><%= s.c_subject_name %></span><% } %>
+                    </td>
+                    <td class="data-table__nowrap">
+                      <% if (s.current_saved_at) { %>
+                        <%= fmt.dateTime(s.current_saved_at) %>
+                        <span class="data-table__secondary">Version <%= s.current_number %><%= s.current_author_name ? ` by ${s.current_author_name}` : '' %></span>
+                      <% } else { %>
+                        <span class="data-table__secondary">Not edited here yet</span>
+                      <% } %>
+                    </td>
+                    <td class="data-table__nowrap cms-actions">
+                      <a class="btn btn--outline btn--sm" href="/admin/content/stories/<%= s.id %>/edit"><%- icon('file-text') %>Edit</a>
+                      <a class="text-link" href="/admin/content/stories/<%= s.id %>/preview">Preview</a>
+                      <a class="text-link" href="/admin/content/stories/<%= s.id %>/versions">History</a>
+                    </td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } %>
+      </main>
+    </div>
+  </div>
+</body>
+</html>

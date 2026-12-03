@@ -6,7 +6,7 @@
            the Edit / Preview / History links show for editors and admins (the routes enforce it too).
   DATA / LINKS: controllers/cms.controller.js showList
     pages [{ key, label, path, summary, hasDraft, currentNumber, publishedNumber, savedAt, authorName, publishedAt }]
-    businessCount  number of businesses (Business profiles row)
+    businessCount, storyCount  how many businesses and stories (their rows link to their own lists)
     recentChanges [{ id, baseUrl, pageLabel, originalLabel, version_number, created_at, author_name, published_at,
                      restored_from_number, changes: [label] | null (first version), isLatest, isLive }]
     fmt
@@ -95,13 +95,26 @@
                   </td>
                 <% } %>
               </tr>
+              <tr>
+                <td>
+                  <span class="data-table__primary"><% if (can.edit) { %><a href="/admin/content/stories">Stories</a><% } else { %>Stories<% } %></span>
+                  <span class="data-table__secondary">Success stories on the home page and their own pages. Each needs the person&rsquo;s recorded consent before it can be published.</span>
+                </td>
+                <td class="data-table__nowrap"><span class="data-table__secondary"><%= storyCount %> stor<%= storyCount === 1 ? 'y' : 'ies' %></span></td>
+                <td class="data-table__nowrap"><span class="data-table__secondary">Each story has its own history</span></td>
+                <% if (can.edit) { %>
+                  <td class="data-table__nowrap cms-actions">
+                    <a class="btn btn--outline btn--sm" href="/admin/content/stories"><%- icon('file-text') %>Open</a>
+                  </td>
+                <% } %>
+              </tr>
             </tbody>
           </table>
         </div>
 
         <section class="cms-recent" aria-labelledby="recent-heading">
           <h2 id="recent-heading" class="section-title cms-recent__title">Recent changes</h2>
-          <p class="cms-note">The latest saves on every page and business profile, newest first. Each keeps its own version numbers.</p>
+          <p class="cms-note">The latest saves on every page, business profile and story, newest first. Each keeps its own version numbers.</p>
           <% if (!recentChanges.length) { %>
             <p class="cms-note">No changes yet.</p>
           <% } else { %>
