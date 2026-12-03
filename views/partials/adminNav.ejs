@@ -4,8 +4,9 @@
   PURPOSE: Staff sidebar (admin / editor / viewer), drawn from config/staffMenu.js. CRM, Projects, Site content, Consent, Field, Review,
            Results, Team access (admins only), Getting started, Change password, Public site, with badges for stale inquiries and
            pending reviews. Role-specific actions are hidden on each page, not here.
-           public/js/admin-nav.js collapses it to icons on desktop and turns it into a pop-up menu on
-           small screens (button in adminTopbar.ejs). Log out is in adminTopbar.ejs, next to the initials.
+           public/js/admin-nav.js collapses it to icons on desktop (the chevron button at the top of the sidebar,
+           next to the logo) and turns it into a pop-up menu on small screens (the "Menu" button in adminTopbar.ejs).
+           Log out is in adminTopbar.ejs, next to the initials.
   DATA / LINKS:
     locals.activeNav           'crm' | 'projects' | 'content' | 'consent' | 'updates' | 'field' | 'review' | 'results' | 'team' | 'guide'
     can.admin                  shows the Manage group (Team access); the routes enforce it too
@@ -33,13 +34,19 @@ const navGroups = (locals.staffMenu || [])
 <%# No defer: applies the saved collapsed state before the sidebar is drawn (see the script). %>
 <script src="/js/admin-nav.js"></script>
 <aside class="admin-sidebar" id="admin-sidebar" aria-label="Staff menu">
-  <a href="/admin/crm" class="admin-brand">
-    <img src="/images/srca-mark.png" alt="" width="34" height="34">
-    <span class="admin-brand__text">
-      <span class="admin-brand__name">Solomon Rise &amp; Care</span>
-      <span class="admin-brand__sub">Staff workspace</span>
-    </span>
-  </a>
+  <div class="admin-sidebar__top">
+    <a href="/admin/crm" class="admin-brand">
+      <img src="/images/srca-mark.png" alt="" width="34" height="34">
+      <span class="admin-brand__text">
+        <span class="admin-brand__name">Solomon Rise &amp; Care</span>
+        <span class="admin-brand__sub">Staff workspace</span>
+      </span>
+    </a>
+    <%# Desktop only: collapses the sidebar to icons and back. public/js/admin-nav.js; hidden until it runs. %>
+    <button type="button" class="admin-collapse-toggle" data-admin-collapse aria-controls="admin-sidebar" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar" hidden>
+      <%- include('icon', { name: 'chevron-left', cls: 'icon--sm' }) %>
+    </button>
+  </div>
   <nav aria-label="Staff" data-tour="nav">
     <% navGroups.forEach((group) => { %>
       <p class="admin-nav__heading"><%= group.heading %></p>

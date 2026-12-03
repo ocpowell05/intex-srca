@@ -22,7 +22,7 @@ async function renderAbout(req, res, { content, preview = null }) {
   const page = await withPhotos('about', content, { preview: Boolean(preview) });
   res.render('public/about/index', {
     title: 'About | Solomon Rise & Care Association',
-    description: 'Meet the founders and team of Solomon Rise and Care Association, a charitable trust in Honiara helping Solomon Islands families with education, safe homes and clean water.',
+    description: 'Meet the founders and team of Solomon Rise and Care Association, a registered charitable trust in Honiara helping Solomon Islands families with education, safe homes and clean water.',
     content: page,
     preview,
     work: WORK.map((section) => ({ photo: page[section].photo, title: page[section].title, body: page[section].body })),

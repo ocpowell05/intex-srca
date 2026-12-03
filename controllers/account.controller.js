@@ -21,13 +21,15 @@ const bcrypt = require('bcrypt');
 const User = require('../models/user.model');
 const { checkNewPassword, hash, MIN_LENGTH } = require('../services/passwords.service');
 
-const TITLE = 'Set your password | Solomon Rise & Care Association';
+const SITE = 'Solomon Rise & Care Association';
 const AFTER = '/admin/crm';
 
 function render(res, req, errors = {}) {
+  const forced = Boolean(req.session.user.mustChangePassword);
   res.render('public/account-password', {
-    title: TITLE,
-    forced: Boolean(req.session.user.mustChangePassword),
+    // Same words as the page's h1 (views/public/account-password.ejs).
+    title: `${forced ? 'Choose your own password' : 'Change your password'} | ${SITE}`,
+    forced,
     errors,
     minLength: MIN_LENGTH,
   });

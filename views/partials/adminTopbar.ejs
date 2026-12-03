@@ -14,9 +14,10 @@
 %>
 <% const crumbs = locals.breadcrumbs || []; %>
 <header class="admin-topbar">
-  <%# Desktop: collapses the sidebar (left of the bar). Small screens: "Menu" button on the right that
-      opens the links below the bar, like the public site. public/js/admin-nav.js; hidden until it runs. %>
-  <button type="button" class="admin-menu-toggle" data-admin-menu aria-controls="admin-sidebar" aria-expanded="true" aria-label="Collapse sidebar" hidden>
+  <%# Small screens only (900px and narrower): "Menu" button on the right that opens the links below the
+      bar, like the public site. On desktop the sidebar's own button collapses it (adminNav.ejs).
+      public/js/admin-nav.js; hidden until it runs. %>
+  <button type="button" class="admin-menu-toggle" data-admin-menu aria-controls="admin-sidebar" aria-expanded="false" aria-label="Open menu" hidden>
     <span class="admin-menu-toggle__open"><%- include('icon', { name: 'menu', cls: 'icon--sm' }) %></span>
     <span class="admin-menu-toggle__close"><%- include('icon', { name: 'x', cls: 'icon--sm' }) %></span>
     <span data-admin-menu-label></span>

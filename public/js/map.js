@@ -154,7 +154,7 @@
   if (!window.L) {
     var msg = document.createElement('p');
     msg.className = 'map-error';
-    msg.textContent = "The map couldn't load. You can still browse projects in the list.";
+    msg.textContent = 'The map couldn’t load. You can still browse projects in the list.';
     mapEl.appendChild(msg);
     return;
   }

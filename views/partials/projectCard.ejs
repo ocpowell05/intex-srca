@@ -15,7 +15,7 @@
 <% } %>
     <span class="pillar-label"><span class="dot"></span><%= pillarLabel %></span>
     <span class="project-card__name"><%= project.name %></span>
-    <span class="project-card__place"><%- include('icon', { name: 'map-pin', cls: 'icon--xs' }) %><%= project.province %> Province</span>
+    <span class="project-card__place"><%- include('icon', { name: 'map-pin', cls: 'icon--xs' }) %><%= project.province === 'Honiara' ? project.province : project.province + ' Province' %></span>
     <span class="project-card__summary"<% if (locals.interactive) { %> hidden<% } %>><%= project.summary %></span>
 <% if (locals.interactive) { %>
   </button>
