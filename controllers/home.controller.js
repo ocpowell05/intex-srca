@@ -1,17 +1,26 @@
 /**
  * FILE: controllers/home.controller.js — PAGE 2: Home
  *
- * FUNCTIONS TO BUILD: showHome, showPillar, showMap, mapData
+ * BUILT: showHome (with the Stories section), showStory, sendStoryPhoto
+ * FUNCTIONS TO BUILD: showPillar, showMap, mapData
  *   - Load PUBLISHED content only (content.model.js, from Page 6)
  *   - Load headline results + as-of dates (result.model.js, calculated by Page 10)
- *   - Load stories/photos that have valid, non-withdrawn consent (Page 7)
  *   - Map data: approved field entries with GPS + project/business details (Page 9)
+ *
+ * Stories and their photos come from models/story.model.js, which only returns published stories with
+ * valid consent and photos that pass the website consent rule (Page 7).
  *
  * MODELS: content, organization, pillar, story, photo, consent, result, fieldEntry, business
  * VIEWS: views/public/home/*
  */
 
 const { PILLARS } = require('../config/constants');
+const storyModel = require('../models/story.model');
+const fmt = require('../services/formatters');
+const { sendPhoto, storedFileExists } = require('../services/photoFile.service');
+
+const SITE = 'Solomon Rise & Care Association';
+const EXCERPT_LENGTH = 240;
 
 // TODO: Placeholder projects. Replace with published rows from the projects table (db/ERD.md).
 // Field names already match the table's columns, so the view won't need to change.
@@ -24,13 +33,58 @@ const SAMPLE_PROJECTS = [
   { id: 6, name: 'Tulagi Water Tank Installers', pillar_key: 'jobs', province: 'Central', lat: -9.1, lng: 160.15, summary: 'Paid work installing water tanks and washing sinks in nearby villages.' },
 ];
 
-function showHome(req, res) {
+const paragraphs = (body) => String(body).split(/\r?\n\s*\r?\n/).map((p) => p.trim()).filter(Boolean);
+
+function excerpt(body) {
+  const first = paragraphs(body)[0] || '';
+  if (first.length <= EXCERPT_LENGTH) return first;
+  const cut = first.lastIndexOf(' ', EXCERPT_LENGTH);
+  return `${first.slice(0, cut > 0 ? cut : EXCERPT_LENGTH).replace(/[,.;:]$/, '')}…`;
+}
+
+// Drop photos whose file is gone (uploads/ is wiped on deploy) so the page never shows a broken image.
+async function withFiles(story) {
+  const kept = await Promise.all(story.photos.map((p) => storedFileExists(p.file_path)));
+  return { ...story, photos: story.photos.filter((p, i) => kept[i]) };
+}
+
+async function showHome(req, res) {
+  // Public pages render without a database; the Stories section just shows its empty state.
+  let stories = [];
+  try {
+    stories = await Promise.all((await storyModel.listPublic(3)).map(withFiles));
+  } catch (err) {
+    console.error('Home page: could not load stories:', err.message);
+  }
   res.render('public/home/index', {
-    title: 'Solomon Rise & Care Association: Rising Together, Caring Forever',
+    title: `${SITE}: Rising Together, Caring Forever`,
     description: 'Solomon Rise and Care Association helps families in the Solomon Islands through education support, home repairs, clean water and humanitarian aid.',
     pillars: PILLARS,
     projects: SAMPLE_PROJECTS,
+    stories: stories.map((s) => ({ ...s, excerpt: excerpt(s.body) })),
   });
 }
 
-module.exports = { showHome };
+async function showStory(req, res) {
+  const found = await storyModel.getPublicBySlug(req.params.slug);
+  if (!found) return res.status(404).render('errors/404', { title: `Page not found | ${SITE}` });
+  const story = await withFiles(found);
+  res.render('public/home/story', {
+    title: `${story.title} | ${SITE}`,
+    description: excerpt(story.body),
+    pillar: PILLARS.find((p) => p.key === story.pillar_key),
+    story: { ...story, paragraphs: paragraphs(story.body) },
+    fmt,
+  });
+}
+
+// Sends a story photo to anyone, but only while the story is public and the photo's consent is valid.
+// no-cache makes browsers check back each time, so a withdrawn consent hides the photo right away.
+async function sendStoryPhoto(req, res) {
+  const id = Number(req.params.id);
+  const photo = Number.isInteger(id) && id > 0 ? await storyModel.getPublicPhoto(id) : null;
+  res.set('Cache-Control', 'no-cache');
+  sendPhoto(res, photo, () => res.status(404).render('errors/404', { title: `Page not found | ${SITE}` }));
+}
+
+module.exports = { showHome, showStory, sendStoryPhoto };
