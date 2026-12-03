@@ -6,7 +6,8 @@
            the Edit / Preview / History links show for editors and admins (the routes enforce it too).
   DATA / LINKS: controllers/cms.controller.js showList
     pages [{ key, label, path, summary, hasDraft, currentNumber, publishedNumber, savedAt, authorName, publishedAt }]
-    recentChanges [{ id, pageKey, pageLabel, version_number, created_at, author_name, published_at,
+    businessCount  number of businesses (Business profiles row)
+    recentChanges [{ id, baseUrl, pageLabel, originalLabel, version_number, created_at, author_name, published_at,
                      restored_from_number, changes: [label] | null (first version), isLatest, isLive }]
     fmt
 %>
@@ -81,13 +82,26 @@
                   <% } %>
                 </tr>
               <% }) %>
+              <tr>
+                <td>
+                  <span class="data-table__primary"><% if (can.edit) { %><a href="/admin/content/businesses">Business profiles</a><% } else { %>Business profiles<% } %></span>
+                  <span class="data-table__secondary">The businesses on the Transparency page: name, summary, province, start date and self-sustaining target. Figures come from approved field reports.</span>
+                </td>
+                <td class="data-table__nowrap"><span class="data-table__secondary"><%= businessCount %> business<%= businessCount === 1 ? '' : 'es' %></span></td>
+                <td class="data-table__nowrap"><span class="data-table__secondary">Each business has its own history</span></td>
+                <% if (can.edit) { %>
+                  <td class="data-table__nowrap cms-actions">
+                    <a class="btn btn--outline btn--sm" href="/admin/content/businesses"><%- icon('file-text') %>Open</a>
+                  </td>
+                <% } %>
+              </tr>
             </tbody>
           </table>
         </div>
 
         <section class="cms-recent" aria-labelledby="recent-heading">
           <h2 id="recent-heading" class="section-title cms-recent__title">Recent changes</h2>
-          <p class="cms-note">The latest saves on every page, newest first. Each page keeps its own version numbers.</p>
+          <p class="cms-note">The latest saves on every page and business profile, newest first. Each keeps its own version numbers.</p>
           <% if (!recentChanges.length) { %>
             <p class="cms-note">No changes yet.</p>
           <% } else { %>
@@ -113,7 +127,7 @@
                       </td>
                       <td class="data-table__nowrap">
                         <%= fmt.dateTime(v.created_at) %>
-                        <span class="data-table__secondary"><%= v.author_name || (v.version_number === 1 ? 'Original site text' : 'A removed account') %></span>
+                        <span class="data-table__secondary"><%= v.author_name || (v.version_number === 1 ? v.originalLabel : 'A removed account') %></span>
                       </td>
                       <td>
                         <% if (v.restored_from_number) { %><p class="cms-change-note">Restored from version <%= v.restored_from_number %></p><% } %>
@@ -129,8 +143,8 @@
                       </td>
                       <% if (can.edit) { %>
                         <td class="data-table__nowrap cms-actions">
-                          <a class="text-link" href="/admin/content/<%= v.pageKey %>/preview?version=<%= v.id %>">Preview<span class="visually-hidden"> <%= v.pageLabel %> version <%= v.version_number %></span></a>
-                          <a class="text-link" href="/admin/content/<%= v.pageKey %>/versions">History<span class="visually-hidden"> of the <%= v.pageLabel %></span></a>
+                          <a class="text-link" href="<%= v.baseUrl %>/preview?version=<%= v.id %>">Preview<span class="visually-hidden"> <%= v.pageLabel %> version <%= v.version_number %></span></a>
+                          <a class="text-link" href="<%= v.baseUrl %>/versions">History<span class="visually-hidden"> of the <%= v.pageLabel %></span></a>
                         </td>
                       <% } %>
                     </tr>

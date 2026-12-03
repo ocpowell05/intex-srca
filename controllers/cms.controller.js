@@ -9,13 +9,15 @@
  *   publish                  makes the latest version live (editor+)
  *   showVersions, restore    history; restoring copies an old version into a new draft (editor+)
  *
- * Built so far: page text (config/contentSections.js) for the Home, About and Get Involved pages, and
- * the words around the impact numbers ('results'; the numbers themselves come only from Page 10).
+ * Built so far: page text (config/contentSections.js) for the Home, About, Get Involved and Transparency
+ * pages, and the words around the impact numbers ('results'; the numbers themselves come only from Page 10).
+ * Business profiles have their own controller (controllers/cmsBusiness.controller.js); the content list
+ * links to them and its Recent changes include their saves.
  * Still to build: business profiles, result labels, stories (see db/ERD.md "How CMS editing works").
  *
  * MODELS: content        SERVICES: versioning
  * VIEWS: views/admin/cms/{list,edit,versions}.ejs; previews render the public view with `preview` set
- * PUBLISHES TO: Page 2 (home, incl. impact numbers), About, Page 4 (get involved)
+ * PUBLISHES TO: Page 2 (home, incl. impact numbers), About, Page 3 (transparency), Page 4 (get involved)
  */
 
 const Content = require('../models/content.model');
@@ -26,6 +28,9 @@ const { renderHome } = require('./home.controller');
 const { getPublishedPage } = versioning;
 const { renderAbout } = require('./about.controller');
 const { renderInvolved } = require('./involved.controller');
+const { renderTransparency } = require('./info.controller');
+const businessProfile = require('../config/businessProfile');
+const Business = require('../models/business.model');
 
 const SITE = 'Solomon Rise & Care Association';
 const LIST_URL = '/admin/content';
@@ -35,6 +40,7 @@ const PREVIEW_RENDERERS = {
   home: renderHome,
   about: renderAbout,
   involved: renderInvolved,
+  transparency: renderTransparency,
   // Impact numbers appear on the home page: the published home text with the draft's labels.
   results: async (req, res, { content, preview }) => renderHome(req, res, { content: await getPublishedPage('home'), results: content, preview }),
 };
@@ -63,24 +69,31 @@ async function showList(req, res) {
       publishedAt: item?.published_at ?? null,
     };
   });
-  // Every page's saves in one list, so staff can see which page each change was made on.
+  // Every page's and business profile's saves in one list, so staff can see what each change was made on.
   // Pages no longer in config/contentSections.js are skipped.
-  const recentChanges = (await Content.listRecentPageVersions(RECENT_CHANGES))
-    .filter((v) => sections.getPage(v.slug))
-    .map((v) => ({
-      ...v,
-      pageKey: v.slug,
-      pageLabel: sections.getPage(v.slug).label,
-      changes: v.version_number === 1 ? null : sections.changedFields(v.slug, v.previous_body, v.body),
-      isLatest: v.id === v.current_version_id,
-      isLive: v.id === v.published_version_id,
-    }));
+  const recentChanges = (await Content.listRecentVersions(RECENT_CHANGES))
+    .filter((v) => v.entity_type === 'business' || sections.getPage(v.slug))
+    .map((v) => {
+      const isBusiness = v.entity_type === 'business';
+      return {
+        ...v,
+        baseUrl: isBusiness ? `${LIST_URL}/businesses/${v.entity_id}` : `${LIST_URL}/${v.slug}`,
+        pageLabel: isBusiness ? `Business: ${v.business_name}` : sections.getPage(v.slug).label,
+        originalLabel: isBusiness ? 'Profile before version history' : 'Original site text',
+        changes: v.version_number === 1 ? null
+          : (isBusiness ? businessProfile.changedFields(v.previous_body, v.body) : sections.changedFields(v.slug, v.previous_body, v.body)),
+        isLatest: v.id === v.current_version_id,
+        isLive: v.id === v.published_version_id,
+      };
+    });
+  const businessCount = (await Business.getAllForStaff()).length;
   res.render('admin/cms/list', {
     title: `Site content | ${SITE}`,
     activeNav: 'content',
     breadcrumbs: [{ label: 'Site content' }],
     pages,
     recentChanges,
+    businessCount,
     fmt,
   });
 }
@@ -166,7 +179,7 @@ async function preview(req, res) {
   await render(req, res, {
     content: sections.withDefaults(pageKey, version.body),
     preview: {
-      pageKey,
+      baseUrl: `${LIST_URL}/${pageKey}`,
       pageLabel: sections.getPage(pageKey).label,
       versionId: version.id,
       versionNumber: version.version_number,
@@ -214,8 +227,9 @@ async function showVersions(req, res) {
     title: `${page.label} history | ${SITE}`,
     activeNav: 'content',
     breadcrumbs: [{ label: 'Site content', href: LIST_URL }, { label: page.label, href: editUrl(pageKey) }, { label: 'History' }],
-    pageKey,
-    page,
+    baseUrl: `${LIST_URL}/${pageKey}`,
+    itemLabel: page.label,
+    originalLabel: 'Original site text',
     versions,
     fmt,
   });

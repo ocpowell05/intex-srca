@@ -1,6 +1,11 @@
 /**
  * FILE: services/versioning.service.js — Draft → publish workflow for site content (Page 6)
  *
+ * Works for any content item: page text (pageKey, config/contentSections.js) and records such as business
+ * profiles (normalize + onPublish, config/businessProfile.js). normalize(body) puts a stored body in a
+ * fixed shape so two versions can be compared; onPublish(trx, body) copies a record's version into its
+ * live table inside the publish transaction.
+ *
  * RULES:
  *   - Every save inserts a new version (who + when). Nothing is ever overwritten or deleted.
  *   - The public site shows only the published version. Saving never changes it.
@@ -51,20 +56,23 @@ async function ensurePageItem(pageKey) {
 }
 
 const sameBody = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Pages normalize through their section definitions; records pass their own normalize.
+const normalizerFor = ({ pageKey, normalize }) => normalize || ((body) => withDefaults(pageKey, body));
 
 /**
  * Saves a new draft version.
  * Returns { status: 'saved', version } | { status: 'unchanged' } | { status: 'conflict', current }
  *   conflict: someone saved after baseVersionId was loaded; nothing was saved.
  */
-async function saveDraft({ itemId, pageKey, body, baseVersionId, userId }) {
+async function saveDraft({ itemId, pageKey, normalize, body, baseVersionId, userId }) {
+  const norm = normalizerFor({ pageKey, normalize });
   return db.transaction(async (trx) => {
     const item = await Content.lockById(itemId, trx);
     if (Number(baseVersionId) !== item.current_version_id) {
       return { status: 'conflict', current: await Content.getVersion(itemId, item.current_version_id, trx) };
     }
     const current = await Content.getVersion(itemId, item.current_version_id, trx);
-    if (current && sameBody(withDefaults(pageKey, current.body), body)) return { status: 'unchanged' };
+    if (current && sameBody(norm(current.body), norm(body))) return { status: 'unchanged' };
 
     const version = await Content.createVersion({ content_item_id: itemId, body, author_id: userId }, trx);
     await Content.updateItem(itemId, { current_version_id: version.id, status: 'draft' }, trx);
@@ -73,19 +81,22 @@ async function saveDraft({ itemId, pageKey, body, baseVersionId, userId }) {
 }
 
 /**
- * Publishes versionId, which must be the latest version.
+ * Publishes versionId, which must be the latest version. onPublish(trx, body) (records only) writes the
+ * version into the live table in the same transaction, so the live row and the history never disagree.
  * Returns { status: 'published', version } | { status: 'already' } | { status: 'stale' }
  *   stale: a newer version was saved after the person loaded this one; nothing was published.
  */
-async function publish({ itemId, versionId, userId }) {
+async function publish({ itemId, versionId, userId, onPublish = null }) {
   return db.transaction(async (trx) => {
     const item = await Content.lockById(itemId, trx);
     if (Number(versionId) !== item.current_version_id) return { status: 'stale' };
     if (item.published_version_id === item.current_version_id) return { status: 'already' };
 
+    const version = await Content.getVersion(itemId, item.current_version_id, trx);
+    if (onPublish) await onPublish(trx, version.body);
     await Content.markVersionPublished(item.current_version_id, userId, trx);
     await Content.updateItem(itemId, { published_version_id: item.current_version_id, status: 'published' }, trx);
-    return { status: 'published', version: await Content.getVersion(itemId, item.current_version_id, trx) };
+    return { status: 'published', version };
   });
 }
 
@@ -93,14 +104,15 @@ async function publish({ itemId, versionId, userId }) {
  * Copies an old version into a new draft on top of the history.
  * Returns { status: 'restored', version } | { status: 'unchanged' } | { status: 'not_found' }
  */
-async function restore({ itemId, pageKey, versionId, userId }) {
+async function restore({ itemId, pageKey, normalize, versionId, userId }) {
+  const norm = normalizerFor({ pageKey, normalize });
   return db.transaction(async (trx) => {
     const item = await Content.lockById(itemId, trx);
     const old = await Content.getVersion(itemId, versionId, trx);
     if (!old) return { status: 'not_found' };
-    const body = withDefaults(pageKey, old.body);
+    const body = norm(old.body);
     const current = await Content.getVersion(itemId, item.current_version_id, trx);
-    if (current && sameBody(withDefaults(pageKey, current.body), body)) return { status: 'unchanged' };
+    if (current && sameBody(norm(current.body), body)) return { status: 'unchanged' };
 
     const version = await Content.createVersion({
       content_item_id: itemId, body, author_id: userId, restored_from_version_id: old.id,

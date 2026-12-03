@@ -4,7 +4,8 @@
   PURPOSE: Tells staff they're looking at a preview, which version, and whether it's live, with a way
            back to editing and (for the latest unpublished version) a Publish button.
   DATA / LINKS: locals.preview (set only by controllers/cms.controller.js preview):
-    { pageKey, pageLabel, versionId, versionNumber, authorName, savedAt (Date), isLive, isLatest, canPublish }
+    { baseUrl (the item's staff URL, e.g. /admin/content/home or /admin/content/businesses/3), pageLabel,
+      versionId, versionNumber, authorName, savedAt (Date), isLive, isLatest, canPublish, note? }
     fmt (services/formatters.js)
 %>
 <% const p = preview; -%>
@@ -14,11 +15,12 @@
       <strong>Preview<%= p.isLive ? '' : ' – not published' %>.</strong>
       <%= p.pageLabel %>, version <%= p.versionNumber %>, saved <%= fmt.dateTime(p.savedAt) %><%= p.authorName ? ` by ${p.authorName}` : '' %>.
       <% if (p.isLive) { %>This is what the public sees now.<% } else if (!p.isLatest) { %>This is an older version.<% } %>
+      <% if (p.note) { %><%= p.note %><% } %>
     </p>
     <div class="preview-banner__actions">
-      <a class="btn btn--sm btn--ghost-light" href="/admin/content/<%= p.pageKey %>/edit">Back to editing</a>
+      <a class="btn btn--sm btn--ghost-light" href="<%= p.baseUrl %>/edit">Back to editing</a>
       <% if (p.canPublish) { %>
-        <form method="post" action="/admin/content/<%= p.pageKey %>/publish">
+        <form method="post" action="<%= p.baseUrl %>/publish">
           <input type="hidden" name="version_id" value="<%= p.versionId %>">
           <button type="submit" class="btn btn--sm btn--accent">Publish this version</button>
         </form>

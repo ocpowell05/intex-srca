@@ -315,6 +315,48 @@ const PAGES = {
     ],
   },
 
+  transparency: {
+    label: 'Transparency page',
+    path: '/transparency',
+    summary: 'The top of the page and the words around the business profiles. Each business is edited under Business profiles.',
+    sections: [
+      {
+        key: 'hero',
+        label: 'Top banner',
+        hint: 'The heading and introduction at the top of the page. The two buttons stay the same.',
+        fields: [
+          { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'Transparency' },
+          { key: 'title', label: 'Main heading', type: 'line', maxLength: 120, default: 'See what your support builds, and where every dollar goes.' },
+          { key: 'lead', label: 'Introduction', type: 'text', maxLength: 400, rows: 3, default: 'We share how our businesses are growing, how we spend what we receive, and the documents that govern how we work.' },
+        ],
+      },
+      {
+        key: 'businesses',
+        label: 'Our businesses',
+        hint: 'The heading above the business cards.',
+        fields: [
+          { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'Our businesses' },
+          { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'Local businesses built to last' },
+          { key: 'lead', label: 'Introduction', type: 'text', maxLength: 300, rows: 3, default: 'Each business starts with SRCA support and works toward covering its own costs, so jobs stay in the community.' },
+          { key: 'empty', label: 'Message when no businesses are shown', type: 'text', maxLength: 200, rows: 2, default: 'Our business profiles will be listed here soon.' },
+        ],
+      },
+      {
+        key: 'card',
+        label: 'Business card labels',
+        hint: 'The labels on every business card. The figures come only from approved field reports and can’t be changed here.',
+        fields: [
+          { key: 'employed', label: 'Employees label', type: 'line', maxLength: 40, default: 'People employed' },
+          { key: 'started', label: 'Start date label', type: 'line', maxLength: 40, default: 'Started' },
+          { key: 'progress', label: 'Progress bar label', type: 'line', maxLength: 60, default: 'Progress toward self-sustaining' },
+          { key: 'not_reported', label: 'When no employee figure has been reported', type: 'line', maxLength: 40, default: 'Not reported yet' },
+          { key: 'no_figures', label: 'When no progress figure has been reported', type: 'line', maxLength: 40, default: 'No figures yet' },
+          { key: 'asof', label: 'Note after the date of the figures', type: 'line', maxLength: 100, default: 'from approved field reports.' },
+        ],
+      },
+    ],
+  },
+
   results: {
     label: 'Impact numbers',
     path: '/',

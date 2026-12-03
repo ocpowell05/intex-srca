@@ -20,6 +20,11 @@ function findPageBySlug(slug, trx = db) {
   return trx(ITEMS).where({ entity_type: 'page', slug }).first();
 }
 
+// The content item of a record, e.g. findByEntity('business', 3).
+function findByEntity(entityType, entityId, trx = db) {
+  return trx(ITEMS).where({ entity_type: entityType, entity_id: entityId }).first();
+}
+
 // Row lock for the rest of the transaction, so two saves or publishes of one item can't interleave.
 function lockById(id, trx) {
   return trx(ITEMS).where({ id }).forUpdate().first();
@@ -97,10 +102,11 @@ function listPages(trx = db) {
     );
 }
 
-// The most recent saves across every page, newest first, for the "Recent changes" table on the content
-// list. Each row carries the page slug and the body of the version before it (previous_body, null for
-// version 1) so the controller can say what changed.
-function listRecentPageVersions(limit, trx = db) {
+// The most recent saves across every page and business profile, newest first, for the "Recent changes"
+// table on the content list. Each row carries entity_type, the page slug or the business (entity_id,
+// business_name) and the body of the version before it (previous_body, null for version 1) so the
+// controller can say what changed.
+function listRecentVersions(limit, trx = db) {
   return trx(`${VERSIONS} as v`)
     .join(`${ITEMS} as i`, 'i.id', 'v.content_item_id')
     .leftJoin(`${VERSIONS} as prev`, function joinPrevious() {
@@ -108,17 +114,21 @@ function listRecentPageVersions(limit, trx = db) {
     })
     .leftJoin('users as a', 'a.id', 'v.author_id')
     .leftJoin(`${VERSIONS} as r`, 'r.id', 'v.restored_from_version_id')
-    .where('i.entity_type', 'page')
+    .leftJoin('businesses as b', function joinBusiness() {
+      this.on('b.id', 'i.entity_id').andOn('i.entity_type', '=', trx.raw('?', ['business']));
+    })
+    .whereIn('i.entity_type', ['page', 'business'])
     .orderBy([{ column: 'v.created_at', order: 'desc' }, { column: 'v.id', order: 'desc' }])
     .limit(limit)
     .select(
-      'v.id', 'v.version_number', 'v.body', 'v.created_at', 'v.published_at', 'i.slug',
+      'v.id', 'v.version_number', 'v.body', 'v.created_at', 'v.published_at', 'i.slug', 'i.entity_type', 'i.entity_id',
+      'b.name as business_name',
       'i.current_version_id', 'i.published_version_id', 'prev.body as previous_body',
       'a.name as author_name', 'r.version_number as restored_from_number',
     );
 }
 
 module.exports = {
-  findPageBySlug, lockById, createItem, updateItem, createVersion, getVersion, markVersionPublished,
-  listVersions, getPublishedPageBody, listPages, listRecentPageVersions,
+  findPageBySlug, findByEntity, lockById, createItem, updateItem, createVersion, getVersion, markVersionPublished,
+  listVersions, getPublishedPageBody, listPages, listRecentVersions,
 };

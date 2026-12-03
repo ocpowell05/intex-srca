@@ -1,12 +1,16 @@
 /**
  * FILE: controllers/info.controller.js — PAGE 3: Transparency
  *
- * FUNCTIONS: showTransparency
+ * FUNCTIONS: showTransparency, renderTransparency (also used for Page 6 previews)
  * FUNCTIONS TO BUILD: downloadDocument
  *   - Business profiles: published, active rows from businesses, with their latest figures from
  *     headline_results (Page 10, approved field reports only): employees and progress toward
  *     self-sustaining (latest monthly revenue ÷ the business's self_sustain_target)
  *   - Accountability: spending breakdown, annual reports, governance docs
+ *
+ *   - Page text and card labels: the published 'transparency' content (Page 6, config/contentSections.js).
+ *     Business names, summaries etc. are the live businesses rows, which change only when a business
+ *     profile version is published (Page 6 Business profiles).
  *
  * MODELS: business, result (later: document, photo, consent)
  * VIEWS: views/public/info/transparency.ejs
@@ -16,6 +20,7 @@ const { PILLARS } = require('../config/constants');
 const Business = require('../models/business.model');
 const Result = require('../models/result.model');
 const fmt = require('../services/formatters');
+const { getPublishedPage } = require('../services/versioning.service');
 
 // TODO: Sample data. Replace with the latest audited figures (Page 6).
 const SPENDING = {
@@ -48,8 +53,17 @@ function formatMonth(date) {
 
 // Published businesses with their latest approved figures. A figure no approved report has given yet is null,
 // and the card says so instead of showing a number.
-async function loadBusinesses() {
-  const businesses = await Business.listPublished();
+// draft (previews only): { id, row } — that business shown as the draft would publish it: row replaces its
+// live data, or is added if it isn't listed yet; row null leaves it out (the draft hides it).
+async function loadBusinesses(draft = null) {
+  let businesses = await Business.listPublished();
+  if (draft) {
+    businesses = businesses.filter((b) => b.id !== draft.id);
+    if (draft.row) businesses.push({ id: draft.id, slug: draft.slug, ...draft.row });
+    // Same order as listPublished: start date, then name. Live rows have Dates, the draft 'YYYY-MM-DD'.
+    const time = (d) => (d instanceof Date ? d : new Date(`${d}T00:00:00Z`)).getTime();
+    businesses.sort((a, b) => (time(a.start_date) - time(b.start_date)) || a.name.localeCompare(b.name));
+  }
   const results = await Result.getForBusinesses(businesses.map((b) => b.id));
   const figure = (b, key) => results.find((r) => r.business_id === b.id && r.metric_key === key);
   return businesses.map((b) => {
@@ -67,18 +81,21 @@ async function loadBusinesses() {
   });
 }
 
-// GET /transparency
-async function showTransparency(req, res) {
+// Renders the Transparency page with the given text. Used for the public page (published text) and by
+// Page 6 previews: page text drafts (content + preview) and business profile drafts (draftBusiness + preview).
+async function renderTransparency(req, res, { content, preview = null, draftBusiness = null }) {
   // Public pages render without a database: the businesses section then shows its empty state.
   let businesses = [];
   try {
-    businesses = await loadBusinesses();
+    businesses = await loadBusinesses(draftBusiness);
   } catch (err) {
     console.error('Transparency page: could not load businesses:', err.message);
   }
   res.render('public/info/transparency', {
     title: 'Transparency | Solomon Rise & Care Association',
     description: "See SRCA's businesses, where the money goes, our annual reports and governance documents.",
+    content,
+    preview,
     businesses,
     spending: SPENDING,
     reports: SAMPLE_REPORTS,
@@ -86,4 +103,9 @@ async function showTransparency(req, res) {
   });
 }
 
-module.exports = { showTransparency };
+// GET /transparency
+async function showTransparency(req, res) {
+  await renderTransparency(req, res, { content: await getPublishedPage('transparency') });
+}
+
+module.exports = { showTransparency, renderTransparency };

@@ -6,6 +6,10 @@
   DATA / LINKS: controllers/info.controller.js. Businesses: published rows + figures from approved field reports
                 (Page 10): employees and selfSustainingPct are null until an approved report gives them, and
                 figuresAsOf is the date of the latest one. Spending, reports and documents are still sample data.
+    content  staff-edited plain text from Site content (Page 6, config/contentSections.js 'transparency').
+             Always print it with the escaping tag, never the raw one. Business names and summaries are
+             published business profiles (Page 6 Business profiles).
+    preview  set only on a staff preview (controllers/cms.controller.js, cmsBusiness.controller.js)
 %>
 <!doctype html>
 <html lang="en">
@@ -18,9 +22,9 @@
   <main id="main">
     <section class="page-hero">
       <div class="container">
-        <p class="hero__eyebrow">Transparency</p>
-        <h1 class="page-hero__title">See what your support builds, and where every dollar goes.</h1>
-        <p class="page-hero__lead">We share how our businesses are growing, how we spend what we receive, and the documents that govern how we work.</p>
+        <p class="hero__eyebrow"><%= content.hero.eyebrow %></p>
+        <h1 class="page-hero__title"><%= content.hero.title %></h1>
+        <p class="page-hero__lead"><%= content.hero.lead %></p>
         <div class="hero__actions">
           <a href="#businesses" class="btn btn--accent">Our businesses</a>
           <a href="#accountability" class="btn btn--ghost-light">Accountability</a>
@@ -29,12 +33,12 @@
     </section>
 
     <section id="businesses" class="section container" aria-labelledby="businesses-heading">
-      <p class="eyebrow">Our businesses</p>
-      <h2 id="businesses-heading" class="section-title">Local businesses built to last</h2>
-      <p class="lead">Each business starts with SRCA support and works toward covering its own costs, so jobs stay in the community.</p>
+      <p class="eyebrow"><%= content.businesses.eyebrow %></p>
+      <h2 id="businesses-heading" class="section-title"><%= content.businesses.title %></h2>
+      <p class="lead"><%= content.businesses.lead %></p>
 
       <% if (!businesses.length) { %>
-        <p class="empty">Our business profiles will be listed here soon.</p>
+        <p class="empty"><%= content.businesses.empty %></p>
       <% } %>
       <ul class="card-grid businesses" role="list">
         <% businesses.forEach((b) => { const progressId = `progress-${b.slug}`; %>
@@ -48,26 +52,26 @@
 
             <dl class="business-card__facts">
               <div>
-                <dt>People employed</dt>
-                <dd><%= b.employees != null ? b.employees : 'Not reported yet' %></dd>
+                <dt><%= content.card.employed %></dt>
+                <dd><%= b.employees != null ? b.employees : content.card.not_reported %></dd>
               </div>
               <div>
-                <dt>Started</dt>
+                <dt><%= content.card.started %></dt>
                 <dd><%= b.startLabel %></dd>
               </div>
             </dl>
 
             <div class="business-card__progress">
               <div class="progress__head">
-                <span id="<%= progressId %>">Progress toward self-sustaining</span>
-                <strong><%= b.selfSustainingPct != null ? `${b.selfSustainingPct}%` : 'No figures yet' %></strong>
+                <span id="<%= progressId %>"><%= content.card.progress %></span>
+                <strong><%= b.selfSustainingPct != null ? `${b.selfSustainingPct}%` : content.card.no_figures %></strong>
               </div>
               <% if (b.selfSustainingPct != null) { const bar = Math.min(b.selfSustainingPct, 100); %>
                 <div class="progress" role="progressbar" aria-labelledby="<%= progressId %>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= bar %>" aria-valuetext="<%= b.selfSustainingPct %>%">
                   <div class="progress__bar" style="width: <%= bar %>%"></div>
                 </div>
               <% } %>
-              <% if (b.figuresAsOf) { %><p class="business-card__asof">Figures as of <%= b.figuresAsOf %>, from approved field reports.</p><% } %>
+              <% if (b.figuresAsOf) { %><p class="business-card__asof">Figures as of <%= b.figuresAsOf %>, <%= content.card.asof %></p><% } %>
             </div>
           </li>
         <% }) %>
