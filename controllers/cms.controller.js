@@ -1,15 +1,219 @@
 /**
  * FILE: controllers/cms.controller.js — PAGE 6: Site Management
  *
- * FUNCTIONS TO BUILD: list, newDraft, editDraft, saveDraft, submitForReview, preview,
- *                     versions, publish (admin), restore (admin), remove (admin)
- *   - Every save creates a new version (versioning.service.js); nothing goes live until published
- *   - Before publishing, verify every attached photo/story has valid consent (Page 7)
- *   - Editable types: pages, pillars, business profiles, stories, partners, board, documents,
- *                     result descriptions (the numbers themselves come from Page 10)
+ * FUNCTIONS:
+ *   showList                 every editable page with its status (any staff; viewers see only this)
+ *   showEdit, saveDraft      fixed fields per section; every save is a new version (editor+)
+ *   preview                  the real public template with a version's text (editor+)
+ *   publish                  makes the latest version live (editor+)
+ *   showVersions, restore    history; restoring copies an old version into a new draft (editor+)
  *
- * MODELS: content, pillar, business, story, photo, organization, document, consent
- * SERVICES: versioning
- * VIEWS: views/admin/cms/*
+ * Built so far: page text (config/contentSections.js, starting with the home page).
+ * Still to build: business profiles, result labels, stories (see db/ERD.md "How CMS editing works").
+ *
+ * MODELS: content        SERVICES: versioning
+ * VIEWS: views/admin/cms/{list,edit,versions}.ejs; previews render the public view with `preview` set
  * PUBLISHES TO: Pages 2, 3, 4
  */
+
+const Content = require('../models/content.model');
+const versioning = require('../services/versioning.service');
+const sections = require('../config/contentSections');
+const fmt = require('../services/formatters');
+const { renderHome } = require('./home.controller');
+
+const SITE = 'Solomon Rise & Care Association';
+const LIST_URL = '/admin/content';
+
+// How to draw each page for a preview: the same function the public route uses.
+const PREVIEW_RENDERERS = {
+  home: renderHome,
+};
+
+const notFound = (res) => res.status(404).render('errors/404', { title: `Page not found | ${SITE}` });
+const editUrl = (key) => `${LIST_URL}/${key}/edit`;
+const positiveInt = (value) => (/^\d{1,9}$/.test(String(value)) && Number(value) > 0 ? Number(value) : null);
+
+// GET /admin/content
+async function showList(req, res) {
+  const items = Object.fromEntries((await Content.listPages()).map((row) => [row.slug, row]));
+  const pages = sections.pageKeys.map((key) => {
+    const page = sections.getPage(key);
+    const item = items[key];
+    return {
+      key,
+      label: page.label,
+      path: page.path,
+      summary: page.summary,
+      hasDraft: Boolean(item && item.current_version_id !== item.published_version_id),
+      currentNumber: item?.current_number ?? null,
+      publishedNumber: item?.published_number ?? null,
+      savedAt: item?.current_saved_at ?? null,
+      authorName: item?.current_author_name ?? null,
+      publishedAt: item?.published_at ?? null,
+    };
+  });
+  res.render('admin/cms/list', {
+    title: `Site content | ${SITE}`,
+    activeNav: 'content',
+    breadcrumbs: [{ label: 'Site content' }],
+    pages,
+    fmt,
+  });
+}
+
+// Shared by showEdit and the 422 / conflict re-renders of saveDraft.
+// baseVersionId goes back in the form: the version this edit started from (see versioning.saveDraft).
+async function renderEdit(res, { pageKey, item, values, errors = {}, conflict = null, status = 200, baseVersionId = item.current_version_id }) {
+  const page = sections.getPage(pageKey);
+  const [current, published] = await Promise.all([
+    Content.getVersion(item.id, item.current_version_id),
+    item.published_version_id ? Content.getVersion(item.id, item.published_version_id) : null,
+  ]);
+  res.status(status).render('admin/cms/edit', {
+    title: `Edit ${page.label} | ${SITE}`,
+    activeNav: 'content',
+    breadcrumbs: [{ label: 'Site content', href: LIST_URL }, { label: page.label }],
+    pageKey,
+    page,
+    values,
+    errors,
+    conflict,
+    baseVersionId,
+    inputName: sections.inputName,
+    current,
+    published,
+    hasDraft: item.current_version_id !== item.published_version_id,
+    fmt,
+  });
+}
+
+// GET /admin/content/:page/edit
+async function showEdit(req, res) {
+  const pageKey = req.params.page;
+  if (!sections.getPage(pageKey)) return notFound(res);
+  const item = await versioning.ensurePageItem(pageKey);
+  const current = await Content.getVersion(item.id, item.current_version_id);
+  await renderEdit(res, { pageKey, item, values: sections.withDefaults(pageKey, current?.body) });
+}
+
+// POST /admin/content/:page   (save draft)
+async function saveDraft(req, res) {
+  const pageKey = req.params.page;
+  if (!sections.getPage(pageKey)) return notFound(res);
+  const item = await versioning.ensurePageItem(pageKey);
+  const { values, errors } = sections.readForm(pageKey, req.body);
+
+  if (Object.keys(errors).length) {
+    // Keep the version they started from, so a later save still detects someone else's changes.
+    return renderEdit(res, { pageKey, item, values, errors, status: 422, baseVersionId: positiveInt(req.body.base_version_id) ?? item.current_version_id });
+  }
+
+  const result = await versioning.saveDraft({
+    itemId: item.id, pageKey, body: values, baseVersionId: positiveInt(req.body.base_version_id), userId: req.session.user.id,
+  });
+
+  if (result.status === 'conflict') {
+    // Nothing saved. Show their text again, now based on the newer version, so saving again is a choice.
+    const fresh = await Content.findPageBySlug(pageKey);
+    return renderEdit(res, { pageKey, item: fresh, values, conflict: result.current, status: 409 });
+  }
+  if (result.status === 'unchanged') {
+    req.flash('success', 'Nothing changed, so no new version was saved.');
+  } else {
+    req.flash('success', `Saved as draft version ${result.version.version_number}. The public site hasn’t changed. Preview it, then publish when it’s ready.`);
+  }
+  res.redirect(303, editUrl(pageKey));
+}
+
+// GET /admin/content/:page/preview?version=ID   (default: the latest version)
+async function preview(req, res) {
+  const pageKey = req.params.page;
+  const render = PREVIEW_RENDERERS[pageKey];
+  if (!sections.getPage(pageKey) || !render) return notFound(res);
+  const item = await versioning.ensurePageItem(pageKey);
+  const versionId = req.query.version === undefined ? item.current_version_id : positiveInt(req.query.version);
+  const version = versionId && await Content.getVersion(item.id, versionId);
+  if (!version) return notFound(res);
+
+  const isLatest = version.id === item.current_version_id;
+  const isLive = version.id === item.published_version_id;
+  res.locals.currentPath = sections.getPage(pageKey).path; // highlight the page in the public nav
+  res.locals.fmt = fmt;
+  await render(req, res, {
+    content: sections.withDefaults(pageKey, version.body),
+    preview: {
+      pageKey,
+      pageLabel: sections.getPage(pageKey).label,
+      versionId: version.id,
+      versionNumber: version.version_number,
+      authorName: version.author_name,
+      savedAt: version.created_at,
+      isLatest,
+      isLive,
+      canPublish: isLatest && !isLive,
+    },
+  });
+}
+
+// POST /admin/content/:page/publish   body: version_id (the version they were looking at)
+async function publish(req, res) {
+  const pageKey = req.params.page;
+  if (!sections.getPage(pageKey)) return notFound(res);
+  const item = await versioning.ensurePageItem(pageKey);
+  const result = await versioning.publish({ itemId: item.id, versionId: positiveInt(req.body.version_id), userId: req.session.user.id });
+
+  if (result.status === 'stale') {
+    req.flash('error', 'Not published: someone saved a newer version after you opened this one. Preview the latest version, then publish it.');
+  } else if (result.status === 'already') {
+    req.flash('success', 'That version is already live.');
+  } else {
+    req.flash('success', `Version ${result.version.version_number} is now live on the public site.`);
+  }
+  res.redirect(303, editUrl(pageKey));
+}
+
+// GET /admin/content/:page/versions
+async function showVersions(req, res) {
+  const pageKey = req.params.page;
+  const page = sections.getPage(pageKey);
+  if (!page) return notFound(res);
+  const item = await versioning.ensurePageItem(pageKey);
+  const rows = await Content.listVersions(item.id);
+  // rows are newest first; each version's changes are measured against the one before it.
+  const versions = rows.map((v, i) => ({
+    ...v,
+    changes: rows[i + 1] ? sections.changedFields(pageKey, rows[i + 1].body, v.body) : null,
+    isLatest: v.id === item.current_version_id,
+    isLive: v.id === item.published_version_id,
+  }));
+  res.render('admin/cms/versions', {
+    title: `${page.label} history | ${SITE}`,
+    activeNav: 'content',
+    breadcrumbs: [{ label: 'Site content', href: LIST_URL }, { label: page.label, href: editUrl(pageKey) }, { label: 'History' }],
+    pageKey,
+    page,
+    versions,
+    fmt,
+  });
+}
+
+// POST /admin/content/:page/versions/:versionId/restore
+async function restore(req, res) {
+  const pageKey = req.params.page;
+  if (!sections.getPage(pageKey)) return notFound(res);
+  const versionId = positiveInt(req.params.versionId);
+  if (!versionId) return notFound(res);
+  const item = await versioning.ensurePageItem(pageKey);
+  const result = await versioning.restore({ itemId: item.id, pageKey, versionId, userId: req.session.user.id });
+
+  if (result.status === 'not_found') return notFound(res);
+  if (result.status === 'unchanged') {
+    req.flash('success', 'The latest version already has that text, so nothing was restored.');
+  } else {
+    req.flash('success', `Version ${result.from.version_number} was copied into a new draft, version ${result.version.version_number}. It isn’t live until you publish it.`);
+  }
+  res.redirect(303, editUrl(pageKey));
+}
+
+module.exports = { showList, showEdit, saveDraft, preview, publish, showVersions, restore };

@@ -1,10 +1,103 @@
 /**
  * FILE: models/content.model.js
  *
- * TABLES: content_items (type, slug, status: draft|ready|published), content_versions (item_id, version, body JSON, author_id, created_at, published_by)
- * PURPOSE: Generic CMS storage with full version history for anything editable without a developer.
- * USED BY: Page 6 (edit/publish), Pages 2/3/4 (read published version), services/versioning
+ * TABLES: content_items (entity_type, entity_id, slug, status: draft|published, current_version_id,
+ *         published_version_id, created_by), content_versions (content_item_id, version_number,
+ *         body jsonb, author_id, created_at, published_at, published_by, restored_from_version_id)
+ * PURPOSE: CMS storage with full version history. Versions are only ever inserted; the only update to
+ *          a version is stamping published_at/published_by the first time it goes live.
+ * USED BY: services/versioning.service.js (the workflow), Page 6 (controllers/cms.controller.js)
  *
  * All queries use the shared Knex instance from config/db.js.
- * Provide CRUD functions (getAll/filter, getById, create, update, remove) for each table.
  */
+
+const db = require('../config/db');
+
+const ITEMS = 'content_items';
+const VERSIONS = 'content_versions';
+
+function findPageBySlug(slug, trx = db) {
+  return trx(ITEMS).where({ entity_type: 'page', slug }).first();
+}
+
+// Row lock for the rest of the transaction, so two saves or publishes of one item can't interleave.
+function lockById(id, trx) {
+  return trx(ITEMS).where({ id }).forUpdate().first();
+}
+
+async function createItem(data, trx = db) {
+  const [row] = await trx(ITEMS).insert(data).returning('*');
+  return row;
+}
+
+async function updateItem(id, data, trx = db) {
+  const [row] = await trx(ITEMS).where({ id }).update({ ...data, updated_at: trx.fn.now() }).returning('*');
+  return row;
+}
+
+// Next version_number is computed here, so call it inside a transaction that holds lockById.
+async function createVersion({ content_item_id, body, author_id, restored_from_version_id = null }, trx) {
+  const { max } = await trx(VERSIONS).where({ content_item_id }).max('version_number as max').first();
+  const [row] = await trx(VERSIONS).insert({
+    content_item_id,
+    version_number: (max || 0) + 1,
+    body: JSON.stringify(body),
+    author_id,
+    restored_from_version_id,
+  }).returning('*');
+  return row;
+}
+
+// A version only if it belongs to this item (ids in URLs are never trusted on their own).
+function getVersion(itemId, versionId, trx = db) {
+  return trx(`${VERSIONS} as v`)
+    .leftJoin('users as a', 'a.id', 'v.author_id')
+    .leftJoin('users as p', 'p.id', 'v.published_by')
+    .where({ 'v.content_item_id': itemId, 'v.id': versionId })
+    .first('v.*', 'a.name as author_name', 'p.name as publisher_name');
+}
+
+// Stamps the first publish only; republishing a version keeps its original stamp.
+function markVersionPublished(versionId, userId, trx = db) {
+  return trx(VERSIONS).where({ id: versionId }).whereNull('published_at')
+    .update({ published_at: trx.fn.now(), published_by: userId });
+}
+
+// Newest first, with who saved/published each one and which version it was restored from.
+function listVersions(itemId, trx = db) {
+  return trx(`${VERSIONS} as v`)
+    .leftJoin('users as a', 'a.id', 'v.author_id')
+    .leftJoin('users as p', 'p.id', 'v.published_by')
+    .leftJoin(`${VERSIONS} as r`, 'r.id', 'v.restored_from_version_id')
+    .where('v.content_item_id', itemId)
+    .orderBy('v.version_number', 'desc')
+    .select('v.*', 'a.name as author_name', 'p.name as publisher_name', 'r.version_number as restored_from_number');
+}
+
+// The live body of a page, or undefined if it has never been published.
+async function getPublishedPageBody(slug, trx = db) {
+  const row = await trx(`${ITEMS} as i`)
+    .join(`${VERSIONS} as v`, 'v.id', 'i.published_version_id')
+    .where({ 'i.entity_type': 'page', 'i.slug': slug })
+    .first('v.body');
+  return row?.body;
+}
+
+// Every page item with its latest and live version numbers and who last saved, for the content list.
+function listPages(trx = db) {
+  return trx(`${ITEMS} as i`)
+    .leftJoin(`${VERSIONS} as c`, 'c.id', 'i.current_version_id')
+    .leftJoin(`${VERSIONS} as p`, 'p.id', 'i.published_version_id')
+    .leftJoin('users as a', 'a.id', 'c.author_id')
+    .where('i.entity_type', 'page')
+    .select(
+      'i.id', 'i.slug', 'i.status', 'i.current_version_id', 'i.published_version_id',
+      'c.version_number as current_number', 'c.created_at as current_saved_at', 'a.name as current_author_name',
+      'p.version_number as published_number', 'p.published_at',
+    );
+}
+
+module.exports = {
+  findPageBySlug, lockById, createItem, updateItem, createVersion, getVersion, markVersionPublished,
+  listVersions, getPublishedPageBody, listPages,
+};

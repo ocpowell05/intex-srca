@@ -17,7 +17,7 @@
  *   inquiries { contact_id, type, interest, pillar_key, message }
  *
  * MODELS: contact (via contactMatcher), inquiry, university, content
- * SERVICES: contactMatcher, formHelpers, email
+ * SERVICES: contactMatcher, formHelpers, email, triage (AI suggestions for staff, run after the redirect)
  * VIEWS: views/public/involved/index.ejs (+ project board views when built)
  */
 
@@ -27,6 +27,7 @@ const Contact = require('../models/contact.model');
 const User = require('../models/user.model');
 const { findOrCreateContact } = require('../services/contactMatcher.service');
 const { sendInquiryAutoReply, sendNewInquiryAlert } = require('../services/email.service');
+const { runInBackground } = require('../services/triage.service');
 const { readValues, isOption, isEmail, isPhone, hasErrors } = require('../services/formHelpers');
 const { PILLARS, CONTACT_TYPES, INTERESTS } = require('../config/constants');
 
@@ -201,6 +202,8 @@ async function submitInquiry(req, res) {
   // Emails go out after the redirect so a slow mail server never delays the visitor.
   res.redirect(303, '/get-involved?submitted=1#inquiry');
   notifyAboutInquiry(saved.contact, saved.inquiry).catch((err) => console.error('Inquiry emails failed:', err));
+  // AI triage suggestions for staff (does nothing while AI is off; never affects the visitor).
+  runInBackground(saved.inquiry.id);
 }
 
 // Auto-reply to the submitter, and alert the contact's owner (or the admins if nobody owns it yet).

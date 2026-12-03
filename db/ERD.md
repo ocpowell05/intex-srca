@@ -919,7 +919,7 @@ The team emails its report, and a staff member enters it in the CRM. A milestone
 
 1. A save writes a new `content_versions` row (JSON of the whole record) under the record's `content_items` row. A new record also creates its live row with `published_at = NULL`, so it stays hidden but photos and consent can attach to it.
 2. "Submit for review" sets `content_items.status = 'ready'`.
-3. "Publish" (admin only) checks consent on attached photos and stories, copies the version's JSON into the live row, sets `published_at`, and points `published_version_id` at that version.
+3. "Publish" (editors and admins) checks consent on attached photos and stories, copies the version's JSON into the live row, sets `published_at`, and points `published_version_id` at that version.
 4. "Restore" creates a new version copied from an old one (`restored_from_version_id`), so history is never rewritten.
 
 Public queries always filter `published_at IS NOT NULL`.
@@ -1226,6 +1226,70 @@ Which approved entries make up each number. Powers the Page 10 drill-down.
 | result_id | int | PK | → headline_results, **CASCADE** |
 | field_entry_id | int | PK | → field_entries, **CASCADE** |
 
+### AI assist (migration 20261203000001, `services/ai.service.js`)
+Suggestions and drafts only: staff accept, change or send every one. With no `ANTHROPIC_API_KEY`, triage doesn't run and drafts start from templates (`source = 'template'`).
+
+#### `inquiry_triage`
+One row per inquiry: what the AI suggested, and what staff decided when they reviewed it. A re-run replaces the suggestions and clears the review.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| inquiry_id | int | no | **unique** → inquiries, **CASCADE** |
+| status | varchar(10) | no | CHECK `done`, `failed` |
+| error | text | yes | plain message when `failed` |
+| suggested_type / suggested_pillar | varchar(30) | yes | a `CONTACT_TYPES` value / a pillar key (null = no clear pillar) |
+| likely_value | varchar(10) | yes | CHECK `low`, `medium`, `high` (`LIKELY_VALUES`) |
+| is_spam / spam_reason | boolean / text | yes | |
+| suggested_owner_id | int | yes | → users, SET NULL |
+| rationale | text | yes | two or three sentences for staff |
+| model | varchar(60) | yes | the model that answered |
+| created_at | timestamptz | no | |
+| decided_type / decided_pillar / decided_value / decided_owner_id / decided_spam | | yes | what staff chose (same lists; owner → users SET NULL) |
+| decided_by / decided_at | int / timestamptz | yes | → users, SET NULL. Null = not reviewed yet |
+
+#### `triage_decisions`
+The override log: one row per field (`type`, `pillar`, `value`, `owner`, `spam`) per review. Survives a deleted inquiry.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| inquiry_id | int | yes | → inquiries, SET NULL |
+| contact_id | int | yes | → contacts, SET NULL |
+| field | varchar(10) | no | CHECK `type`, `pillar`, `value`, `owner`, `spam` |
+| ai_value / final_value | varchar(100) | yes | as text |
+| overridden | boolean | no | true when staff chose something other than the AI's value |
+| decided_by | int | yes | → users, SET NULL |
+| decided_at | timestamptz | no | |
+
+#### `reply_drafts`
+First replies to inquiries. The draft text is kept as written, and what staff actually sent is stored beside it.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| contact_id | int | no | → contacts, **CASCADE** |
+| inquiry_id | int | yes | → inquiries, SET NULL |
+| source | varchar(10) | no | CHECK `ai`, `template` |
+| model | varchar(60) | yes | |
+| draft_subject / draft_body | varchar(200) / text | no | as drafted |
+| created_by / created_at | | | → users, SET NULL |
+| sent_to / sent_subject / sent_body | | yes | what went out (email, Reply-To: the sender) |
+| sent_by / sent_at | | yes | → users, SET NULL. Sending marks the inquiry responded |
+| discarded_at | timestamptz | yes | |
+
+#### `newsletter_drafts`
+Donor updates for a period. The body refers to figures as `{{F1}}` and stories as `{{S1}}`; the page fills in values and links each figure to its source reports, so no figure is typed by the AI.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| period_start / period_end | date | no | CHECK `period_end >= period_start` |
+| title | varchar(200) | no | |
+| body | text | no | with placeholders |
+| facts | jsonb | no | `[{ id, label, value, unit, display, entry_ids }]` from approved field entries recorded in the period |
+| stories | jsonb | no | `[{ id, story_id, title, slug, person_name, text }]`: stories published in the period with valid consent |
+| source | varchar(10) | no | CHECK `ai`, `template` |
+| model | varchar(60) | yes | |
+| created_by / updated_by | int | yes | → users, SET NULL |
+| created_at / updated_at | timestamptz | no | |
+
 ---
 
 ## Rules enforced in queries, not in the schema
@@ -1244,7 +1308,7 @@ Which approved entries make up each number. Powers the Page 10 drill-down.
 
 - **Rate limits:** express-rate-limit's in-memory store. Each AWS instance counts separately, so a shared store would be needed if that becomes a problem.
 - **Unsynced field entries:** stay in the phone's IndexedDB (`public/js/field/offline-db.js`) until they reach `/api/sync`.
-- **Uploaded files** live outside the database. Today they go to `uploads/` on the Beanstalk instance's disk, which is lost on redeploy and not shared between instances. Moving to S3 later only changes what goes in the `file_path` columns, not the schema.
+- **Uploaded files** live outside the database, in the private S3 bucket named by `PHOTO_BUCKET` (services/storage.service.js), so they survive deploys and are shared by every server. `file_path` columns hold the S3 key (e.g. `field/2026/12/<uuid>.jpg`). Without `PHOTO_BUCKET` (a laptop) the same keys are files under `uploads/`.
 
 ---
 

@@ -15,9 +15,10 @@
  *       fails the request: a problem (too big, too many, not a photo) is put on req.uploadError
  *       for the controller to show, any files already received are deleted, and req.uploadDiscarded
  *       is set so the form can ask for the photos again.
- *   storePhoto(file, folder)  moves a checked file from uploads/tmp/ to uploads/<folder>/<uuid>.<ext>
+ *   storePhoto(file, folder)  moves a checked file from uploads/tmp/ into storage (S3 in production,
+ *       see services/storage.service.js) as <folder>/<uuid>.<ext>
  *       and returns { file_path, mime_type, size_bytes, original_filename } for the photos table.
- *       file_path is relative to uploads/ (see db/ERD.md, photos).
+ *       file_path is the storage key (see db/ERD.md, photos).
  *   discardFiles(files)       deletes temp files (call when the form has errors or the save fails).
  *   removeStored(filePaths)   deletes stored photos again if the database save fails after storePhoto.
  *
@@ -30,6 +31,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
+const storage = require('../services/storage.service');
 
 const UPLOADS_DIR = path.resolve(__dirname, '..', 'uploads');
 const TMP_DIR = path.join(UPLOADS_DIR, 'tmp');
@@ -61,7 +63,7 @@ function discardFiles(files = []) {
   for (const f of files) fs.rm(f.path, { force: true }, () => {});
 }
 
-const storage = multer.diskStorage({
+const tempStorage = multer.diskStorage({
   destination(req, file, cb) {
     fs.mkdir(TMP_DIR, { recursive: true }, (err) => cb(err, TMP_DIR));
   },
@@ -84,7 +86,7 @@ const LIMIT_MESSAGES = {
 function photoUpload(field, { maxFiles = 6, allowPdf = false } = {}) {
   const kinds = allowPdf ? 'a JPEG, PNG, WebP or PDF file' : 'a JPEG, PNG or WebP photo';
   const upload = multer({
-    storage,
+    storage: tempStorage,
     limits: { fileSize: MAX_PHOTO_BYTES, files: maxFiles, fields: 30, fieldSize: 20 * 1024, parts: maxFiles + 30 },
   }).array(field, maxFiles);
 
@@ -121,13 +123,11 @@ function photoUpload(field, { maxFiles = 6, allowPdf = false } = {}) {
   };
 }
 
-/** Move a checked temp file into uploads/<folder>/ and describe it for the photos table. */
+/** Move a checked temp file into storage under <folder>/ and describe it for the photos table. */
 async function storePhoto(file, folder) {
   const safeFolder = folder.split('/').filter((p) => /^[a-z0-9_-]+$/i.test(p)).join('/');
   const name = `${crypto.randomUUID()}.${file.detected.ext}`;
-  const dir = path.join(UPLOADS_DIR, safeFolder);
-  await fs.promises.mkdir(dir, { recursive: true });
-  await fs.promises.rename(file.path, path.join(dir, name));
+  await storage.putFile(`${safeFolder}/${name}`, file.path, file.detected.mime);
   return {
     file_path: `${safeFolder}/${name}`,
     mime_type: file.detected.mime,
@@ -138,10 +138,7 @@ async function storePhoto(file, folder) {
 
 /** Delete stored photos again (e.g. when the database save fails after the files were moved). */
 function removeStored(filePaths = []) {
-  for (const p of filePaths) {
-    const full = path.resolve(UPLOADS_DIR, p);
-    if (full.startsWith(UPLOADS_DIR + path.sep)) fs.rm(full, { force: true }, () => {});
-  }
+  storage.remove(filePaths); // never throws; runs in the background
 }
 
 module.exports = { photoUpload, storePhoto, discardFiles, removeStored, MAX_PHOTO_BYTES };

@@ -1,9 +1,11 @@
 /**
  * FILE: controllers/home.controller.js — PAGE 2: Home
  *
- * BUILT: showHome (with the impact numbers and Stories sections), showStory, sendStoryPhoto
+ * BUILT: showHome (with the impact numbers and Stories sections), renderHome (also used for Page 6
+ *        previews), showStory, sendStoryPhoto
  * FUNCTIONS TO BUILD: showPillar, showMap, mapData
- *   - Load PUBLISHED content only (content.model.js, from Page 6)
+ *   - Page text is the PUBLISHED version from Site content (services/versioning.service.js,
+ *     fields in config/contentSections.js); it falls back to the default text without a database
  *   - Map data: approved field entries with GPS + project/business details (Page 9)
  *
  * Stories and their photos come from models/story.model.js, which only returns published stories with
@@ -21,6 +23,7 @@ const Result = require('../models/result.model');
 const { METRICS } = require('../services/resultsCalculator.service');
 const fmt = require('../services/formatters');
 const { sendPhoto, storedFileExists } = require('../services/photoFile.service');
+const { getPublishedPage } = require('../services/versioning.service');
 
 const SITE = 'Solomon Rise & Care Association';
 const EXCERPT_LENGTH = 240;
@@ -45,7 +48,7 @@ function excerpt(body) {
   return `${first.slice(0, cut > 0 ? cut : EXCERPT_LENGTH).replace(/[,.;:]$/, '')}…`;
 }
 
-// Drop photos whose file is gone (uploads/ is wiped on deploy) so the page never shows a broken image.
+// Drop photos whose file is missing (e.g. old uploads lost before the S3 move) so the page never shows a broken image.
 async function withFiles(story) {
   const kept = await Promise.all(story.photos.map((p) => storedFileExists(p.file_path)));
   return { ...story, photos: story.photos.filter((p, i) => kept[i]) };
@@ -64,7 +67,9 @@ async function loadImpact() {
     }));
 }
 
-async function showHome(req, res) {
+// Renders the home page with the given text. Used for the public page (published text) and by
+// controllers/cms.controller.js for staff previews (a draft's text plus `preview` for the banner).
+async function renderHome(req, res, { content, preview = null }) {
   // Public pages render without a database: each section falls back to empty (impact is then hidden).
   let stories = [];
   let impact = [];
@@ -81,11 +86,18 @@ async function showHome(req, res) {
   res.render('public/home/index', {
     title: `${SITE}: Rising Together, Caring Forever`,
     description: 'Solomon Rise and Care Association helps families in the Solomon Islands through education support, home repairs, clean water and humanitarian aid.',
+    content,
+    preview,
     pillars: PILLARS,
     projects: SAMPLE_PROJECTS,
     stories: stories.map((s) => ({ ...s, excerpt: excerpt(s.body) })),
     impact,
   });
+}
+
+// GET /  (text: the published version from Site content, Page 6)
+async function showHome(req, res) {
+  await renderHome(req, res, { content: await getPublishedPage('home') });
 }
 
 async function showStory(req, res) {
@@ -110,4 +122,4 @@ async function sendStoryPhoto(req, res) {
   sendPhoto(res, photo, () => res.status(404).render('errors/404', { title: `Page not found | ${SITE}` }));
 }
 
-module.exports = { showHome, showStory, sendStoryPhoto };
+module.exports = { showHome, renderHome, showStory, sendStoryPhoto };

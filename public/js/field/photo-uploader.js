@@ -13,7 +13,7 @@
  *        Content-Type: application/octet-stream
  *        Content-Range: bytes <start>-<end>/<total>
  *        X-Entry-UUID: <client_uuid of the entry>
- *        X-Photo-Meta: JSON (mime_type, taken_at, shows_people, consent) — first piece only
+ *        X-Photo-Meta: encodeURIComponent(JSON) (mime_type, taken_at, shows_people, consent) — first piece only
  *      → 200 { received: <bytes so far>, complete: true|false }
  *
  * USED BY: public/js/field/app.js (shrinkPhoto), public/js/field/sync.js (uploadPhoto)
@@ -56,9 +56,10 @@ export async function uploadPhoto(photo, onProgress = () => {}) {
       'X-Entry-UUID': photo.entry_uuid,
     };
     if (offset === 0) {
-      headers['X-Photo-Meta'] = JSON.stringify({
+      // URI-encoded: header values must be plain ASCII, and names like "Mārama" are not.
+      headers['X-Photo-Meta'] = encodeURIComponent(JSON.stringify({
         mime_type: photo.mime_type, taken_at: photo.taken_at, shows_people: photo.shows_people, consent: photo.consent,
-      });
+      }));
     }
     const res = await fetch(url, { method: 'POST', credentials: 'same-origin', headers, body: photo.blob.slice(offset, end) });
     if (res.status === 404 || res.status === 405) throw new ServerNotReady('Photo upload is not available yet');

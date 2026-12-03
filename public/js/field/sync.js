@@ -2,8 +2,13 @@
  * FILE: public/js/field/sync.js  (runs in the BROWSER)
  *
  * PURPOSE: Page 8 → 9 — send entries saved on the phone to the server when there is a signal.
- *   - Runs when the app opens, when the phone comes back online, every 30 s while online,
- *     and when staff tap "Sync now". Only one sync runs at a time.
+ *   - Runs when the app opens, when it comes back on screen, when the phone comes back online,
+ *     every 30 s while online, and when staff tap "Sync now". Only one sync runs at a time.
+ *   - If the connection drops mid-sync, it tries again after 3, 10 and 30 s: often the server
+ *     already saved the entry and only the reply was lost, and the retry confirms it.
+ *   - An entry is marked `sending` just before it goes out. Until the server confirms it, the
+ *     phone can't edit or delete it: the server may already have it, and a re-send of an entry
+ *     the server has is ignored, so an edit made in between would be lost.
  *   - Entries are sent first (small), then their photos in pieces (photo-uploader.js).
  *   - Each entry carries its client_uuid, so re-sending after a dropped connection is harmless:
  *     the server ignores a client_uuid it already has. Nothing is ever lost or duplicated.
@@ -32,8 +37,18 @@ import { uploadPhoto, ServerNotReady } from './photo-uploader.js';
 
 const BATCH = 10;
 const BACKOFF_MS = 10 * 60 * 1000; // after the server says "not ready", wait before automatic retries
+const RETRY_AFTER_DROP_MS = [3000, 10000, 30000];
 let running = null;
 let nextAutoSyncAt = 0;
+let dropRetries = 0;
+let retryTimer = null;
+
+// After a dropped connection, try again soon instead of waiting for the 30-second check.
+function retrySoon() {
+  clearTimeout(retryTimer);
+  if (dropRetries >= RETRY_AFTER_DROP_MS.length) return; // then the regular 30 s check carries on
+  retryTimer = setTimeout(() => syncNow(), RETRY_AFTER_DROP_MS[dropRetries++]);
+}
 
 function emit(state, message) {
   nextAutoSyncAt = state === 'not-ready' || state === 'error' ? Date.now() + BACKOFF_MS : 0;
@@ -49,21 +64,29 @@ const toPayload = (e) => Object.fromEntries(PAYLOAD_FIELDS.map((k) => [k, e[k] ?
 async function sendEntries(entries) {
   for (let i = 0; i < entries.length; i += BATCH) {
     const batch = entries.slice(i, i + BATCH);
+    await Promise.all(batch.map((e) => updateEntry(e.client_uuid, { sending: true })));
     const res = await fetch('/api/sync/entries', {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ entries: batch.map(toPayload) }),
     });
-    if (res.status === 404 || res.status === 405) throw new ServerNotReady('The server is not accepting entries yet');
-    if (res.status === 401 || res.status === 403 || res.redirected) throw new Error('Sign in again to send your entries');
-    if (!res.ok) throw new Error(`The server could not save entries (${res.status})`);
+    // A clear "no" from the server means nothing in this batch was saved, so it can be edited again.
+    const unlock = () => Promise.all(batch.map((e) => updateEntry(e.client_uuid, { sending: false })));
+    if (res.status === 404 || res.status === 405) { await unlock(); throw new ServerNotReady('The server is not accepting entries yet'); }
+    if (res.status === 401 || res.status === 403 || res.redirected) { await unlock(); throw new Error('Sign in again to send your entries'); }
+    if (res.status >= 400 && res.status < 500) { await unlock(); throw new Error(`The server could not save entries (${res.status})`); }
+    if (!res.ok) throw new Error(`The server could not save entries (${res.status})`); // 5xx: it may have saved some
     const { results = [] } = await res.json();
     for (const r of results) {
       if (r.status === 'conflict') {
-        await updateEntry(r.client_uuid, { sync: 'conflict', server_id: r.id, server_version: r.version, last_error: null });
+        await updateEntry(r.client_uuid, { sync: 'conflict', sending: false, server_id: r.id, server_version: r.version, last_error: null });
+      } else if (r.status === 'rejected') {
+        // The server refused this one entry (e.g. a project that no longer exists). Keep it on the
+        // phone, stop retrying it, and let staff fix it from the list ("Needs fixing").
+        await updateEntry(r.client_uuid, { needs_fix: true, sending: false, last_error: r.error || 'The server could not save this entry' });
       } else {
-        await updateEntry(r.client_uuid, { sync: 'sent', server_id: r.id, server_version: r.version, last_error: null });
+        await updateEntry(r.client_uuid, { sync: 'sent', sending: false, server_id: r.id, server_version: r.version, last_error: null, needs_fix: false });
       }
     }
   }
@@ -90,14 +113,21 @@ async function run() {
   if (!navigator.onLine) return emit('offline', 'No connection. Entries are saved on this phone.');
   emit('syncing', 'Sending entries');
   try {
-    const waiting = (await listEntries()).filter((e) => e.sync === 'waiting');
+    const waiting = (await listEntries()).filter((e) => e.sync === 'waiting' && !e.needs_fix);
     if (waiting.length) await sendEntries(waiting);
     await sendPhotos(await listEntries());
+    dropRetries = 0;
     emit('done', 'Everything is sent.');
   } catch (err) {
     if (err instanceof ServerNotReady) emit('not-ready', 'Saved on this phone. The SRCA server is not accepting field entries yet, so they will send later.');
-    else if (err instanceof TypeError) emit('offline', 'Connection dropped. Entries are saved and will send later.');
-    else emit('error', `${err.message}. Entries are safe on this phone.`);
+    else if (err instanceof TypeError && /fetch|network|load failed/i.test(err.message)) {
+      // fetch() reports a lost connection as a TypeError ("Failed to fetch", "network error").
+      emit('offline', 'Connection dropped before the server confirmed. Checking again in a few seconds. Entries are safe on this phone.');
+      retrySoon();
+    } else {
+      console.error(err); // a bug, not the network: don't disguise it as a dropped connection
+      emit('error', `${err.message}. Entries are safe on this phone.`);
+    }
   }
 }
 
@@ -108,7 +138,11 @@ export function syncNow() {
 }
 
 export function startAutoSync() {
-  window.addEventListener('online', () => syncNow());
+  window.addEventListener('online', () => { dropRetries = 0; syncNow(); });
+  // Coming back to the app (e.g. after checking something in Chrome): check straight away.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && navigator.onLine && Date.now() >= nextAutoSyncAt) syncNow();
+  });
   window.addEventListener('offline', () => emit('offline', 'No connection. Entries are saved on this phone.'));
   // Every 30 s while the app is open and online, unless the last attempt said to back off
   // (keeps paid data use low). "Sync now" and coming back online always try immediately.

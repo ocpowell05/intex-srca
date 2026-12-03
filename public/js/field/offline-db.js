@@ -9,6 +9,7 @@
  *                               people_served, employees, hours, monthly_revenue, lat, lng,
  *                               gps_accuracy_m, gps_source, note, recorded_at, base_version,
  *                               photo_ids: [upload_id], sync: 'waiting'|'sent'|'conflict',
+ *                               sending (sent but not yet confirmed: locked from editing),
  *                               server_id, server_version, last_error, saved_at, label }
  *   photos   key upload_id    { upload_id, entry_uuid, blob, size, mime_type, taken_at,
  *                               shows_people, consent: {...} | null,
@@ -62,6 +63,8 @@ const req2p = (req) => new Promise((resolve, reject) => {
   req.onerror = () => reject(req.error);
 });
 
+export const SENDING_MESSAGE = 'This entry may already have reached the server. Wait until it shows as sent, then ask a reviewer for any change';
+
 // Saves an entry and its photos together: either all of it is saved or none of it.
 export function saveEntry(entry, photos = []) {
   return tx(['entries', 'photos'], 'readwrite', (entries, photoStore) => {
@@ -81,7 +84,8 @@ export function replaceEntry(entry, photos = []) {
     const current = await req2p(entries.get(entry.client_uuid));
     if (!current) throw new Error('This entry is no longer on the phone');
     if (current.sync !== 'waiting') throw new Error('This entry was already sent, so it can no longer be changed here');
-    entries.put({ ...current, ...entry, photo_ids: photos.map((p) => p.upload_id), sync: 'waiting', edited_at: new Date().toISOString() });
+    if (current.sending) throw new Error(SENDING_MESSAGE);
+    entries.put({ ...current, ...entry, photo_ids: photos.map((p) => p.upload_id), sync: 'waiting', needs_fix: false, last_error: null, edited_at: new Date().toISOString() });
     const keep = new Set(photos.map((p) => p.upload_id));
     const old = await req2p(photoStore.index('entry_uuid').getAllKeys(entry.client_uuid));
     old.filter((id) => !keep.has(id)).forEach((id) => photoStore.delete(id));
@@ -95,6 +99,7 @@ export function deleteEntry(clientUuid) {
     const current = await req2p(entries.get(clientUuid));
     if (!current) return;
     if (current.sync !== 'waiting') throw new Error('This entry was already sent, so it can no longer be deleted here');
+    if (current.sending) throw new Error(SENDING_MESSAGE);
     entries.delete(clientUuid);
     const ids = await req2p(photoStore.index('entry_uuid').getAllKeys(clientUuid));
     ids.forEach((id) => photoStore.delete(id));

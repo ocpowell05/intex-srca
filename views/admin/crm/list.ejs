@@ -8,7 +8,7 @@
            Cards stay minimal on purpose (name, phone, owner, days in this status); details live on
            the contact page.
   DATA / LINKS: controllers/crm.controller.js showBoard, public/js/crm.js
-    contacts  rows from Contact.getAll (+ daysWaiting, daysInStatus)   columns  [{ value, label, contacts }]
+    contacts  rows from Contact.getAll (+ daysWaiting, daysInStatus, aiFlags { spam, high } from unreviewed AI triage)   columns  [{ value, label, contacts }]
     summary   { open_count, new_count, partner_count, stale_count }
     filters   { type, status (table view only), pillar, owner, q, stale, view }   url(changes, path?) → board URL with those changes
     owners, pillars, contactTypes, statuses, interests, fmt, hasFilters
@@ -135,6 +135,12 @@ const kpis = [
                       <article class="crm-card<%= stale ? ' crm-card--stale' : '' %>"<% if (stale) { %> title="Needs a response: no reply after 5 business days"<% } %>>
                         <h3 class="crm-card__title"><a href="/admin/crm/<%= c.id %>" draggable="false"><%= titleFor(c) %></a></h3>
                         <% if (c.phone || c.email) { %><p class="crm-card__reach"><%= c.phone || c.email %></p><% } %>
+                        <% if (c.aiFlags) { %>
+                          <p class="crm-card__ai" title="AI triage, not yet reviewed">
+                            <% if (c.aiFlags.spam) { %><span class="tag tag--warn">Possible spam</span><% } %>
+                            <% if (c.aiFlags.high) { %><span class="tag tag--accent">High value</span><% } %>
+                          </p>
+                        <% } %>
                         <footer class="crm-card__foot">
                           <span class="crm-card__owner">
                             <% if (c.owner_name) { %>

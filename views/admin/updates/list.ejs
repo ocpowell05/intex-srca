@@ -1,0 +1,85 @@
+<%#
+  VIEW: views/admin/updates/list.ejs
+  PAGE: Donor updates
+  PURPOSE: Start a donor update for a period, and open earlier drafts. A draft is built from approved field reports
+           recorded in the period and stories published in it (with valid consent); each figure links to its sources.
+  DATA / LINKS: controllers/updates.controller.js list/create
+    drafts [{ id, title, period_start, period_end, source, created_at, updated_at, created_by_name }]
+    values { start, end } ('YYYY-MM-DD')   error (string|null)   aiOn   fmt
+%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+  <meta name="robots" content="noindex">
+</head>
+<body class="app">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="admin-shell">
+    <%- include('../../partials/adminNav') %>
+    <div class="admin-main">
+      <%- include('../../partials/adminTopbar') %>
+
+      <main id="main" class="admin-content">
+        <%- include('../../partials/flash') %>
+
+        <header class="page-header">
+          <div>
+            <p class="eyebrow">Donors</p>
+            <h1 class="page-header__title">Donor updates</h1>
+            <p class="page-header__subtitle">Drafts built from approved field reports and published stories. Every figure links back to the reports it came from.</p>
+          </div>
+        </header>
+
+        <% if (can.edit) { %>
+          <section class="card crm-section updates-new" aria-labelledby="new-heading">
+            <h2 id="new-heading" class="crm-section__title">New draft</h2>
+            <% if (error) { %>
+              <div class="flash flash--error" role="alert"><%- include('../../partials/icon', { name: 'alert-circle' }) %><p><%= error %></p></div>
+            <% } %>
+            <form method="post" action="/admin/updates" class="updates-new__form">
+              <div class="field">
+                <label class="field__label" for="start">From</label>
+                <input class="input" type="date" id="start" name="start" value="<%= values.start %>" required>
+              </div>
+              <div class="field">
+                <label class="field__label" for="end">To</label>
+                <input class="input" type="date" id="end" name="end" value="<%= values.end %>" required>
+              </div>
+              <button type="submit" class="btn btn--primary btn--sm" data-busy="Drafting…"><%= aiOn ? 'Draft with AI' : 'Build draft' %></button>
+            </form>
+            <p class="field__hint"><%= aiOn
+              ? 'Drafting takes up to a minute. The AI writes the text; the figures are filled in from the reports.'
+              : 'AI drafting isn’t switched on yet, so the draft uses plain wording around the figures.' %></p>
+          </section>
+        <% } %>
+
+        <section class="results-section" aria-labelledby="drafts-heading">
+          <h2 id="drafts-heading" class="results-heading">Drafts</h2>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th scope="col">Update</th><th scope="col">Period</th><th scope="col">Written by</th><th scope="col">Last saved</th></tr>
+              </thead>
+              <tbody>
+                <% if (!drafts.length) { %>
+                  <tr><td colspan="4" class="empty">No drafts yet.<%= can.edit ? ' Choose a period above to start one.' : '' %></td></tr>
+                <% } %>
+                <% drafts.forEach((d) => { %>
+                  <tr>
+                    <td><a href="/admin/updates/<%= d.id %>" class="data-table__primary"><%= d.title %></a></td>
+                    <td class="data-table__nowrap"><%= fmt.calendarDate(d.period_start) %> – <%= fmt.calendarDate(d.period_end) %></td>
+                    <td><%= d.source === 'ai' ? 'AI' : 'Template' %><span class="data-table__secondary"><%= d.created_by_name || '' %></span></td>
+                    <td class="data-table__nowrap"><%= fmt.dateTime(d.updated_at) %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="/js/crm.js" defer></script>
+</body>
+</html>
