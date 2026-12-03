@@ -3,7 +3,9 @@
   PAGE: 3 — Transparency
   PURPOSE: Our businesses (what each does, people employed, start date, progress toward self-sustaining)
            and accountability (where the money goes, annual reports, governance documents).
-  DATA / LINKS: controllers/info.controller.js (sample data for now; later Page 6 content + Page 10 metrics)
+  DATA / LINKS: controllers/info.controller.js. Businesses: published rows + figures from approved field reports
+                (Page 10): employees and selfSustainingPct are null until an approved report gives them, and
+                figuresAsOf is the date of the latest one. Spending, reports and documents are still sample data.
 %>
 <!doctype html>
 <html lang="en">
@@ -31,8 +33,11 @@
       <h2 id="businesses-heading" class="section-title">Local businesses built to last</h2>
       <p class="lead">Each business starts with SRCA support and works toward covering its own costs, so jobs stay in the community.</p>
 
+      <% if (!businesses.length) { %>
+        <p class="empty">Our business profiles will be listed here soon.</p>
+      <% } %>
       <ul class="card-grid businesses" role="list">
-        <% businesses.forEach((b) => { %>
+        <% businesses.forEach((b) => { const progressId = `progress-${b.slug}`; %>
           <li class="card pillar-card business-card<% if (b.pillarInfo) { %> pillar-<%= b.pillarInfo.key %><% } %>">
             <% if (b.pillarInfo) { %>
               <span class="pillar-label"><span class="dot"></span><%= b.pillarInfo.label %></span>
@@ -44,7 +49,7 @@
             <dl class="business-card__facts">
               <div>
                 <dt>People employed</dt>
-                <dd><%= b.employees %></dd>
+                <dd><%= b.employees != null ? b.employees : 'Not reported yet' %></dd>
               </div>
               <div>
                 <dt>Started</dt>
@@ -54,12 +59,15 @@
 
             <div class="business-card__progress">
               <div class="progress__head">
-                <span id="progress-<%= b.name.replace(/\W+/g, '-').toLowerCase() %>">Progress toward self-sustaining</span>
-                <strong><%= b.selfSustainingPct %>%</strong>
+                <span id="<%= progressId %>">Progress toward self-sustaining</span>
+                <strong><%= b.selfSustainingPct != null ? `${b.selfSustainingPct}%` : 'No figures yet' %></strong>
               </div>
-              <div class="progress" role="progressbar" aria-labelledby="progress-<%= b.name.replace(/\W+/g, '-').toLowerCase() %>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= b.selfSustainingPct %>">
-                <div class="progress__bar" style="width: <%= b.selfSustainingPct %>%"></div>
-              </div>
+              <% if (b.selfSustainingPct != null) { const bar = Math.min(b.selfSustainingPct, 100); %>
+                <div class="progress" role="progressbar" aria-labelledby="<%= progressId %>" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<%= bar %>" aria-valuetext="<%= b.selfSustainingPct %>%">
+                  <div class="progress__bar" style="width: <%= bar %>%"></div>
+                </div>
+              <% } %>
+              <% if (b.figuresAsOf) { %><p class="business-card__asof">Figures as of <%= b.figuresAsOf %>, from approved field reports.</p><% } %>
             </div>
           </li>
         <% }) %>

@@ -3,48 +3,19 @@
  *
  * FUNCTIONS: showTransparency
  * FUNCTIONS TO BUILD: downloadDocument
- *   - Business profiles (published via Page 6) + latest metrics from approved field entries (Pages 9/10)
- *   - "Progress toward self-sustaining" computed from revenue/cost metrics
+ *   - Business profiles: published, active rows from businesses, with their latest figures from
+ *     headline_results (Page 10, approved field reports only): employees and progress toward
+ *     self-sustaining (latest monthly revenue ÷ the business's self_sustain_target)
  *   - Accountability: spending breakdown, annual reports, governance docs
  *
- * MODELS: business, document, result, photo, consent
+ * MODELS: business, result (later: document, photo, consent)
  * VIEWS: views/public/info/transparency.ejs
  */
 
 const { PILLARS } = require('../config/constants');
-
-// TODO: Sample data. Replace with published rows from the businesses table (Page 6) plus their
-// latest approved metrics from headline_results (Page 10). Field names match the table's columns
-// (db/ERD.md); employees and selfSustainingPct stand in for the values the results give.
-const SAMPLE_BUSINESSES = [
-  {
-    name: 'Gizo Fishing Cooperative',
-    pillar_key: 'jobs',
-    province: 'Western',
-    summary: 'A member-owned co-op that catches, chills and sells fish to markets in Gizo and Honiara.',
-    employees: 14,
-    start_date: '2022-03-01',
-    selfSustainingPct: 72,
-  },
-  {
-    name: 'Tulagi Sewing Collective',
-    pillar_key: 'jobs',
-    province: 'Central',
-    summary: 'Local women sew school uniforms and bags, selling to schools and shops across the province.',
-    employees: 9,
-    start_date: '2023-08-01',
-    selfSustainingPct: 45,
-  },
-  {
-    name: 'Auki Community Bakery',
-    pillar_key: 'basic_needs',
-    province: 'Malaita',
-    summary: 'Bakes affordable bread for families and supplies school lunch programs in Auki.',
-    employees: 6,
-    start_date: '2024-11-01',
-    selfSustainingPct: 20,
-  },
-];
+const Business = require('../models/business.model');
+const Result = require('../models/result.model');
+const fmt = require('../services/formatters');
 
 // TODO: Sample data. Replace with the latest audited figures (Page 6).
 const SPENDING = {
@@ -75,16 +46,40 @@ function formatMonth(date) {
   return d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
-// GET /transparency
-function showTransparency(req, res) {
-  res.render('public/info/transparency', {
-    title: 'Transparency | Solomon Rise & Care Association',
-    description: "See SRCA's businesses, where the money goes, our annual reports and governance documents.",
-    businesses: SAMPLE_BUSINESSES.map((b) => ({
+// Published businesses with their latest approved figures. A figure no approved report has given yet is null,
+// and the card says so instead of showing a number.
+async function loadBusinesses() {
+  const businesses = await Business.listPublished();
+  const results = await Result.getForBusinesses(businesses.map((b) => b.id));
+  const figure = (b, key) => results.find((r) => r.business_id === b.id && r.metric_key === key);
+  return businesses.map((b) => {
+    const employees = figure(b, 'employees');
+    const selfSustaining = figure(b, 'self_sustaining_pct');
+    const asOf = [employees, selfSustaining].filter(Boolean).map((r) => new Date(r.as_of_date)).sort((x, y) => y - x)[0];
+    return {
       ...b,
       pillarInfo: PILLARS.find((p) => p.key === b.pillar_key) || null, // null → card shows no pillar label
       startLabel: formatMonth(b.start_date),
-    })),
+      employees: employees ? Math.round(Number(employees.value)) : null,
+      selfSustainingPct: selfSustaining ? Math.round(Number(selfSustaining.value)) : null,
+      figuresAsOf: asOf ? fmt.calendarDate(asOf) : null,
+    };
+  });
+}
+
+// GET /transparency
+async function showTransparency(req, res) {
+  // Public pages render without a database: the businesses section then shows its empty state.
+  let businesses = [];
+  try {
+    businesses = await loadBusinesses();
+  } catch (err) {
+    console.error('Transparency page: could not load businesses:', err.message);
+  }
+  res.render('public/info/transparency', {
+    title: 'Transparency | Solomon Rise & Care Association',
+    description: "See SRCA's businesses, where the money goes, our annual reports and governance documents.",
+    businesses,
     spending: SPENDING,
     reports: SAMPLE_REPORTS,
     governanceDocs: SAMPLE_GOVERNANCE_DOCS,

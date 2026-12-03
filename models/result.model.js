@@ -5,7 +5,7 @@
  *         calculated_at, calculated_by), result_sources (result_id, field_entry_id); reads field_entries
  * PURPOSE: Calculated headline numbers, each with an as-of date, derived only from approved field entries.
  *          services/resultsCalculator.service.js decides the numbers; this file reads and stores them.
- * USED BY: Page 10 (view/recalculate); later Page 2 (headline results), Page 3 (business metrics)
+ * USED BY: Page 10 (view/recalculate), Page 2 (home page numbers), Page 3 (business figures)
  *
  * All queries use the shared Knex instance from config/db.js.
  */
@@ -93,4 +93,19 @@ function getLastCalculation() {
     .orderBy('r.calculated_at', 'desc').first();
 }
 
-module.exports = { getApprovedEntries, replaceAll, getAll, getById, getSources, getLastCalculation };
+/** Organization-wide numbers (no pillar, no business) for the public home page. */
+function getOrganizationWide() {
+  return db('headline_results').select('metric_key', 'label', 'value', 'unit', 'as_of_date')
+    .whereNull('pillar_key').whereNull('business_id');
+}
+
+/** Per-business numbers for the given businesses (Page 3), e.g. employees and self_sustaining_pct. */
+function getForBusinesses(businessIds) {
+  if (!businessIds.length) return Promise.resolve([]);
+  return db('headline_results').select('business_id', 'metric_key', 'value', 'as_of_date')
+    .whereIn('business_id', businessIds);
+}
+
+module.exports = {
+  getApprovedEntries, replaceAll, getAll, getById, getSources, getLastCalculation, getOrganizationWide, getForBusinesses,
+};
