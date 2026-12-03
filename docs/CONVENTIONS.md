@@ -49,7 +49,7 @@ Every form works the same way:
    - Staff pages use `req.flash('success', 'Contact saved.')` before the redirect, and include `partials/flash` in the view.
    - Public pages don't have a session, so they use a query flag instead (for example `?submitted=1`).
 
-**Public forms** also need `inquiryLimiter` (or a limiter of their own) plus `spamGuard` on the route, and the honeypot and `form_started` fields in the form (see [middleware/spamGuard.js](../middleware/spamGuard.js)).
+**Public forms** also need `inquiryLimiter` (or a limiter of their own) plus `spamGuard` on the route, and the honeypot and `form_started` fields in the form (see [middleware/spamGuard.js](../middleware/spamGuard.js)). The handler must handle both flags it sets: `req.isSpam` (honeypot filled: fake a success, save nothing) and `req.submittedTooFast` (could be a person using autofill: re-render the form with their values and ask them to send it again, never drop it silently).
 
 **Cross-site protection is automatic:** [middleware/sameOrigin.js](../middleware/sameOrigin.js) rejects any POST that comes from another website. Forms need no token. Just post to a same-site URL.
 

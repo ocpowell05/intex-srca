@@ -4,6 +4,7 @@
   PURPOSE: Add a person. Saving shows their temporary password once (views/admin/team/credentials.ejs).
   DATA / LINKS: controllers/team.controller.js showNewPerson / addPerson
     values { name, email, role } (strings), errors { field: message }, roles
+    formToken  one-time token, so refreshing the credentials page can't submit this form twice
 %>
 <%
 const errorFields = Object.keys(errors);
@@ -44,6 +45,7 @@ const LABELS = { name: 'Name', email: 'Email', role: 'Role' };
           <% } %>
 
           <form method="post" action="/admin/team" class="form-stack" novalidate>
+            <input type="hidden" name="form_token" value="<%= formToken %>">
             <div class="form-row">
               <%- include('../../partials/formField', { field: { name: 'name', label: 'Full name', value: values.name, error: errors.name, required: true, maxlength: 100, autocomplete: 'off' } }) %>
               <%- include('../../partials/formField', { field: { name: 'email', label: 'Email', type: 'email', value: values.email, error: errors.email, required: true, maxlength: 255, autocomplete: 'off', hint: 'They sign in with this.' } }) %>

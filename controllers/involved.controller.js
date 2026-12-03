@@ -140,8 +140,16 @@ async function submitInquiry(req, res) {
       formError: "You've sent several requests in a short time. Please wait 15 minutes and try again.",
     });
   }
-  // Look successful to bots, but save nothing.
+  // Honeypot filled: look successful to bots, but save nothing.
   if (req.isSpam) return res.redirect(303, '/get-involved?submitted=1#inquiry');
+  // Sent too quickly (often autofill): could be a person, so keep what they typed and ask again.
+  // The re-rendered form has a fresh form_started, so sending it again after a moment goes through.
+  if (req.submittedTooFast) {
+    return renderPage(res.status(422), {
+      values,
+      formError: 'Please check your details below, then select "Send my details" again.',
+    });
+  }
 
   const errors = validate(values);
   if (hasErrors(errors)) return renderPage(res.status(422), { values, errors });
