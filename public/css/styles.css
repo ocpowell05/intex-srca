@@ -21,8 +21,8 @@
   --muted: #56666a;
   --border: #e4dac8;
 
-  --primary: #0b5d63;        /* teal from the field app header */
-  --primary-dark: #113b3e;   /* admin sidebar */
+  --primary: #0a62a8;        /* cobalt blue: buttons, links, field app header */
+  --primary-dark: #0c3a66;   /* deep cobalt: admin sidebar, photo overlays */
   --on-primary: #ffffff;
   --accent: #f5b31c;         /* logo sun */
   --on-accent: #15292b;
@@ -177,7 +177,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .project-card { width: 100%; text-align: left; padding: 1.125rem 1.25rem; transition: border-color 0.15s, box-shadow 0.15s; }
 button.project-card { cursor: pointer; }
 button.project-card:hover { border-color: var(--primary); }
-.project-card.is-active { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(11, 93, 99, 0.18); }
+.project-card.is-active { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(10, 98, 168, 0.18); }
 .project-card__name { display: block; margin-top: 0.375rem; font-weight: 600; }
 .project-card__place {
   display: flex; align-items: center; gap: 0.25rem; margin-top: 0.125rem;
@@ -193,7 +193,7 @@ button.project-card:hover { border-color: var(--primary); }
   border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0.875rem 1rem;
 }
 a.stat-card:hover { border-color: var(--primary); }
-.stat-card[aria-current="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(11, 93, 99, 0.18); }
+.stat-card[aria-current="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(10, 98, 168, 0.18); }
 .stat-card__label { font-size: 0.8125rem; color: var(--muted); }
 .stat-card__value { font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
 .stat-card__note { font-size: 0.75rem; color: var(--muted); }
@@ -247,7 +247,7 @@ a.tag--link:hover { text-decoration: underline; }
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 .input:hover { border-color: #cfc3ad; }
-.input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(11, 93, 99, 0.18); }
+.input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(10, 98, 168, 0.18); }
 .input::placeholder { color: #8a9597; }
 textarea.input { resize: vertical; min-height: 6rem; }
 .input--sm { padding: 0.4375rem 0.625rem; font-size: 0.875rem; }
@@ -453,28 +453,30 @@ html:has(.site-header) { scroll-padding-top: 6rem; }
  */
 .admin-shell { display: grid; grid-template-columns: 15.5rem 1fr; min-height: 100vh; }
 .admin-sidebar {
-  display: flex; flex-direction: column; gap: 1.5rem;
-  background: var(--primary-dark); color: rgba(255, 255, 255, 0.85); padding: 1.25rem 0.75rem;
+  display: flex; flex-direction: column; gap: 1rem;
+  background: var(--primary-dark); color: rgba(255, 255, 255, 0.85); padding: 1rem 0.75rem;
 }
 .admin-brand { display: flex; align-items: center; gap: 0.75rem; padding: 0 0.5rem; color: #fff; text-decoration: none; }
-.admin-brand img { width: 40px; height: 40px; }
+.admin-brand img { width: 34px; height: 34px; }
 .admin-brand__name { display: block; font-weight: 700; font-size: 0.875rem; line-height: 1.2; }
 .admin-brand__sub { display: block; font-size: 0.6875rem; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.75; }
+/* Compact so the whole menu fits a laptop screen (768px tall) without scrolling. */
 .admin-nav__heading {
-  margin: 1rem 0 0.375rem; padding: 0 0.75rem;
+  margin: 0.75rem 0 0.25rem; padding: 0 0.75rem; line-height: 1.3;
   font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.6;
 }
+.admin-sidebar nav > .admin-nav__heading:first-child { margin-top: 0; }
 .admin-nav { display: flex; flex-direction: column; gap: 0.125rem; }
 .admin-nav__link {
   display: flex; align-items: center; gap: 0.75rem; width: 100%;
-  padding: 0.625rem 0.75rem; border-radius: var(--radius-sm); border: 0;
+  padding: 0.4375rem 0.75rem; border-radius: var(--radius-sm); border: 0;
   background: none; color: inherit; text-decoration: none; text-align: left; cursor: pointer;
-  font-size: 0.9375rem; font-weight: 500;
+  font-size: 0.875rem; font-weight: 500; line-height: 1.3;
 }
 .admin-nav__link .icon { width: 1.125rem; height: 1.125rem; opacity: 0.85; }
 .admin-nav__link:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
 .admin-nav__link[aria-current="page"] { background: rgba(255, 255, 255, 0.14); color: #fff; font-weight: 600; }
-.admin-sidebar__footer { margin-top: auto; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.admin-sidebar__footer { margin-top: auto; padding-top: 0.625rem; border-top: 1px solid rgba(255, 255, 255, 0.12); }
 
 .admin-main { display: flex; flex-direction: column; min-width: 0; }
 .admin-topbar {
@@ -488,9 +490,18 @@ html:has(.site-header) { scroll-padding-top: 6rem; }
 .breadcrumbs [aria-current="page"] { color: var(--ink); font-weight: 600; }
 .admin-topbar__user { display: flex; align-items: center; gap: 0.75rem; }
 .admin-topbar__name { font-size: 0.875rem; font-weight: 600; }
+.admin-topbar__logout {
+  display: inline-flex; align-items: center; gap: 0.375rem; padding: 0.375rem 0.75rem;
+  border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--surface);
+  font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--ink); cursor: pointer;
+}
+.admin-topbar__logout:hover { border-color: var(--primary); color: var(--primary); }
 @media (max-width: 640px) {
   .admin-topbar { gap: 0.75rem; }
   .admin-topbar__name { display: none; }
+  /* Icon only; screen readers still hear "Log out". */
+  .admin-topbar__logout { padding: 0.5rem; }
+  .admin-topbar__logout-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
   /* Room for the page name: only the current breadcrumb, on one line; the role pill is left for wider
      screens (the Getting started page still states the role). */
   .admin-topbar__user .status-pill { display: none; }
@@ -540,6 +551,11 @@ html:has(.site-header) { scroll-padding-top: 6rem; }
 /* Desktop: collapsed to icons */
 @media (min-width: 901px) {
   .admin-sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  /* Short windows: tighter still, so the menu keeps fitting. */
+  @media (max-height: 640px) {
+    .admin-nav__link { padding-block: 0.3125rem; }
+    .admin-brand__sub { display: none; }
+  }
   .admin-collapsed .admin-shell { grid-template-columns: 4.5rem 1fr; }
   .admin-collapsed .admin-sidebar { padding-inline: 0.625rem; }
   .admin-collapsed .admin-brand { justify-content: center; padding: 0; }
@@ -594,7 +610,7 @@ html:has(.site-header) { scroll-padding-top: 6rem; }
   border: 1.5px dashed #d7cbb4; border-radius: var(--radius); background: var(--surface);
 }
 .photo-drop:hover { border-color: var(--primary); }
-.photo-drop:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(11, 93, 99, 0.18); }
+.photo-drop:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(10, 98, 168, 0.18); }
 
 .check-field {
   display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.875rem 1rem;
@@ -606,10 +622,10 @@ html:has(.site-header) { scroll-padding-top: 6rem; }
 
 /* --- Home (views/public/home/index.ejs) --- */
 /* The banner photo is public/images/hero.jpg, unless staff uploaded one in Site content (Page 6): the view
-   then sets --hero-photo on the section. Until a photo loads the teal base color shows through. */
+   then sets --hero-photo on the section. Until a photo loads the cobalt base color shows through. */
 .hero {
   background:
-    linear-gradient(90deg, rgba(17, 59, 62, 0.94), rgba(17, 59, 62, 0.65) 55%, rgba(17, 59, 62, 0.2)),
+    linear-gradient(90deg, rgba(12, 58, 102, 0.94), rgba(12, 58, 102, 0.65) 55%, rgba(12, 58, 102, 0.2)),
     var(--hero-photo, url('/images/hero.jpg')) center / cover,
     var(--primary-dark);
   color: var(--on-primary);
@@ -718,7 +734,7 @@ a.filter[aria-current="page"] { background: color-mix(in srgb, var(--primary) 10
 /* --- Get Involved (views/public/involved/index.ejs) --- */
 .page-hero {
   background:
-    linear-gradient(90deg, rgba(17, 59, 62, 0.95), rgba(17, 59, 62, 0.8) 60%, rgba(17, 59, 62, 0.55)),
+    linear-gradient(90deg, rgba(12, 58, 102, 0.95), rgba(12, 58, 102, 0.8) 60%, rgba(12, 58, 102, 0.55)),
     url('/images/hero.jpg') center 60% / cover,
     var(--primary-dark);
   color: var(--on-primary);
@@ -915,7 +931,7 @@ figcaption { margin-top: 0.75rem; font-size: 0.875rem; color: var(--muted); }
 }
 .crm-kpi__value { font-size: 0.9375rem; font-weight: 700; color: var(--ink); }
 a.crm-kpi:hover { border-color: var(--primary); }
-.crm-kpi[aria-current="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(11, 93, 99, 0.18); }
+.crm-kpi[aria-current="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(10, 98, 168, 0.18); }
 .crm-kpi--warning { background: var(--warning-bg); border-color: #f1d9a6; color: var(--warning); }
 .crm-kpi--warning .crm-kpi__value { color: var(--warning); }
 
@@ -1109,7 +1125,7 @@ body.crm-is-dragging, body.crm-is-dragging * { cursor: grabbing !important; user
 .crm-facts dd { margin: 0.125rem 0 0; overflow-wrap: anywhere; }
 /* Contact page "Details": the header's Contact button jumps here (#details), which outlines it */
 .crm-details { scroll-margin-top: 1.5rem; }
-.crm-details:target { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(11, 93, 99, 0.18); }
+.crm-details:target { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(10, 98, 168, 0.18); }
 .crm-details__email { margin-top: 1.25rem; }
 
 .person { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; font-size: 0.9375rem; }
@@ -1531,7 +1547,7 @@ body:not(.app) .btn--accent:hover { box-shadow: 0 8px 20px -8px color-mix(in srg
 /* --- Hover depth, only on things that are clickable --- */
 body:not(.app) button.project-card { transition: border-color 0.15s, box-shadow 0.2s, transform 0.2s var(--ease-out); }
 body:not(.app) button.project-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
-body:not(.app) button.project-card.is-active { box-shadow: 0 0 0 3px rgba(11, 93, 99, 0.18), var(--shadow-sm); }
+body:not(.app) button.project-card.is-active { box-shadow: 0 0 0 3px rgba(10, 98, 168, 0.18), var(--shadow-sm); }
 
 /* A story is one link: the title's link covers the whole item, and the photo eases in on hover. */
 .story { position: relative; }

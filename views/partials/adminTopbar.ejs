@@ -1,7 +1,8 @@
 <%#
   PARTIAL: adminTopbar
   PAGE: 5–10
-  PURPOSE: Top bar on staff pages: breadcrumbs, access level, signed-in user.
+  PURPOSE: Top bar on staff pages: breadcrumbs, access level, signed-in user and Log out. Log out asks
+           first (public/js/admin-nav.js, data-logout-confirm), then POST /logout lands on the public home page.
   DATA / LINKS:
     locals.breadcrumbs  [{ label, href? }]; the last item is the current page
     res.locals.user     { name, email, role }
@@ -34,6 +35,11 @@
       <span class="status-pill<%= user.role === 'viewer' ? ' status-pill--muted' : '' %>"><span class="dot"></span><%= locals.roleInfo ? roleInfo.access : user.role %></span>
       <span class="admin-topbar__name"><%= user.name %></span>
       <span class="avatar" title="<%= user.name %> (<%= user.email %>)"><%= initials %></span>
+      <form method="post" action="/logout" class="inline-form" data-logout-confirm="Log out of the staff workspace?">
+        <button type="submit" class="admin-topbar__logout" title="Log out">
+          <%- include('icon', { name: 'log-out', cls: 'icon--sm' }) %><span class="admin-topbar__logout-label">Log out</span>
+        </button>
+      </form>
     </div>
   <% } %>
 </header>
