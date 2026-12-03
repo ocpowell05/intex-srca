@@ -17,11 +17,16 @@
  *     and is written to user_audit_log.
  *   - Temporary passwords are rendered straight into the response, never put in the session,
  *     flash, logs or email. Only the bcrypt hash is stored.
+ *   - Because that page is the response to a POST, refreshing it would send the form again. So the
+ *     add and reset-password forms carry a one-time token (issueFormToken): a repeat finds its token
+ *     already used, changes nothing, and goes back to Team access with a message, instead of quietly
+ *     replacing a password the admin may already have sent, or failing as a duplicate email.
  *
  * MODELS: user        SERVICES: passwords, formatters, formHelpers
  * VIEWS: views/admin/team/list.ejs, form.ejs, credentials.ejs
  */
 
+const crypto = require('crypto');
 const db = require('../config/db');
 const User = require('../models/user.model');
 const { tempPassword, hash } = require('../services/passwords.service');
@@ -34,6 +39,26 @@ const BASE = '/admin/team';
 const FIELDS = ['name', 'email', 'role'];
 
 const toId = (value) => (/^\d{1,9}$/.test(String(value)) ? Number(value) : null);
+
+// ---------- one-time form tokens (see RULES) ----------
+
+const MAX_FORM_TOKENS = 20; // enough for several open tabs; the oldest drop off
+
+// A fresh token for one page render. Stored in the session; it's not a secret worth protecting.
+function issueFormToken(req) {
+  const token = crypto.randomBytes(16).toString('hex');
+  req.session.teamFormTokens = [...(req.session.teamFormTokens || []), token].slice(-MAX_FORM_TOKENS);
+  return token;
+}
+
+// True the first time a token comes back; false if it was already used, has expired, or is missing.
+function useFormToken(req) {
+  const token = typeof req.body.form_token === 'string' ? req.body.form_token : '';
+  const tokens = req.session.teamFormTokens || [];
+  if (!token || !tokens.includes(token)) return false;
+  req.session.teamFormTokens = tokens.filter((t) => t !== token);
+  return true;
+}
 
 const ACTION_TEXT = {
   created: 'added',
@@ -57,6 +82,7 @@ async function showTeam(req, res) {
     roles: ROLES,
     actionText: ACTION_TEXT,
     activeAdmins: people.filter((p) => p.active && p.role === 'admin').length,
+    formToken: issueFormToken(res.req),
     fmt,
   });
 }
@@ -65,7 +91,7 @@ async function showTeam(req, res) {
 
 function renderForm(res, { values, errors = {} }) {
   res.render('admin/team/form', {
-    title: TITLE('Add a person'), activeNav: 'team', values, errors, roles: ROLES,
+    title: TITLE('Add a person'), activeNav: 'team', values, errors, roles: ROLES, formToken: issueFormToken(res.req),
   });
 }
 
@@ -74,6 +100,9 @@ function showNewPerson(req, res) {
 }
 
 async function addPerson(req, res) {
+  if (!useFormToken(req)) {
+    return refuse(req, res, 'That form was already sent, or has expired, so nothing was changed. If the account was created but you didn’t copy its temporary password, find the person below and choose Reset password.');
+  }
   const values = readValues(req.body, FIELDS);
   const errors = {};
   if (!values.name) errors.name = 'Enter their name.';
@@ -195,6 +224,9 @@ async function reactivate(req, res) {
 async function resetPassword(req, res) {
   const person = await loadTarget(req, res);
   if (!person) return;
+  if (!useFormToken(req)) {
+    return refuse(req, res, `That reset was already sent, or the page had expired, so ${person.name}’s password wasn’t changed again. If you didn’t copy the temporary password, reset it once more.`);
+  }
 
   const password = tempPassword();
   const updated = await db.transaction(async (trx) => {
