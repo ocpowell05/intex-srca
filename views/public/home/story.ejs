@@ -1,0 +1,57 @@
+<%#
+  VIEW: views/public/home/story.ejs
+  PAGE: 2 — Home (one success story)
+  PURPOSE: A published story with valid consent, its text, and the photos that pass the consent rule.
+  DATA / LINKS: controllers/home.controller.js showStory → story { title, paragraphs, person_name, project_name,
+                project_province, published_at, photos[] }, pillar (optional). Links back to /#stories.
+%>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/head') %>
+</head>
+<body>
+  <%- include('../../partials/header') %>
+
+  <main id="main">
+    <article class="section container story-page<%= locals.pillar ? ' pillar-' + pillar.key : '' %>">
+      <a class="text-link" href="/#stories"><%- include('../../partials/icon', { name: 'chevron-left', cls: 'icon--sm' }) %> All stories</a>
+
+      <header class="story-page__head">
+        <% if (locals.pillar) { %><span class="pillar-label"><span class="dot"></span><%= pillar.label %></span><% } %>
+        <h1 class="story-page__title"><%= story.title %></h1>
+        <p class="story__meta">
+          <% if (story.project_name) { %><%= story.project_name %><%= story.project_province ? ', ' + story.project_province : '' %> · <% } %>
+          <time datetime="<%= new Date(story.published_at).toISOString() %>"><%= fmt.date(story.published_at) %></time>
+        </p>
+      </header>
+
+      <% if (story.photos.length > 0) { const lead = story.photos[0]; %>
+        <figure class="story-page__figure">
+          <img src="/stories/photos/<%= lead.id %>" alt="<%= lead.alt_text || lead.caption || '' %>">
+          <% if (lead.caption) { %><figcaption><%= lead.caption %></figcaption><% } %>
+        </figure>
+      <% } %>
+
+      <div class="story-page__body">
+        <% story.paragraphs.forEach((p) => { %><p><%= p %></p><% }) %>
+      </div>
+
+      <% if (story.photos.length > 1) { %>
+        <ul class="story-page__gallery" role="list">
+          <% story.photos.slice(1).forEach((photo) => { %>
+            <li>
+              <figure>
+                <img src="/stories/photos/<%= photo.id %>" alt="<%= photo.alt_text || photo.caption || '' %>" loading="lazy">
+                <% if (photo.caption) { %><figcaption><%= photo.caption %></figcaption><% } %>
+              </figure>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </article>
+  </main>
+
+  <%- include('../../partials/footer') %>
+</body>
+</html>

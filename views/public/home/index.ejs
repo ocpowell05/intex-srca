@@ -89,6 +89,35 @@
       </div>
     </section>
 
+    <%# Stories: only published stories with valid consent, and photos that pass the consent rule (models/story.model.js). %>
+    <section id="stories" class="section container" aria-labelledby="stories-heading">
+      <p class="eyebrow">Stories</p>
+      <h2 id="stories-heading" class="section-title">Families and workers, in their own words</h2>
+
+      <% if (stories.length === 0) { %>
+        <p class="empty">Stories from the families and workers we serve will be shared here soon.</p>
+      <% } else { %>
+        <ul class="stories" role="list">
+          <% stories.forEach((story, i) => { const photo = story.photos[0]; const pillar = pillarByKey[story.pillar_key]; %>
+            <li class="story<%= i === 0 ? ' story--lead' : '' %><%= photo ? '' : ' story--no-photo' %><%= pillar ? ' pillar-' + pillar.key : '' %>">
+              <% if (photo) { %>
+                <img class="story__photo" src="/stories/photos/<%= photo.id %>" alt="<%= photo.alt_text || photo.caption || '' %>" loading="lazy">
+              <% } %>
+              <div class="story__text">
+                <% if (pillar) { %><span class="pillar-label"><span class="dot"></span><%= pillar.label %></span><% } %>
+                <h3 class="story__title"><a class="card__link" href="/stories/<%= story.slug %>"><%= story.title %></a></h3>
+                <% if (story.project_name) { %>
+                  <p class="story__meta"><%= story.project_name %><%= story.project_province ? ', ' + story.project_province : '' %></p>
+                <% } %>
+                <p class="story__excerpt"><%= story.excerpt %></p>
+                <a class="text-link" href="/stories/<%= story.slug %>">Read <%= story.person_name ? story.person_name + "'s" : 'the full' %> story<span class="visually-hidden">: <%= story.title %></span> <%- include('../../partials/icon', { name: 'arrow-right', cls: 'icon--sm' }) %></a>
+              </div>
+            </li>
+          <% }) %>
+        </ul>
+      <% } %>
+    </section>
+
     <section class="section container">
       <div class="cta">
         <h2 class="section-title">Your support goes further here.</h2>

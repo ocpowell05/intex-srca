@@ -11,6 +11,7 @@
  *   or else records a parent's or guardian's name and consent date separately.
  *   statusOf(photo)             → one of PHOTO_CONSENT_STATUSES (config/constants.js) for staff pages
  *   whereUsableOnWebsite(q, t)  → the same rule as a query filter; public pages MUST use it for photos
+ *   whereStoryUsableOnWebsite(q) → the consent half of the rule for stories (they always need a consent)
  *
  * Every consent change writes a consent_audit row (who, when, before/after), which survives deletes.
  * All queries use the shared Knex instance from config/db.js. Pass a transaction (trx) to run inside one.
@@ -39,17 +40,25 @@ function statusOf(p) {
 }
 const isUsable = (p) => PHOTO_CONSENT_STATUSES.find((s) => s.value === statusOf(p)).usable;
 
+// Subquery: the row's consent is not withdrawn, covers the website, and (for a child) has guardian consent.
+function usableConsent(table) {
+  return db('consents as uc').select(db.raw('1'))
+    .whereRaw(`uc.id = ${table}.consent_id`)
+    .whereNull('uc.withdrawn_at')
+    .whereIn('uc.scope', WEBSITE_SCOPES)
+    .where((m) => m.where('uc.subject_is_minor', false)
+      .orWhereIn('uc.relationship', GUARDIAN_RELATIONSHIPS)
+      .orWhere((g) => g.whereNotNull('uc.guardian_name').whereNotNull('uc.guardian_consent_at')));
+}
+
 /** Query filter: only photos the public website may show. Use on every public photo query. */
 function whereUsableOnWebsite(q, table = 'photos') {
-  return q.where((w) => w
-    .where(`${table}.shows_people`, false)
-    .orWhereExists(db('consents as uc').select(db.raw('1'))
-      .whereRaw(`uc.id = ${table}.consent_id`)
-      .whereNull('uc.withdrawn_at')
-      .whereIn('uc.scope', WEBSITE_SCOPES)
-      .where((m) => m.where('uc.subject_is_minor', false)
-        .orWhereIn('uc.relationship', GUARDIAN_RELATIONSHIPS)
-        .orWhere((g) => g.whereNotNull('uc.guardian_name').whereNotNull('uc.guardian_consent_at')))));
+  return q.where((w) => w.where(`${table}.shows_people`, false).orWhereExists(usableConsent(table)));
+}
+
+/** Query filter for stories: a story always features a person, so it always needs a usable consent. */
+function whereStoryUsableOnWebsite(q, table = 'stories') {
+  return q.whereExists(usableConsent(table));
 }
 
 // ---------- photos with their consent ----------
@@ -217,7 +226,7 @@ function getAudit(photoId, consentId) {
 }
 
 module.exports = {
-  WEBSITE_SCOPES, GUARDIAN_RELATIONSHIPS, statusOf, isUsable, whereUsableOnWebsite,
+  WEBSITE_SCOPES, GUARDIAN_RELATIONSHIPS, statusOf, isUsable, whereUsableOnWebsite, whereStoryUsableOnWebsite,
   listPhotos, getPhoto, photosWithConsent,
   getById, listActive, createForPhoto, linkToPhoto, update, withdraw, reinstate,
   updatePhotoDetails, deletePhoto, getAudit,

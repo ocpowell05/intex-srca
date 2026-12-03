@@ -6,8 +6,10 @@
  *          resolve to a path inside uploads/, so a stored path can never point anywhere else.
  * USED BY: controllers/projects.controller.js, controllers/review.controller.js, controllers/consent.controller.js
  *          (routes are behind ANY_STAFF; staff pages are sent with Cache-Control: no-store, see index.js)
+ *          controllers/home.controller.js sends public story photos; its model checks consent first.
  */
 
+const fs = require('fs');
 const path = require('path');
 
 const UPLOADS_DIR = path.resolve(__dirname, '..', 'uploads');
@@ -28,4 +30,11 @@ function sendPhoto(res, photo, notFound, { allowPdf = false } = {}) {
   });
 }
 
-module.exports = { sendPhoto, UPLOADS_DIR };
+/** True if the stored file is still on disk (uploads/ is wiped on each deploy until the S3 move). */
+async function storedFileExists(filePath) {
+  const file = path.resolve(UPLOADS_DIR, filePath);
+  if (!file.startsWith(UPLOADS_DIR + path.sep)) return false;
+  return fs.promises.access(file).then(() => true, () => false);
+}
+
+module.exports = { sendPhoto, storedFileExists, UPLOADS_DIR };

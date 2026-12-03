@@ -616,6 +616,37 @@ a.filter[aria-current="page"] { background: color-mix(in srgb, var(--primary) 10
   .projects { grid-template-columns: 1.6fr 1fr; }
   .projects__list { max-height: 460px; overflow-y: auto; }
 }
+
+/* Stories (home section and views/public/home/story.ejs). The first story leads with a large photo;
+   the rest sit side by side under it. Stories without a usable photo show text only. */
+.stories { display: grid; gap: 2.5rem; margin-top: 2.5rem; }
+.story { display: grid; gap: 1.25rem; align-content: start; }
+.story__photo { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-lg); background: var(--band); }
+.story__text { display: flex; flex-direction: column; align-items: flex-start; gap: 0.625rem; }
+.story__title { font-size: 1.375rem; }
+.story--lead .story__title { font-size: clamp(1.5rem, 3vw, 2rem); }
+.story__meta { font-size: 0.875rem; color: var(--muted); }
+.story__excerpt { color: var(--muted); max-width: 40rem; }
+.story--lead .story__excerpt { font-size: 1.125rem; color: var(--ink); }
+.story--no-photo .story__text { padding-top: 1rem; border-top: 3px solid var(--pillar, var(--accent)); }
+.story__text .text-link { margin-top: 0.25rem; }
+
+.story-page { max-width: 46rem; }
+.story-page__head { margin-top: 2rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.story-page__title { font-size: clamp(2rem, 4.5vw, 3rem); }
+.story-page__figure { margin: 2rem 0 0; }
+.story-page__figure img, .story-page__gallery img { width: 100%; border-radius: var(--radius-lg); }
+.story-page__body { margin-top: 2rem; font-size: 1.125rem; }
+.story-page__body p + p { margin-top: 1.25rem; }
+.story-page__gallery { display: grid; gap: 1.5rem; margin-top: 2.5rem; }
+.story-page__gallery figure { margin: 0; }
+
+@media (min-width: 768px) {
+  .stories { grid-template-columns: 1fr 1fr; gap: 3rem 2.5rem; }
+  .story--lead { grid-column: 1 / -1; grid-template-columns: 1.3fr 1fr; gap: 2.5rem; align-items: center; }
+  .story--lead.story--no-photo { grid-template-columns: 1fr; }
+  .story-page__gallery { grid-template-columns: 1fr 1fr; }
+}
 /* --- Get Involved (views/public/involved/index.ejs) --- */
 .page-hero {
   background:
