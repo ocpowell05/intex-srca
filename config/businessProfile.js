@@ -11,9 +11,11 @@
  *   businesses     the LIVE row the public page reads. Only publishing copies a version into it
  *                  (toLiveRow); 'listed' becomes published_at (set = shown on the Transparency page).
  *
- * NOT EDITABLE HERE: employees, revenue and progress toward self-sustaining. They come only from
- * approved field reports through headline_results (Page 10). The self-sustaining target is the revenue
- * the business needs to cover its costs; publishing a new one recalculates the progress figure.
+ * NOT IN THE PROFILE: employees, revenue and progress toward self-sustaining. They come only from
+ * approved business-figures field reports through headline_results (Page 10). Staff add those reports
+ * on the same edit page (controllers/cmsBusiness.controller.js addFigures), separate from the versions.
+ * The self-sustaining target is the revenue the business needs to cover its costs; publishing a new one
+ * recalculates the progress figure.
  *
  * USED BY: controllers/cmsBusiness.controller.js, controllers/info.controller.js (previews)
  */
@@ -120,4 +122,6 @@ function changedFields(before, after) {
     .map((f) => (f === 'listed' ? `${b.listed === 'yes' ? 'Shown on' : 'Hidden from'} the Transparency page` : LABELS[f]));
 }
 
-module.exports = { MAX, FIELDS, LABELS, readForm, bodyFromRow, normalize, toLiveRow, changedFields, monthOf };
+module.exports = {
+  MAX, FIELDS, LABELS, readForm, bodyFromRow, normalize, toLiveRow, changedFields, monthOf, cleanMoney,
+};

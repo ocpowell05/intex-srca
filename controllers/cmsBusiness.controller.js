@@ -9,13 +9,20 @@
  *   publish                  copies the latest version into the live businesses row
  *   showVersions, restore    history; restoring copies an old version into a new draft
  *   discard                  "Discard changes": drops unpublished drafts, back to the live version
+ *   addFigures               monthly figures (people employed, monthly revenue) saved as a business-figures
+ *                            field report. An admin picks "Publish now" (approved by them at once, results
+ *                            recalculated) or "Send to Review queue"; an editor's always wait for review (Page 9).
+ *   removeBusiness (admin)   delete a business that has no field reports, with its profile drafts
+ *   archiveBusiness, restoreBusiness (admin)  a business with reports is archived instead (active false):
+ *                            off the public site and the field app, its reports kept; restoring brings it back
  *
  * Fields, checks and the version → live row mapping: config/businessProfile.js. The workflow rules
  * (never overwrite, publish only the latest, restore never publishes) are services/versioning.service.js.
- * Employees, revenue and progress are never edited here: they come from approved field reports
- * (headline_results, Page 10). Publishing a new self-sustaining target recalculates progress.
+ * Employees, revenue and progress are not part of the profile versions: the public card shows them from
+ * approved business-figures reports (headline_results, Page 10), which addFigures creates.
+ * Publishing a new self-sustaining target recalculates progress.
  *
- * MODELS: business, content     SERVICES: versioning, resultsCalculator
+ * MODELS: business, content, fieldEntry     SERVICES: versioning, resultsCalculator, formHelpers, businessDays
  * VIEWS: views/admin/cms/businesses.ejs, business-form.ejs, versions.ejs; previews render
  *        views/public/info/transparency.ejs through controllers/info.controller.js renderTransparency
  * PUBLISHES TO: Page 3 (Transparency, "Our businesses")
@@ -24,10 +31,13 @@
 const db = require('../config/db');
 const Business = require('../models/business.model');
 const Content = require('../models/content.model');
+const FieldEntry = require('../models/fieldEntry.model');
 const versioning = require('../services/versioning.service');
 const profile = require('../config/businessProfile');
-const { PILLARS, PROVINCES } = require('../config/constants');
+const { PILLARS, PROVINCES, FIELD_ENTRY_STATUSES } = require('../config/constants');
 const { recalculateQuietly } = require('../services/resultsCalculator.service');
+const { readValues, hasErrors } = require('../services/formHelpers');
+const { localDay } = require('../services/businessDays.service');
 const fmt = require('../services/formatters');
 const { renderTransparency } = require('./info.controller');
 
@@ -53,6 +63,56 @@ const ensureItem = (business) => versioning.ensureRecordItem('business', busines
   initialBody: profile.bodyFromRow(business), listed: Boolean(business.published_at),
 });
 
+// ---------- monthly figures ----------
+
+const FIGURE_FIELDS = ['period_month', 'employees', 'monthly_revenue', 'note'];
+const FIGURE_LABELS = {
+  period_month: 'Month',
+  employees: 'People employed',
+  monthly_revenue: 'Monthly revenue',
+  note: 'Note',
+};
+const thisMonth = () => localDay(new Date()).slice(0, 7); // Solomon Islands time
+const emptyFigures = () => ({ ...readValues({}, FIGURE_FIELDS), period_month: thisMonth() });
+
+// 'YYYY-MM' → "March 2026".
+const monthLabel = (month) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/** Reads the figures form into { values, errors, figures (numbers to store) }. */
+function readFigures(formBody) {
+  const values = readValues(formBody, FIGURE_FIELDS);
+  values.monthly_revenue = profile.cleanMoney(values.monthly_revenue);
+  values.employees = values.employees.replace(/[\s,]/g, '');
+  const errors = {};
+
+  if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(values.period_month) || values.period_month < '2020-01') {
+    errors.period_month = 'Choose the month these figures cover (2020 or later).';
+  } else if (values.period_month > thisMonth()) {
+    errors.period_month = 'The month can’t be in the future.';
+  }
+  if (values.employees && (!/^\d{1,6}$/.test(values.employees) || Number(values.employees) > 100000)) {
+    errors.employees = 'Enter a whole number of people, 0 or more.';
+  }
+  if (values.monthly_revenue && !/^\d{1,10}(\.\d{1,2})?$/.test(values.monthly_revenue)) {
+    errors.monthly_revenue = 'Enter an amount in SBD, like 9000 or 9000.50.';
+  }
+  if (!values.employees && !values.monthly_revenue && !errors.employees && !errors.monthly_revenue) {
+    errors.employees = 'Enter the people employed, the monthly revenue, or both.';
+  }
+  if (values.note.length > 2000) errors.note = 'Keep the note to 2,000 characters or fewer.';
+
+  return {
+    values,
+    errors,
+    figures: {
+      periodMonth: values.period_month,
+      employees: values.employees ? Number(values.employees) : null,
+      monthlyRevenue: values.monthly_revenue ? Number(values.monthly_revenue) : null,
+      note: values.note,
+    },
+  };
+}
+
 // "Gizo Fish Co-op" → "gizo-fish-co-op", plus "-2", "-3"… if taken. Set once when the business is added.
 async function uniqueSlug(name, trx) {
   const base = name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -68,6 +128,7 @@ async function uniqueSlug(name, trx) {
 async function showList(req, res) {
   const businesses = (await Business.getAllForStaff()).map((b) => ({
     ...b,
+    archived: !b.active,
     pillarLabel: PILLARS.find((p) => p.key === b.pillar_key)?.label || null,
     // No content item yet = never edited here; it's whatever the live row says.
     hasDraft: Boolean(b.current_version_id && b.current_version_id !== b.published_version_id),
@@ -82,11 +143,17 @@ async function showList(req, res) {
 }
 
 // Shared by new/edit and their 422 / 409 re-renders.
-async function renderForm(res, { business = null, item = null, values, errors = {}, conflict = null, status = 200, baseVersionId = item?.current_version_id ?? null }) {
-  const [current, published] = item ? await Promise.all([
-    Content.getVersion(item.id, item.current_version_id),
-    item.published_version_id ? Content.getVersion(item.id, item.published_version_id) : null,
-  ]) : [null, null];
+// figuresValues / figuresErrors: the monthly figures form (editing only), refilled after a 422.
+async function renderForm(res, {
+  business = null, item = null, values, errors = {}, conflict = null, status = 200, baseVersionId = item?.current_version_id ?? null,
+  figuresValues = emptyFigures(), figuresErrors = {},
+}) {
+  const [current, published, figures, reportCount] = await Promise.all([
+    item ? Content.getVersion(item.id, item.current_version_id) : null,
+    item?.published_version_id ? Content.getVersion(item.id, item.published_version_id) : null,
+    business ? FieldEntry.listBusinessFigures(business.id) : [],
+    business ? Business.countFieldEntries(business.id) : 0,
+  ]);
   res.status(status).render('admin/cms/business-form', {
     title: `${business ? `Edit ${business.name}` : 'Add a business'} | ${SITE}`,
     activeNav: 'content',
@@ -107,6 +174,12 @@ async function renderForm(res, { business = null, item = null, values, errors = 
     max: profile.MAX,
     pillars: PILLARS,
     provinces: PROVINCES,
+    figures,
+    figuresValues,
+    figuresErrors,
+    figureLabels: FIGURE_LABELS,
+    entryStatuses: FIELD_ENTRY_STATUSES,
+    reportCount,
     fmt,
   });
 }
@@ -185,7 +258,7 @@ async function preview(req, res) {
   await renderTransparency(req, res, {
     content: await versioning.getPublishedPage('transparency'),
     // A version that hides the business shows the page without it.
-    draftBusiness: { id: business.id, slug: business.slug, row: body.listed === 'yes' ? profile.toLiveRow(body, business) : null },
+    draftBusiness: { id: business.id, slug: business.slug, createdAt: business.created_at, row: body.listed === 'yes' ? profile.toLiveRow(body, business) : null },
     preview: {
       baseUrl: baseUrl(business.id),
       pageLabel: body.name,
@@ -207,6 +280,10 @@ async function preview(req, res) {
 async function publish(req, res) {
   const business = await loadBusiness(req, res);
   if (!business) return;
+  if (!business.active) {
+    req.flash('error', `${business.name} is archived. Restore it before publishing.`);
+    return res.redirect(303, editUrl(business.id));
+  }
   const item = await ensureItem(business);
   let targetChanged = false;
   const result = await versioning.publish({
@@ -292,4 +369,70 @@ async function discard(req, res) {
   res.redirect(303, editUrl(business.id));
 }
 
-module.exports = { showList, showNew, createBusiness, showEdit, saveDraft, preview, publish, showVersions, restore, discard };
+// POST /admin/content/businesses/:id/figures   body: period_month, employees, monthly_revenue, note, action
+// action 'publish' (admins only) approves the report at once; anything else leaves it waiting for review.
+async function addFigures(req, res) {
+  const business = await loadBusiness(req, res);
+  if (!business) return;
+  const { values, errors, figures } = readFigures(req.body);
+  if (hasErrors(errors)) {
+    const item = await ensureItem(business);
+    const current = await Content.getVersion(item.id, item.current_version_id);
+    return renderForm(res, {
+      business, item, values: profile.normalize(current?.body), status: 422, figuresValues: values, figuresErrors: errors,
+    });
+  }
+
+  const approve = req.body.action === 'publish' && req.session.user.role === 'admin';
+  await FieldEntry.createBusinessFigures({ ...figures, businessId: business.id, userId: req.session.user.id, approve });
+  const month = monthLabel(figures.periodMonth);
+  if (approve) {
+    await recalculateQuietly();
+    const shown = business.active && business.published_at;
+    const noTarget = figures.monthlyRevenue != null && !business.self_sustain_target
+      ? ' Add a self-sustaining target and publish it to show the progress bar.' : '';
+    req.flash('success', `Figures for ${month} are approved${shown ? ' and live on the Transparency page' : ''}.${noTarget}`);
+  } else {
+    req.flash('success', `Figures for ${month} were saved and are waiting in the Review queue. They go live once an admin approves them.`);
+  }
+  res.redirect(303, `${editUrl(business.id)}#figures`);
+}
+
+// ---------- remove (admin) ----------
+
+// POST /admin/content/businesses/:id/delete
+// Only a business with no field reports (field_entries.business_id is RESTRICT); otherwise archive it.
+async function removeBusiness(req, res) {
+  const business = await loadBusiness(req, res);
+  if (!business) return;
+  const reports = await db.transaction(async (trx) => {
+    await Business.lockById(business.id, trx);
+    const count = await Business.countFieldEntries(business.id, trx);
+    if (count === 0) await Business.remove(business.id, trx);
+    return count;
+  });
+  if (reports > 0) {
+    req.flash('error', `${business.name} has ${reports} field ${reports === 1 ? 'report' : 'reports'}, so it can’t be deleted. Archive it instead.`);
+    return res.redirect(303, editUrl(business.id));
+  }
+  req.flash('success', `${business.name} was deleted.`);
+  res.redirect(303, LIST_URL);
+}
+
+// POST /admin/content/businesses/:id/archive and /unarchive
+const setArchived = (archived) => async (req, res) => {
+  const business = await loadBusiness(req, res);
+  if (!business) return;
+  await Business.setActive(business.id, !archived);
+  req.flash('success', archived
+    ? `${business.name} was archived. It’s off the Transparency page and the field app; its reports are kept.`
+    : `${business.name} was restored.${business.published_at ? ' It’s back on the Transparency page.' : ''}`);
+  res.redirect(303, archived ? LIST_URL : editUrl(business.id));
+};
+const archiveBusiness = setArchived(true);
+const restoreBusiness = setArchived(false);
+
+module.exports = {
+  showList, showNew, createBusiness, showEdit, saveDraft, preview, publish, showVersions, restore, discard,
+  addFigures, removeBusiness, archiveBusiness, restoreBusiness,
+};

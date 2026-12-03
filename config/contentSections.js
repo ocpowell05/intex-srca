@@ -349,18 +349,19 @@ const PAGES = {
       {
         key: 'businesses',
         label: 'Our businesses',
-        hint: 'The heading above the business cards.',
+        hint: 'The heading above the business cards. The page shows the 8 most recently added businesses: 3 at first, the rest after the “Load more” button.',
         fields: [
           { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'Our businesses' },
           { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'Local businesses built to last' },
           { key: 'lead', label: 'Introduction', type: 'text', maxLength: 300, rows: 3, default: 'Each business starts with SRCA support and works toward covering its own costs, so jobs stay in the community.' },
           { key: 'empty', label: 'Message when no businesses are shown', type: 'text', maxLength: 200, rows: 2, default: 'Our business profiles will be listed here soon.' },
+          { key: 'load_more', label: '“Load more” button', type: 'line', maxLength: 40, default: 'Load more businesses' },
         ],
       },
       {
         key: 'card',
         label: 'Business card labels',
-        hint: 'The labels on every business card. The figures come only from approved field reports and can’t be changed here.',
+        hint: 'The labels on every business card. The figures come from approved monthly figures, entered on each business’s page under Business profiles.',
         fields: [
           { key: 'employed', label: 'Employees label', type: 'line', maxLength: 40, default: 'People employed' },
           { key: 'started', label: 'Start date label', type: 'line', maxLength: 40, default: 'Started' },
