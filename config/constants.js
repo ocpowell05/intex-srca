@@ -145,9 +145,15 @@ const PHOTO_CONSENT_STATUSES = [
   { value: 'ok', label: 'Consent on file', usable: true },
   { value: 'no_people', label: 'No people shown', usable: true },
 ];
+// Documents on the Transparency page (Page 6 Documents, documents.type). Each type has its own card there.
+// The table's CHECK also allows 'financial', which no page shows yet, so it isn't offered here.
+const DOCUMENT_TYPES = [
+  { value: 'annual_report', label: 'Annual report', icon: 'file-text' },
+  { value: 'governance', label: 'Governance document', icon: 'shield-check' },
+];
 
 module.exports = {
   PILLARS, CONTACT_TYPES, CONTACT_STATUSES, INTERESTS, ROLES, DONATION_KINDS, STALE_AFTER_BUSINESS_DAYS, TIME_ZONE, LIKELY_VALUES,
   PROVINCES, PROJECT_STATUSES, FIELD_ENTRY_TYPES, FIELD_ENTRY_STATUSES,
-  CONSENT_RELATIONSHIPS, CONSENT_METHODS, CONSENT_SCOPES, PHOTO_CONSENT_STATUSES,
+  CONSENT_RELATIONSHIPS, CONSENT_METHODS, CONSENT_SCOPES, PHOTO_CONSENT_STATUSES, DOCUMENT_TYPES,
 };

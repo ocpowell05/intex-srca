@@ -115,9 +115,9 @@ function listPages(trx = db) {
     );
 }
 
-// The most recent saves across every page, business profile and story, newest first, for the "Recent
+// The most recent saves across every page, business profile, story and document, newest first, for the "Recent
 // changes" table on the content list. Each row carries entity_type, the page slug or the record (entity_id,
-// business_name / story_title) and the body of the version before it (previous_body, null for version 1) so the
+// business_name / story_title / document_title) and the body of the version before it (previous_body, null for version 1) so the
 // controller can say what changed.
 function listRecentVersions(limit, trx = db) {
   return trx(`${VERSIONS} as v`)
@@ -133,12 +133,15 @@ function listRecentVersions(limit, trx = db) {
     .leftJoin('stories as st', function joinStory() {
       this.on('st.id', 'i.entity_id').andOn('i.entity_type', '=', trx.raw('?', ['story']));
     })
-    .whereIn('i.entity_type', ['page', 'business', 'story'])
+    .leftJoin('documents as d', function joinDocument() {
+      this.on('d.id', 'i.entity_id').andOn('i.entity_type', '=', trx.raw('?', ['document']));
+    })
+    .whereIn('i.entity_type', ['page', 'business', 'story', 'document'])
     .orderBy([{ column: 'v.created_at', order: 'desc' }, { column: 'v.id', order: 'desc' }])
     .limit(limit)
     .select(
       'v.id', 'v.version_number', 'v.body', 'v.created_at', 'v.published_at', 'i.slug', 'i.entity_type', 'i.entity_id',
-      'b.name as business_name', 'st.title as story_title',
+      'b.name as business_name', 'st.title as story_title', 'd.title as document_title',
       'i.current_version_id', 'i.published_version_id', 'prev.body as previous_body',
       'a.name as author_name', 'r.version_number as restored_from_number',
     );

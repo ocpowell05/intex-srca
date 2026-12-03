@@ -6,6 +6,7 @@
  * USED BY:
  *   - routes/projects.routes.js  (staff add a field report with photos from the project page)  ← built
  *   - routes/cms.routes.js       (Page 6: photos on the Home and About pages)                    ← built
+ *   - routes/cms.routes.js       (Page 6: Transparency documents, documentUpload)                ← built
  *   - routes/consent.routes.js   (Page 7: signed consent forms)                                  ← built
  *   - services/fieldSync.service.js (Page 8: field app photos arrive in pieces; it uses
  *                                 services/image.service.js directly)                          ← built
@@ -24,6 +25,11 @@
  *       storage (S3 in production, see services/storage.service.js) as <folder>/<uuid>.<ext>, then deletes
  *       the temp file. Returns { file_path, mime_type, size_bytes, original_filename } for the photos table.
  *       file_path is the storage key (see db/ERD.md, photos). Throws ImageError if it won't decode.
+ *   documentUpload(field)     one PDF (Transparency documents, Page 6), up to 25 MB, on req.file. Same rules as
+ *       photoUpload: never fails the request; a problem goes on req.uploadError. The file must start like a
+ *       PDF and end with the PDF end marker (a cut-off upload is refused).
+ *   storeDocument(file, folder)  moves a checked PDF into storage as <folder>/<uuid>.pdf and returns
+ *       { file_path, mime_type, size_bytes, original_filename }.
  *   discardFiles(files)       deletes temp files (call when the form has errors or the save fails).
  *   removeStored(filePaths)   deletes stored photos again if the database save fails after storePhoto.
  *
@@ -159,9 +165,72 @@ async function storePhoto(file, folder, { crop = null } = {}) {
   }
 }
 
+const MAX_DOCUMENT_BYTES = 25 * 1024 * 1024; // annual reports with photos can be large
+
+// A complete PDF ends with "%%EOF" (sometimes followed by a line break or a little padding).
+function endsLikePdf(filePath, size) {
+  const fd = fs.openSync(filePath, 'r');
+  try {
+    const n = Math.min(1024, size);
+    const tail = Buffer.alloc(n);
+    fs.readSync(fd, tail, 0, n, size - n);
+    return tail.includes('%%EOF');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+/** @param {string} field form field name of the <input type="file"> (one PDF) */
+function documentUpload(field) {
+  const upload = multer({
+    storage: tempStorage,
+    limits: { fileSize: MAX_DOCUMENT_BYTES, files: 1, fields: 30, fieldSize: 20 * 1024, parts: 31 },
+  }).single(field);
+
+  return (req, res, next) => {
+    upload(req, res, (err) => {
+      let file = req.file || null;
+      if (file && file.size === 0) { discardFiles([file]); file = null; } // the input was left empty
+      req.file = null;
+      const refuse = (message) => {
+        if (file) discardFiles([file]);
+        req.uploadError = message;
+        req.uploadDiscarded = true;
+        req.body = req.body || {};
+        next();
+      };
+      if (err) {
+        if (!(err instanceof multer.MulterError)) { if (file) discardFiles([file]); return next(err); }
+        return refuse(err.code === 'LIMIT_FILE_SIZE' ? 'The file must be 25 MB or smaller. Try saving the PDF at a smaller size (e.g. “Reduce file size” or “Minimum size”).'
+          : (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') ? 'Choose one file.' : 'The file couldn’t be uploaded. Try again.');
+      }
+      if (!file) return next();
+      const { type } = sniff(file.path, true);
+      if (!type || type.mime !== 'application/pdf') return refuse(`${file.originalname} isn’t a PDF. Save it as a PDF first (in Word: File → Save As → PDF), then choose that file.`);
+      if (!endsLikePdf(file.path, file.size)) return refuse(`${file.originalname} looks incomplete or damaged. Save it as a PDF again and choose the new file.`);
+      file.detected = type;
+      req.file = file;
+      next();
+    });
+  };
+}
+
+/** Move a checked PDF into storage under <folder>/ and describe it. The temp file is moved, not copied. */
+async function storeDocument(file, folder) {
+  const key = `${safeFolderOf(folder)}/${crypto.randomUUID()}.pdf`;
+  try {
+    await storage.putFile(key, file.path, 'application/pdf');
+  } finally {
+    discardFiles([file]); // already gone after a successful move; this covers a failed upload
+  }
+  return { file_path: key, mime_type: 'application/pdf', size_bytes: file.size, original_filename: String(file.originalname || '').slice(0, 255) || null };
+}
+
 /** Delete stored photos again (e.g. when the database save fails after the files were moved). */
 function removeStored(filePaths = []) {
   storage.remove(filePaths); // never throws; runs in the background
 }
 
-module.exports = { photoUpload, storePhoto, discardFiles, removeStored, MAX_PHOTO_BYTES, ImageError };
+module.exports = {
+  photoUpload, storePhoto, documentUpload, storeDocument, discardFiles, removeStored, MAX_PHOTO_BYTES, MAX_DOCUMENT_BYTES, ImageError,
+};

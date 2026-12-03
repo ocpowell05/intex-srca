@@ -37,6 +37,8 @@ const businessProfile = require('../config/businessProfile');
 const storyProfile = require('../config/storyProfile');
 const Business = require('../models/business.model');
 const Story = require('../models/story.model');
+const Document = require('../models/document.model');
+const documentProfile = require('../config/documentProfile');
 const Photo = require('../models/photo.model');
 const db = require('../config/db');
 const pagePhotos = require('../services/pagePhotos.service');
@@ -79,11 +81,12 @@ async function showList(req, res) {
       publishedAt: item?.published_at ?? null,
     };
   });
-  // Every page's, business profile's and story's saves in one list, so staff can see what each change was
+  // Every page's, business profile's, story's and document's saves in one list, so staff can see what each change was
   // made on. Pages no longer in config/contentSections.js are skipped.
   const KINDS = {
     business: (v) => ({ baseUrl: `${LIST_URL}/businesses/${v.entity_id}`, pageLabel: `Business: ${v.business_name}`, originalLabel: 'Profile before version history', diff: businessProfile.changedFields }),
     story: (v) => ({ baseUrl: `${LIST_URL}/stories/${v.entity_id}`, pageLabel: `Story: ${v.story_title}`, originalLabel: 'Story before version history', diff: storyProfile.changedFields }),
+    document: (v) => ({ baseUrl: `${LIST_URL}/documents/${v.entity_id}`, pageLabel: `Document: ${v.document_title}`, originalLabel: 'Document before version history', diff: documentProfile.changedFields }),
     page: (v) => ({ baseUrl: `${LIST_URL}/${v.slug}`, pageLabel: sections.getPage(v.slug).label, originalLabel: 'Original site text', diff: (a, b) => sections.changedFields(v.slug, a, b) }),
   };
   const recentChanges = (await Content.listRecentVersions(RECENT_CHANGES))
@@ -98,7 +101,7 @@ async function showList(req, res) {
         isLive: v.id === v.published_version_id,
       };
     });
-  const [businessCount, storyCount] = (await Promise.all([Business.getAllForStaff(), Story.getAllForStaff()])).map((rows) => rows.length);
+  const [businessCount, storyCount, documentCount] = (await Promise.all([Business.getAllForStaff(), Story.getAllForStaff(), Document.getAllForStaff()])).map((rows) => rows.length);
   res.render('admin/cms/list', {
     title: `Site content | ${SITE}`,
     activeNav: 'content',
@@ -107,6 +110,7 @@ async function showList(req, res) {
     recentChanges,
     businessCount,
     storyCount,
+    documentCount,
     fmt,
   });
 }
