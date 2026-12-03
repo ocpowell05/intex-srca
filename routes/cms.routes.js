@@ -6,7 +6,8 @@
  * ROUTES:
  *   GET  /admin/content                                  → editable pages and their status (any staff)
  *   GET  /admin/content/:page/edit                       → fixed fields for the page (editor+)
- *   POST /admin/content/:page                            → save a new draft version (editor+)
+ *   POST /admin/content/:page                            → save a new draft version (editor+). multipart/form-data:
+ *                                                          the page's photo fields can each take a new photo
  *   GET  /admin/content/:page/preview?version=ID         → real public template with that version (editor+)
  *   POST /admin/content/:page/publish                    → make the latest version live (editor+)
  *   GET  /admin/content/:page/versions                   → version history with what changed (editor+)
@@ -44,6 +45,7 @@ const biz = require('../controllers/cmsBusiness.controller');
 const stories = require('../controllers/cmsStory.controller');
 const { loadNavCounts } = require('../controllers/crm.controller');
 const { ANY_STAFF, CAN_EDIT } = require('../middleware/auth');
+const { photoUpload } = require('../middleware/upload');
 
 const router = express.Router();
 
@@ -74,7 +76,9 @@ router.post('/stories/:id/versions/:versionId/restore', CAN_EDIT, stories.restor
 router.post('/stories/:id/discard', CAN_EDIT, stories.discard);
 
 router.get('/:page/edit', CAN_EDIT, cms.showEdit);
-router.post('/:page', CAN_EDIT, cms.saveDraft);
+// Role check first, so a viewer's upload is refused before any file is received. The About page has 7 photo
+// fields and about 60 text fields.
+router.post('/:page', CAN_EDIT, photoUpload(null, { maxFiles: 8, fields: 150 }), cms.saveDraft);
 router.get('/:page/preview', CAN_EDIT, cms.preview);
 router.post('/:page/publish', CAN_EDIT, cms.publish);
 router.get('/:page/versions', CAN_EDIT, cms.showVersions);

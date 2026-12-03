@@ -18,6 +18,14 @@
  *   line   one-line input
  *   text   a few sentences, shown as one paragraph (textarea in the form)
  *   toggle a checkbox, stored as 'yes' or 'no' (default is one of those). Never empty, no length limit.
+ *   image  a photo in a fixed place on the page, stored as { photo_id, alt }. photo_id null = the original
+ *          photo (default.src, shipped in public/images). An upload is cropped to the field's slot
+ *          { width, height } (fixed shape) and saved as a photos row (models/photo.model.js), so it shows on
+ *          Photos & consent (Page 7) and follows the consent rule: publishing is refused until its consent
+ *          is OK, and the public page shows the original photo instead whenever it stops being OK
+ *          (services/pagePhotos.service.js). alt is the description for screen readers, required unless
+ *          the field is decorative (a background behind text, which screen readers skip).
+ *          Form inputs: <name>__file, <name>__alt, <name>__photo_id (hidden), <name>__reset, <name>__no_people.
  *
  * ADDING A FIELD: add it here with a default, use content.<section>.<field> in the view.
  *
@@ -58,8 +66,9 @@ const PAGES = {
       {
         key: 'hero',
         label: 'Top banner',
-        hint: 'The text over the photo at the very top of the page. The two buttons stay the same.',
+        hint: 'The photo and text at the very top of the page. The two buttons stay the same.',
         fields: [
+          { key: 'photo', label: 'Banner photo', type: 'image', decorative: true, slot: { width: 2400, height: 1350 }, hint: 'Shown behind the heading, darkened on the left so the text stays readable. Wide photos work best; the edges may be trimmed on phones.', default: { src: '/images/hero.jpg', alt: '' } },
           { key: 'eyebrow', label: 'Tagline', type: 'line', maxLength: 60, default: 'Rising Together, Caring Forever' },
           { key: 'title', label: 'Main heading', type: 'line', maxLength: 120, default: 'Helping Solomon Islands families rise, one family at a time.' },
           { key: 'lead', label: 'Introduction', type: 'text', maxLength: 400, rows: 3, default: 'We bridge the gap between need and opportunity with education support, safe homes, clean water and humanitarian aid, so families can live with dignity, faith and self-reliance.' },
@@ -124,8 +133,9 @@ const PAGES = {
       {
         key: 'founders',
         label: 'Our founders',
-        hint: 'Next to the founders’ photo. The photo stays the same.',
+        hint: 'The founders’ photo and the text next to it.',
         fields: [
+          { key: 'photo', label: 'Photo', type: 'image', slot: { width: 1600, height: 1200 }, default: { src: '/images/founders.jpg', alt: 'Corey and Janis Lindley with a family and village children in front of a new water tank' } },
           { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'Our founders' },
           { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'Corey and Janis Lindley' },
           { key: 'caption', label: 'Photo caption', type: 'text', maxLength: 200, rows: 2, default: 'Corey and Janis with a family and neighborhood children at a newly installed water tank.' },
@@ -148,8 +158,9 @@ const PAGES = {
       {
         key: 'work_education',
         label: 'Card: Education support',
-        hint: 'The first photo card under "What we do". The photo stays the same.',
+        hint: 'The first photo card under "What we do".',
         fields: [
+          { key: 'photo', label: 'Card photo', type: 'image', slot: { width: 1200, height: 900 }, default: { src: '/images/work-education.jpg', alt: 'Students in green school uniforms gathered outside their school with visitors' } },
           { key: 'title', label: 'Card heading', type: 'line', maxLength: 50, default: 'Education support' },
           { key: 'body', label: 'Card text', type: 'text', maxLength: 200, rows: 2, default: 'Tuition, uniforms and books for children and youth from nursery to Form 7, plus mentoring for students.' },
         ],
@@ -159,6 +170,7 @@ const PAGES = {
         label: 'Card: Safe homes',
         hint: 'The second photo card under "What we do".',
         fields: [
+          { key: 'photo', label: 'Card photo', type: 'image', slot: { width: 1200, height: 900 }, default: { src: '/images/work-housing.jpg', alt: 'A repaired home on stilts with a new blue wall, porch and water tank' } },
           { key: 'title', label: 'Card heading', type: 'line', maxLength: 50, default: 'Safe homes' },
           { key: 'body', label: 'Card text', type: 'text', maxLength: 200, rows: 2, default: 'Repairs that turn shelters into safe, dignified homes for widows, the elderly and single parents.' },
         ],
@@ -168,6 +180,7 @@ const PAGES = {
         label: 'Card: Clean water',
         hint: 'The third photo card under "What we do".',
         fields: [
+          { key: 'photo', label: 'Card photo', type: 'image', slot: { width: 1200, height: 900 }, default: { src: '/images/work-water.jpg', alt: 'Children and adults standing in front of a large new rainwater tank' } },
           { key: 'title', label: 'Card heading', type: 'line', maxLength: 50, default: 'Clean water' },
           { key: 'body', label: 'Card text', type: 'text', maxLength: 200, rows: 2, default: 'Water tanks, washing sinks and sanitation so families have safe water close to home.' },
         ],
@@ -177,6 +190,7 @@ const PAGES = {
         label: 'Card: Local jobs',
         hint: 'The fourth photo card under "What we do".',
         fields: [
+          { key: 'photo', label: 'Card photo', type: 'image', slot: { width: 1200, height: 900 }, default: { src: '/images/work-jobs.jpg', alt: 'A local work crew in front of a new bathroom and water tank they built' } },
           { key: 'title', label: 'Card heading', type: 'line', maxLength: 50, default: 'Local jobs' },
           { key: 'body', label: 'Card text', type: 'text', maxLength: 200, rows: 2, default: 'We hire local Church members to work on our projects, so the work provides both an income and a chance to serve.' },
         ],
@@ -184,8 +198,9 @@ const PAGES = {
       {
         key: 'how',
         label: 'How we work',
-        hint: 'Next to the village photo. The "See how we use what we receive" link stays the same.',
+        hint: 'The text and the village photo next to it. The "See how we use what we receive" link stays the same.',
         fields: [
+          { key: 'photo', label: 'Photo', type: 'image', slot: { width: 1600, height: 1200 }, default: { src: '/images/about-community.jpg', alt: 'Corey and Janis Lindley with families from a coastal village, gathered under a large tree on the beach' } },
           { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'How we work' },
           { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'Guided by faith, accountable to donors' },
           { key: 'p1', label: 'First paragraph (larger text)', type: 'text', maxLength: 600, rows: 4, default: 'Leaders and volunteers in local congregations know the families in their area, and they help us find those most in need. Most of the families we serve are members of The Church of Jesus Christ of Latter-day Saints, and we also help neighbors in the wider community when local Church leaders ask us to.' },
@@ -214,8 +229,9 @@ const PAGES = {
       {
         key: 'team',
         label: 'Our team',
-        hint: 'Above the team photo. The photo stays the same.',
+        hint: 'The team photo and the text above it.',
         fields: [
+          { key: 'photo', label: 'Team photo', type: 'image', slot: { width: 1600, height: 1200 }, default: { src: '/images/office-team.jpg', alt: 'SRCA staff members posing together in the Honiara office' } },
           { key: 'eyebrow', label: 'Small heading', type: 'line', maxLength: 40, default: 'Our team' },
           { key: 'title', label: 'Heading', type: 'line', maxLength: 100, default: 'The people behind the work' },
           { key: 'lead', label: 'Introduction', type: 'text', maxLength: 300, rows: 3, default: 'Our Honiara staff plan projects, work with local congregations to reach families, and keep the records behind our monthly reports.' },
@@ -394,10 +410,21 @@ function cleanText(value) {
 // Length as people count it (an emoji or accented letter is one character).
 const charCount = (s) => [...s].length;
 
+const ALT_MAX_LENGTH = 250; // an image's description for screen readers
+const photoIdOf = (v) => (Number.isInteger(v) && v > 0 ? v : (/^\d{1,9}$/.test(String(v ?? '')) && Number(v) > 0 ? Number(v) : null));
+
+// An image field's stored value: { photo_id (null = the original photo), alt }.
+function imageValue(f, v) {
+  const photoId = photoIdOf(v?.photo_id);
+  if (f.decorative) return { photo_id: photoId, alt: '' };
+  return { photo_id: photoId, alt: typeof v?.alt === 'string' && v.alt.trim() ? v.alt : f.default.alt };
+}
+const fieldDefault = (f) => (f.type === 'image' ? { photo_id: null, alt: f.decorative ? '' : f.default.alt } : f.default);
+
 // The page's default body: { section: { field: default } }.
 function defaultBody(pageKey) {
   return Object.fromEntries(getPage(pageKey).sections.map((s) => [
-    s.key, Object.fromEntries(s.fields.map((f) => [f.key, f.default])),
+    s.key, Object.fromEntries(s.fields.map((f) => [f.key, fieldDefault(f)])),
   ]));
 }
 
@@ -408,13 +435,22 @@ function withDefaults(pageKey, body) {
   return Object.fromEntries(getPage(pageKey).sections.map((s) => [
     s.key, Object.fromEntries(s.fields.map((f) => {
       const v = src[s.key]?.[f.key];
+      if (f.type === 'image') return [f.key, imageValue(f, v)];
       return [f.key, typeof v === 'string' && v.trim() ? v : f.default];
     })),
   ]));
 }
 
+// Every image field of a page: [{ section, field, name (input name) }].
+function imageFields(pageKey) {
+  return getPage(pageKey).sections.flatMap((s) => s.fields.filter((f) => f.type === 'image')
+    .map((f) => ({ section: s, field: f, name: inputName(s, f) })));
+}
+
 // Reads a submitted form into { values (body shape), errors { inputName: message } }.
 // A toggle is 'yes' when its checkbox was ticked (browsers send nothing for an unticked box).
+// An image keeps the photo it had (hidden <name>__photo_id) unless "use the original photo" (<name>__reset)
+// is ticked; a newly uploaded file is handled by the controller (controllers/cms.controller.js saveDraft).
 function readForm(pageKey, formBody) {
   const values = {};
   const errors = {};
@@ -424,6 +460,20 @@ function readForm(pageKey, formBody) {
       const name = inputName(s, f);
       if (f.type === 'toggle') {
         values[s.key][f.key] = formBody?.[name] === 'yes' ? 'yes' : 'no';
+        continue;
+      }
+      if (f.type === 'image') {
+        const reset = formBody?.[`${name}__reset`] === 'yes';
+        const photoId = reset ? null : photoIdOf(formBody?.[`${name}__photo_id`]);
+        if (f.decorative) {
+          values[s.key][f.key] = { photo_id: photoId, alt: '' };
+          continue;
+        }
+        // Going back to the original photo brings back its own description.
+        const alt = reset ? f.default.alt : cleanText(formBody?.[`${name}__alt`]);
+        values[s.key][f.key] = { photo_id: photoId, alt };
+        if (!alt) errors[`${name}__alt`] = 'Describe the photo for people who can’t see it.';
+        else if (charCount(alt) > ALT_MAX_LENGTH) errors[`${name}__alt`] = `Keep this to ${ALT_MAX_LENGTH} characters or fewer (it’s ${charCount(alt)} now).`;
         continue;
       }
       const text = cleanText(formBody?.[name]);
@@ -442,6 +492,12 @@ function changedFields(pageKey, before, after) {
   const out = [];
   for (const s of getPage(pageKey).sections) {
     for (const f of s.fields) {
+      if (f.type === 'image') {
+        const [x, y] = [a[s.key][f.key], b[s.key][f.key]];
+        if (x.photo_id !== y.photo_id) out.push(`${s.label}: ${f.label}${y.photo_id ? '' : ' (back to the original)'}`);
+        else if (x.alt !== y.alt) out.push(`${s.label}: ${f.label} description`);
+        continue;
+      }
       if (a[s.key][f.key] === b[s.key][f.key]) continue;
       // A toggle says which way it went, e.g. "Number: Site visits: hidden".
       if (f.type === 'toggle') out.push(`${s.label}: ${b[s.key][f.key] === 'yes' ? 'shown' : 'hidden'}`);
@@ -452,5 +508,6 @@ function changedFields(pageKey, before, after) {
 }
 
 module.exports = {
-  PAGES, pageKeys, getPage, inputName, cleanText, defaultBody, withDefaults, readForm, changedFields,
+  PAGES, pageKeys, getPage, inputName, cleanText, defaultBody, withDefaults, readForm, changedFields, imageFields,
+  ALT_MAX_LENGTH,
 };

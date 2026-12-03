@@ -4,6 +4,7 @@
   PURPOSE: Mission, pillars of focus, headline results (with as-of dates), leading photos (video later), history, board & leadership, legal status, current partners.
   DATA / LINKS: Content from Page 6, results from Page 10, consented media from Page 7
     content  { hero, about, projects, stories, cta } — staff-edited plain text (config/contentSections.js).
+             hero.photo { src, uploaded } (services/pagePhotos.service.js): an uploaded banner sets --hero-photo.
              Always print it with the escaping tag, never the raw one.
     resultsText { strip: { heading, note }, metric_<key>: { show, label } } — staff choices for the impact
              numbers ('results'). impact[] is already filtered and labelled; the numbers come only from headline_results.
@@ -20,7 +21,7 @@
   <%- include('../../partials/header') %>
 
   <main id="main">
-    <section class="hero">
+    <section class="hero"<% if (content.hero.photo.uploaded) { %> style="--hero-photo: url('<%= content.hero.photo.src %>')"<% } %>>
       <div class="container hero__inner">
         <p class="hero__eyebrow"><%= content.hero.eyebrow %></p>
         <h1 class="hero__title"><%= content.hero.title %></h1>

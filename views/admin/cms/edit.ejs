@@ -9,13 +9,23 @@
     conflict       null, or the newer version someone else saved (nothing was saved)
     current, published  content_versions rows (+ author_name, publisher_name); hasDraft
     "Discard changes" comes from partials/cmsDiscard (POST /admin/content/:page/discard)
+    images     { inputName: { photoId (null = original), src, missing, status (PHOTO_CONSENT_STATUSES entry), ratio } }
+               for each photo field. The form is multipart: each photo field has <name>__file, <name>__alt,
+               <name>__photo_id (hidden), <name>__no_people and, for an uploaded photo, <name>__reset.
+    problems   why the latest draft can't be published yet ([] = it can); photosLost, altMax
     inputName(section, field), fmt
 %>
 <%
 const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
 const labels = {};
-page.sections.forEach((s) => s.fields.forEach((f) => { labels[inputName(s, f)] = `${s.label}: ${f.label}`; }));
+page.sections.forEach((s) => s.fields.forEach((f) => {
+  labels[inputName(s, f)] = `${s.label}: ${f.label}`;
+  labels[`${inputName(s, f)}__file`] = `${s.label}: ${f.label}`;
+  labels[`${inputName(s, f)}__alt`] = `${s.label}: ${f.label} description`;
+}));
 const errorFields = Object.keys(errors);
+const hasImages = page.sections.some((s) => s.fields.some((f) => f.type === 'image'));
+const hasToggles = page.sections.some((s) => s.fields.some((f) => f.type === 'toggle'));
 -%>
 <!doctype html>
 <html lang="en">
@@ -37,7 +47,7 @@ const errorFields = Object.keys(errors);
           <div>
             <p class="eyebrow">Site content</p>
             <h1 class="page-header__title"><%= page.label %></h1>
-            <p class="page-header__subtitle">Change the words<%= page.sections.some((s) => s.fields.some((f) => f.type === 'toggle')) ? ' and what is shown' : ' only' %>. The layout, photos and buttons stay the same. Plain text: line breaks and formatting aren&rsquo;t kept.</p>
+            <p class="page-header__subtitle"><%= hasImages ? 'Change the words and photos. The layout and buttons stay the same.' : `Change the words${hasToggles ? ' and what is shown' : ' only'}. The layout, photos and buttons stay the same.` %> Plain text: line breaks and formatting aren&rsquo;t kept.</p>
           </div>
           <div class="page-header__actions">
             <a href="/admin/content/<%= pageKey %>/versions" class="btn btn--outline btn--sm"><%- icon('clock') %>History</a>
@@ -57,10 +67,16 @@ const errorFields = Object.keys(errors);
               <p><span class="status-pill"><span class="dot"></span>Published</span></p>
               <p>The public page shows version <%= current.version_number %><% if (published && published.published_at) { %>, published <%= fmt.dateTime(published.published_at) %><%= published.publisher_name ? ` by ${published.publisher_name}` : '' %><% } %>.</p>
             <% } %>
+            <% if (problems.length) { %>
+              <div class="cms-problems">
+                <p><strong>Before version <%= current.version_number %> can be published:</strong></p>
+                <ul><% problems.forEach((p) => { %><li><%= p %></li><% }) %></ul>
+              </div>
+            <% } %>
           </div>
           <div class="cms-status__actions">
             <a href="/admin/content/<%= pageKey %>/preview" class="btn btn--outline btn--sm">Preview version <%= current.version_number %></a>
-            <% if (hasDraft) { %>
+            <% if (hasDraft && !problems.length) { %>
               <form method="post" action="/admin/content/<%= pageKey %>/publish" data-confirm="Publish version <%= current.version_number %>? It replaces what the public sees now.">
                 <input type="hidden" name="version_id" value="<%= current.id %>">
                 <button type="submit" class="btn btn--primary btn--sm">Publish version <%= current.version_number %></button>
@@ -87,7 +103,11 @@ const errorFields = Object.keys(errors);
             </div>
           <% } %>
 
-          <form method="post" action="/admin/content/<%= pageKey %>" class="form-stack" novalidate>
+          <% if (photosLost) { %>
+            <p class="field__hint report-form__lost">Your new photos weren&rsquo;t saved because of the problem<%= errorFields.length === 1 ? '' : 's' %> above. Please choose them again.</p>
+          <% } %>
+
+          <form method="post" action="/admin/content/<%= pageKey %>" class="form-stack" enctype="multipart/form-data" novalidate>
             <input type="hidden" name="base_version_id" value="<%= baseVersionId %>">
 
             <% page.sections.forEach((s) => { %>
@@ -100,6 +120,56 @@ const errorFields = Object.keys(errors);
                       <input type="checkbox" id="<%= name %>" name="<%= name %>" value="yes"<% if (values[s.key][f.key] === 'yes') { %> checked<% } %>>
                       <span><%= f.label %></span>
                     </label>
+                    <% return; } %>
+                  <% if (f.type === 'image') { const img = images[name]; const v = values[s.key][f.key]; const fileErr = errors[`${name}__file`]; %>
+                    <div class="cms-image">
+                      <img class="cms-image__thumb" src="<%= img.src %>" alt="" width="<%= f.slot.width %>" height="<%= f.slot.height %>" loading="lazy">
+                      <div class="cms-image__body">
+                        <p class="field__label"><%= f.label %></p>
+                        <p class="cms-image__status">
+                          <% if (!img.photoId) { %>
+                            <span class="status-pill status-pill--muted"><span class="dot"></span>Original photo</span>
+                          <% } else if (img.missing) { %>
+                            <span class="status-pill status-pill--danger"><span class="dot"></span>Photo deleted</span>
+                          <% } else { %>
+                            <span class="status-pill<%= img.status.usable ? '' : ' status-pill--warning' %>"><span class="dot"></span><%= img.status.label %></span>
+                            <a class="text-link" href="/admin/consent/photos/<%= img.photoId %>" target="_blank" rel="noopener">Photo #<%= img.photoId %>: consent and details</a>
+                          <% } %>
+                        </p>
+                        <input type="hidden" name="<%= name %>__photo_id" value="<%= v.photo_id || '' %>">
+                        <div class="field<%= fileErr ? ' field--error' : '' %>">
+                          <label class="field__label" for="<%= name %>__file"><%= img.photoId ? 'Replace with another photo' : 'Replace with a new photo' %></label>
+                          <input class="input" type="file" id="<%= name %>__file" name="<%= name %>__file" accept="image/jpeg,image/png,image/webp" aria-describedby="<%= name %>__file-hint<%= fileErr ? ` ${name}__file-error` : '' %>"<% if (fileErr) { %> aria-invalid="true"<% } %>>
+                          <p class="field__hint" id="<%= name %>__file-hint"><%= f.hint ? `${f.hint} ` : '' %>JPEG, PNG or WebP, up to 10 MB. It&rsquo;s cropped to <%= img.ratio %> (<%= f.slot.width %> &times; <%= f.slot.height %> pixels), keeping the most detailed part, and its location and camera details are removed. Check the crop in the preview.</p>
+                          <% if (fileErr) { %><p class="field__error" id="<%= name %>__file-error"><%- icon('alert-circle', 'icon--xs') %><%= fileErr %></p><% } %>
+                        </div>
+                        <label class="checkbox">
+                          <input type="checkbox" name="<%= name %>__no_people" value="yes">
+                          <span>No people in the new photo <span class="checkbox__hint">For buildings, tanks and the like. A photo showing people can&rsquo;t be published until their consent is recorded on Photos &amp; consent.</span></span>
+                        </label>
+                        <% if (!f.decorative) { %>
+                          <%- include('../../partials/formField', { field: {
+                            name: `${name}__alt`,
+                            label: 'Description for people who can’t see the photo',
+                            type: 'textarea',
+                            rows: 2,
+                            value: v.alt,
+                            error: errors[`${name}__alt`],
+                            required: true,
+                            maxlength: altMax,
+                            hint: `Say what it shows, for screen readers and if the photo doesn’t load. Change it when you change the photo. Up to ${altMax} characters.`,
+                          } }) %>
+                        <% } else { %>
+                          <p class="field__hint">This photo sits behind the heading as decoration, so it needs no description.</p>
+                        <% } %>
+                        <% if (img.photoId) { %>
+                          <label class="checkbox">
+                            <input type="checkbox" name="<%= name %>__reset" value="yes">
+                            <span>Use the original photo again</span>
+                          </label>
+                        <% } %>
+                      </div>
+                    </div>
                     <% return; } %>
                   <%- include('../../partials/formField', { field: {
                     name,
