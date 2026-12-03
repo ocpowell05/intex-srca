@@ -36,9 +36,15 @@
  *        /stories/:id/discard
  *   Publishing refuses a story shown on the website unless its consent and photos pass the consent rule.
  *
+ * DOCUMENTS (all editor+; annual reports and governance documents on the Transparency page, same shape):
+ *   GET  /admin/content/documents, /documents/new, /documents/:id/edit, /documents/:id/preview, /documents/:id/versions
+ *   GET  /admin/content/documents/:id/file?version=ID     → that version's PDF (staff only; drafts aren't public)
+ *   POST /admin/content/documents, /documents/:id (multipart: one PDF, required when adding), /documents/:id/publish,
+ *        /documents/:id/versions/:versionId/restore, /documents/:id/discard
+ *
  * :page is a key from config/contentSections.js (e.g. 'home'); anything else is a 404.
  *
- * HANDLERS: controllers/cms.controller.js, cmsBusiness.controller.js, cmsStory.controller.js
+ * HANDLERS: controllers/cms.controller.js, cmsBusiness.controller.js, cmsStory.controller.js, cmsDocument.controller.js
  * SERVICES: services/versioning.service.js
  * PUBLISHES TO: Pages 2 (incl. stories), 3, 4 and About
  */
@@ -47,9 +53,10 @@ const express = require('express');
 const cms = require('../controllers/cms.controller');
 const biz = require('../controllers/cmsBusiness.controller');
 const stories = require('../controllers/cmsStory.controller');
+const docs = require('../controllers/cmsDocument.controller');
 const { loadNavCounts } = require('../controllers/crm.controller');
 const { ANY_STAFF, CAN_EDIT, ADMIN } = require('../middleware/auth');
-const { photoUpload } = require('../middleware/upload');
+const { photoUpload, documentUpload } = require('../middleware/upload');
 
 const router = express.Router();
 
@@ -82,6 +89,19 @@ router.post('/stories/:id/publish', CAN_EDIT, stories.publish);
 router.get('/stories/:id/versions', CAN_EDIT, stories.showVersions);
 router.post('/stories/:id/versions/:versionId/restore', CAN_EDIT, stories.restore);
 router.post('/stories/:id/discard', CAN_EDIT, stories.discard);
+
+// Role check first, so a viewer's upload is refused before any file is received.
+router.get('/documents', CAN_EDIT, docs.showList);
+router.get('/documents/new', CAN_EDIT, docs.showNew);
+router.post('/documents', CAN_EDIT, documentUpload('file'), docs.createDocument);
+router.get('/documents/:id/edit', CAN_EDIT, docs.showEdit);
+router.post('/documents/:id', CAN_EDIT, documentUpload('file'), docs.saveDraft);
+router.get('/documents/:id/file', CAN_EDIT, docs.versionFile);
+router.get('/documents/:id/preview', CAN_EDIT, docs.preview);
+router.post('/documents/:id/publish', CAN_EDIT, docs.publish);
+router.get('/documents/:id/versions', CAN_EDIT, docs.showVersions);
+router.post('/documents/:id/versions/:versionId/restore', CAN_EDIT, docs.restore);
+router.post('/documents/:id/discard', CAN_EDIT, docs.discard);
 
 router.get('/:page/edit', CAN_EDIT, cms.showEdit);
 // Role check first, so a viewer's upload is refused before any file is received. The About page has 7 photo

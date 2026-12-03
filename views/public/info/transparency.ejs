@@ -6,13 +6,15 @@
            "Get Involved" invitation, like the home and About pages.
   DATA / LINKS: controllers/info.controller.js. Businesses: the 8 most recently added published rows + figures from approved field reports
                 (Page 10): employees and selfSustainingPct are null until an approved report gives them, and
-                figuresAsOf is the date of the latest one. Spending, reports and documents are still sample data.
+                figuresAsOf is the date of the latest one. The spending breakdown is still sample data.
+    reports, governanceDocs  published documents (Page 6 Documents): [{ id, title, href (the PDF), size ('1.2 MB') }];
+             an empty list shows content.documents.reports_empty / governance_empty.
     content  staff-edited plain text from Site content (Page 6, config/contentSections.js 'transparency').
              Always print it with the escaping tag, never the raw one. Business names and summaries are
              published business profiles (Page 6 Business profiles).
     businessesShownFirst  cards shown before "Load more businesses"; the rest are marked data-more and
              hidden by public/js/load-more.js until the button is clicked (without JavaScript all show)
-    preview  set only on a staff preview (controllers/cms.controller.js, cmsBusiness.controller.js)
+    preview  set only on a staff preview (controllers/cms.controller.js, cmsBusiness.controller.js, cmsDocument.controller.js)
 %>
 <!doctype html>
 <html lang="en">
@@ -89,8 +91,8 @@
 
     <section id="accountability" class="section section--band" aria-labelledby="accountability-heading">
       <div class="container">
-        <p class="eyebrow">Accountability</p>
-        <h2 id="accountability-heading" class="section-title">How we use what we receive</h2>
+        <p class="eyebrow"><%= content.documents.eyebrow %></p>
+        <h2 id="accountability-heading" class="section-title"><%= content.documents.title %></h2>
 
         <div class="accountability">
           <div class="card accountability__card">
@@ -113,29 +115,37 @@
 
           <div class="accountability__docs">
             <div class="card accountability__card">
-              <h3 class="accountability__heading">Annual reports</h3>
-              <ul class="doc-list" role="list">
-                <% reports.forEach((doc) => { %>
-                  <li>
-                    <%- include('../../partials/icon', { name: 'file-text', cls: 'icon--sm' }) %>
-                    <span class="doc-list__title"><%= doc.title %></span>
-                    <span class="doc-list__status">Coming soon</span>
-                  </li>
-                <% }) %>
-              </ul>
+              <h3 class="accountability__heading"><%= content.documents.reports_heading %></h3>
+              <% if (!reports.length) { %>
+                <p class="doc-list__empty"><%= content.documents.reports_empty %></p>
+              <% } else { %>
+                <ul class="doc-list" role="list">
+                  <% reports.forEach((doc) => { %>
+                    <li>
+                      <%- include('../../partials/icon', { name: 'file-text', cls: 'icon--sm' }) %>
+                      <a class="doc-list__title doc-list__link" href="<%= doc.href %>" target="_blank" rel="noopener"><%= doc.title %><span class="visually-hidden"> (PDF, opens in a new tab)</span></a>
+                      <span class="doc-list__status">PDF, <%= doc.size %></span>
+                    </li>
+                  <% }) %>
+                </ul>
+              <% } %>
             </div>
 
             <div class="card accountability__card">
-              <h3 class="accountability__heading">Governance documents</h3>
-              <ul class="doc-list" role="list">
-                <% governanceDocs.forEach((doc) => { %>
-                  <li>
-                    <%- include('../../partials/icon', { name: 'shield-check', cls: 'icon--sm' }) %>
-                    <span class="doc-list__title"><%= doc.title %></span>
-                    <span class="doc-list__status">Coming soon</span>
-                  </li>
-                <% }) %>
-              </ul>
+              <h3 class="accountability__heading"><%= content.documents.governance_heading %></h3>
+              <% if (!governanceDocs.length) { %>
+                <p class="doc-list__empty"><%= content.documents.governance_empty %></p>
+              <% } else { %>
+                <ul class="doc-list" role="list">
+                  <% governanceDocs.forEach((doc) => { %>
+                    <li>
+                      <%- include('../../partials/icon', { name: 'shield-check', cls: 'icon--sm' }) %>
+                      <a class="doc-list__title doc-list__link" href="<%= doc.href %>" target="_blank" rel="noopener"><%= doc.title %><span class="visually-hidden"> (PDF, opens in a new tab)</span></a>
+                      <span class="doc-list__status">PDF, <%= doc.size %></span>
+                    </li>
+                  <% }) %>
+                </ul>
+              <% } %>
             </div>
           </div>
         </div>
