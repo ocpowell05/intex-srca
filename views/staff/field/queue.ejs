@@ -1,6 +1,28 @@
 <%#
   VIEW: views/staff/field/queue.ejs
   PAGE: 8 — Offline Recording
-  PURPOSE: Entries on this phone: saved, syncing, synced, conflict; photo upload progress.
-  DATA / LINKS: public/js/field/sync.js, photo-uploader.js
+  PURPOSE: Entries saved on this phone and their sync status (waiting / sent / needs review),
+           photo upload progress, the last sync result, and a "Sync now" button.
+  DATA / LINKS: public/js/field/app.js reads IndexedDB and calls public/js/field/sync.js
 %>
+<!doctype html>
+<html lang="en">
+<head>
+  <%- include('../../partials/fieldHead') %>
+</head>
+<body class="app field" data-page="queue">
+  <%- include('../../partials/fieldHeader') %>
+
+  <main id="main" class="field-content">
+    <h1>Sync</h1>
+
+    <div class="sync-message" data-sync-message role="status" aria-live="polite">Checking…</div>
+
+    <button type="button" class="btn btn--primary btn--block field-cta" data-sync-now>Sync now</button>
+
+    <h2>On this phone</h2>
+    <ul class="entry-list entry-list--queue" data-queue aria-live="polite"></ul>
+    <p class="field-empty" data-empty hidden>Nothing to send. Every entry is on the server.</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,19 @@
+<%#
+  PARTIAL: fieldHead
+  PAGE: 8 — Field app
+  PURPOSE: <head> for the installable field app. Lighter than partials/head: no web fonts
+           (system fonts keep the app well under the 1 MB budget), plus the PWA manifest,
+           theme color and service worker registration (scope /field).
+  DATA / LINKS: locals.title
+%>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><%= locals.title || 'SRCA Field' %></title>
+<meta name="theme-color" content="#0b5d63">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" type="image/png" href="/images/icons/field-192.png">
+<link rel="apple-touch-icon" href="/images/icons/field-192.png">
+<link rel="stylesheet" href="/css/styles.css">
+<link rel="stylesheet" href="/css/field.css">
+<%# The service worker is registered from app.js: the site's Content-Security-Policy (index.js) blocks inline scripts. %>
+<script type="module" src="/js/field/app.js"></script>

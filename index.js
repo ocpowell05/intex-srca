@@ -111,6 +111,7 @@ app.use('/admin/crm', require('./routes/crm.routes'));
 app.use('/admin/team', require('./routes/team.routes'));
 app.use('/account', require('./routes/account.routes'));
 app.use('/admin/projects', require('./routes/projects.routes'));
+app.use('/field', require('./routes/field.routes'));
 app.use('/staff/review', require('./routes/review.routes'));
 app.use('/admin/consent', require('./routes/consent.routes'));
 app.use('/staff/guide', require('./routes/guide.routes'));
