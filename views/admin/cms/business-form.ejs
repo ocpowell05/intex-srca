@@ -11,6 +11,14 @@
     baseVersionId  the version this edit started from (hidden field; versioning.saveDraft checks it)
     current, published  content_versions rows (+ author_name, publisher_name) when editing; hasDraft
     labels, max, pillars, provinces, fmt
+    Editing only:
+    figures        the business's business-figures reports, latest month first
+                   [{ id, period_month, employees, monthly_revenue, status, rejection_reason, recorded_by_name }]
+    figuresValues  { period_month 'YYYY-MM', employees, monthly_revenue, note }; figuresErrors { field: message }
+    figureLabels, entryStatuses (FIELD_ENTRY_STATUSES)
+    reportCount    field reports pointing at the business: 0 → admins may delete it, otherwise archive it
+    can.admin (from attachUser): "Publish now" for figures, archive / restore / delete
+  POSTS TO: <base> (draft), <base>/publish, <base>/figures, <base>/delete, <base>/archive, <base>/unarchive
 %>
 <%
 const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
@@ -20,6 +28,11 @@ const action = editing ? base : '/admin/content/businesses';
 const errorFields = Object.keys(errors);
 const withBlank = (blank, list) => [{ value: '', label: blank }, ...list];
 const listedLive = editing && Boolean(business.published_at);
+const archived = editing && !business.active;
+const figureErrorFields = editing ? Object.keys(figuresErrors) : [];
+const FIGURE_PILL = { pending_review: 'status-pill--warning', approved: '', rejected: 'status-pill--danger', conflict: 'status-pill--danger' };
+const statusLabel = (v) => (entryStatuses.find((o) => o.value === v) || {}).label || v;
+const monthOf = (d) => (d ? new Date(d).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : '—');
 -%>
 <!doctype html>
 <html lang="en">
@@ -55,6 +68,23 @@ const listedLive = editing && Boolean(business.published_at);
 
         <%- include('../../partials/flash') %>
 
+        <% if (archived) { %>
+          <section class="card cms-status" aria-labelledby="archived-heading">
+            <div class="cms-status__text">
+              <h2 id="archived-heading" class="visually-hidden">Archived</h2>
+              <p><span class="status-pill status-pill--muted"><span class="dot"></span>Archived</span></p>
+              <p>This business isn&rsquo;t on the website or in the field app. Its field reports are kept. Restore it to show it again as it was last published.</p>
+            </div>
+            <% if (can.admin) { %>
+              <div class="cms-status__actions">
+                <form method="post" action="<%= base %>/unarchive">
+                  <button type="submit" class="btn btn--primary btn--sm">Restore business</button>
+                </form>
+              </div>
+            <% } %>
+          </section>
+        <% } %>
+
         <% if (editing && current) { %>
           <section class="card cms-status" aria-labelledby="status-heading">
             <h2 id="status-heading" class="visually-hidden">Status</h2>
@@ -71,7 +101,7 @@ const listedLive = editing && Boolean(business.published_at);
             </div>
             <div class="cms-status__actions">
               <a href="<%= base %>/preview" class="btn btn--outline btn--sm">Preview version <%= current.version_number %></a>
-              <% if (hasDraft) { %>
+              <% if (hasDraft && !archived) { %>
                 <form method="post" action="<%= base %>/publish" data-confirm="Publish version <%= current.version_number %>? It replaces what the public sees now.">
                   <input type="hidden" name="version_id" value="<%= current.id %>">
                   <button type="submit" class="btn btn--primary btn--sm">Publish version <%= current.version_number %></button>
@@ -134,6 +164,93 @@ const listedLive = editing && Boolean(business.published_at);
             </div>
           </form>
         </div>
+
+        <% if (editing) { %>
+          <section class="card crm-form cms-form" id="figures" aria-labelledby="figures-heading">
+            <h2 id="figures-heading" class="cms-section__title">Monthly figures</h2>
+            <p class="field__hint">People employed and monthly revenue for one month. The Transparency card shows the latest approved month; its progress bar is that revenue divided by the self-sustaining target above. Each entry is kept as a business-figures report, so it also counts on the Results page.</p>
+
+            <% if (figureErrorFields.length) { %>
+              <div class="error-summary" role="alert" tabindex="-1" data-error-summary>
+                <p class="error-summary__title">Please fix <%= figureErrorFields.length === 1 ? 'this' : 'these' %> before saving the figures:</p>
+                <ul>
+                  <% figureErrorFields.forEach((f) => { %><li><a href="#<%= f %>"><%= figureLabels[f] %>: <%= figuresErrors[f] %></a></li><% }) %>
+                </ul>
+              </div>
+            <% } %>
+
+            <form method="post" action="<%= base %>/figures" class="form-stack" novalidate>
+              <div class="form-row">
+                <%- include('../../partials/formField', { field: { name: 'period_month', label: figureLabels.period_month, type: 'month', value: figuresValues.period_month, error: figuresErrors.period_month, required: true, placeholder: 'YYYY-MM' } }) %>
+                <%- include('../../partials/formField', { field: { name: 'employees', label: figureLabels.employees, value: figuresValues.employees, error: figuresErrors.employees, inputmode: 'numeric', maxlength: 7, autocomplete: 'off', placeholder: 'e.g. 12' } }) %>
+                <%- include('../../partials/formField', { field: { name: 'monthly_revenue', label: `${figureLabels.monthly_revenue} (SBD)`, value: figuresValues.monthly_revenue, error: figuresErrors.monthly_revenue, inputmode: 'decimal', maxlength: 16, autocomplete: 'off', placeholder: 'e.g. 9000' } }) %>
+              </div>
+              <%- include('../../partials/formField', { field: { name: 'note', label: `${figureLabels.note} (optional)`, type: 'textarea', rows: 2, value: figuresValues.note, error: figuresErrors.note, maxlength: 2000, hint: 'Where the figures came from, e.g. “March bookkeeping, checked with the manager”.' } }) %>
+              <p class="field__hint"><%= can.admin
+                ? 'Publish now approves the figures straight away. Send to Review queue saves them for someone to check first.'
+                : 'Your figures go to the Review queue and appear on the website once an admin approves them.' %></p>
+              <div class="crm-form__actions">
+                <% if (can.admin) { %>
+                  <button type="submit" name="action" value="publish" class="btn btn--primary">Publish now</button>
+                  <button type="submit" name="action" value="review" class="btn btn--outline">Send to Review queue</button>
+                <% } else { %>
+                  <button type="submit" name="action" value="review" class="btn btn--primary">Send to Review queue</button>
+                <% } %>
+              </div>
+            </form>
+
+            <h3 class="cms-section__title">Figures on record</h3>
+            <% if (!figures.length) { %>
+              <p class="cms-note">No figures yet. The card says &ldquo;Not reported yet&rdquo; until a month is approved.</p>
+            <% } else { %>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Month</th>
+                      <th scope="col">People employed</th>
+                      <th scope="col">Monthly revenue</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Recorded</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% figures.forEach((f) => { %>
+                      <tr>
+                        <td class="data-table__nowrap"><a href="/staff/review/<%= f.id %>"><%= monthOf(f.period_month) %></a></td>
+                        <td><%= f.employees != null ? f.employees : '—' %></td>
+                        <td class="data-table__nowrap"><%= f.monthly_revenue != null ? fmt.money(f.monthly_revenue) : '—' %></td>
+                        <td class="data-table__nowrap">
+                          <span class="status-pill <%= FIGURE_PILL[f.status] || '' %>"><span class="dot"></span><%= statusLabel(f.status) %></span>
+                          <% if (f.status === 'rejected' && f.rejection_reason) { %><span class="data-table__secondary"><%= f.rejection_reason %></span><% } %>
+                        </td>
+                        <td class="data-table__nowrap"><%= fmt.date(f.recorded_at) %><% if (f.recorded_by_name) { %><span class="data-table__secondary"><%= f.recorded_by_name %></span><% } %></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+              <p class="field__hint">Open a month to correct, approve, reject or reopen it in the Review queue.</p>
+            <% } %>
+          </section>
+
+          <% if (can.admin && !archived) { %>
+            <section class="card crm-section crm-danger" aria-labelledby="remove-heading">
+              <h2 id="remove-heading" class="crm-section__title">Remove business</h2>
+              <% if (reportCount > 0) { %>
+                <p class="muted">This business has <%= reportCount %> field <%= reportCount === 1 ? 'report' : 'reports' %>, so it can&rsquo;t be deleted. Archive it to take it off the Transparency page and the field app; its reports stay on record and you can restore it later.</p>
+                <form method="post" action="<%= base %>/archive" data-confirm="Archive <%= business.name %>? It comes off the Transparency page and the field app.">
+                  <button type="submit" class="btn btn--danger btn--sm">Archive business</button>
+                </form>
+              <% } else { %>
+                <p class="muted">Deletes this business and its draft history. It comes off the Transparency page and the field app. This can&rsquo;t be undone.</p>
+                <form method="post" action="<%= base %>/delete" data-confirm="Delete <%= business.name %>? This can't be undone.">
+                  <button type="submit" class="btn btn--danger btn--sm">Delete business</button>
+                </form>
+              <% } %>
+            </section>
+          <% } %>
+        <% } %>
       </main>
     </div>
   </div>

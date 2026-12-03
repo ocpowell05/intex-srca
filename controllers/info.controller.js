@@ -2,7 +2,8 @@
  * FILE: controllers/info.controller.js — PAGE 3: Transparency
  *
  * FUNCTIONS: showTransparency, renderTransparency (also used for Page 6 previews), downloadDocument
- *   - Business profiles: published, active rows from businesses, with their latest figures from
+ *   - Business profiles: the 8 most recently added published, active businesses (the page shows 3, and
+ *     "Load more businesses" shows the rest: public/js/load-more.js), with their latest figures from
  *     headline_results (Page 10, approved field reports only): employees and progress toward
  *     self-sustaining (latest monthly revenue ÷ the business's self_sustain_target)
  *   - Accountability: annual reports and governance documents are the published documents rows (Page 6
@@ -25,6 +26,11 @@ const Document = require('../models/document.model');
 const storage = require('../services/storage.service');
 const { DOCUMENT_TYPES } = require('../config/constants');
 const { fileSize, downloadName } = require('../config/documentProfile');
+
+// The page lists at most this many businesses (the most recently added) and shows the first few until
+// the visitor clicks "Load more businesses".
+const PUBLIC_BUSINESS_LIMIT = 8;
+const BUSINESSES_SHOWN_FIRST = 3;
 
 // TODO: Sample data. Replace with the latest audited figures (Page 6).
 const SPENDING = {
@@ -63,16 +69,17 @@ function formatMonth(date) {
 
 // Published businesses with their latest approved figures. A figure no approved report has given yet is null,
 // and the card says so instead of showing a number.
-// draft (previews only): { id, row } — that business shown as the draft would publish it: row replaces its
+// draft (previews only): { id, slug, createdAt, row } — that business shown as the draft would publish it: row replaces its
 // live data, or is added if it isn't listed yet; row null leaves it out (the draft hides it).
 async function loadBusinesses(draft = null) {
-  let businesses = await Business.listPublished();
+  let businesses = await Business.listPublished(PUBLIC_BUSINESS_LIMIT);
   if (draft) {
     businesses = businesses.filter((b) => b.id !== draft.id);
-    if (draft.row) businesses.push({ id: draft.id, slug: draft.slug, ...draft.row });
-    // Same order as listPublished: start date, then name. Live rows have Dates, the draft 'YYYY-MM-DD'.
-    const time = (d) => (d instanceof Date ? d : new Date(`${d}T00:00:00Z`)).getTime();
-    businesses.sort((a, b) => (time(a.start_date) - time(b.start_date)) || a.name.localeCompare(b.name));
+    if (draft.row) businesses.push({ id: draft.id, slug: draft.slug, created_at: draft.createdAt, ...draft.row });
+    // Same order and limit as listPublished: the most recently added first.
+    const added = (b) => new Date(b.created_at).getTime();
+    businesses.sort((a, b) => (added(b) - added(a)) || (b.id - a.id));
+    businesses = businesses.slice(0, PUBLIC_BUSINESS_LIMIT);
   }
   const results = await Result.getForBusinesses(businesses.map((b) => b.id));
   const figure = (b, key) => results.find((r) => r.business_id === b.id && r.metric_key === key);
@@ -114,6 +121,7 @@ async function renderTransparency(req, res, { content, preview = null, draftBusi
     content,
     preview,
     businesses,
+    businessesShownFirst: BUSINESSES_SHOWN_FIRST,
     spending: SPENDING,
     reports: documents.annual_report,
     governanceDocs: documents.governance,

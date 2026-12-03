@@ -10,6 +10,8 @@
  *   updateWithRevision  staff correction: saves the old version to field_entry_revisions first
  *   setReview           approve / reject / reopen
  *   getConflict, getOpenConflictId, resolveConflict
+ *   createBusinessFigures, listBusinessFigures  business figures typed in on the business profile page
+ *                       (Page 6, controllers/cmsBusiness.controller.js addFigures)
  *   Still to build for Page 8: create/upsert from sync (by client_uuid) and recording conflicts.
  *
  * Every change to an entry's values bumps `version` and keeps the previous values in
@@ -18,6 +20,7 @@
  * All queries use the shared Knex instance from config/db.js.
  */
 
+const crypto = require('crypto');
 const db = require('../config/db');
 const { snapshot } = require('../services/conflict.service');
 
@@ -159,7 +162,43 @@ async function resolveConflict(conflictId, { choice, values, userId }) {
   });
 }
 
+/**
+ * A business-figures report typed in by office staff on the business profile page (Page 6).
+ * approve true = an admin chose "Publish now": the report is approved by them straight away;
+ * otherwise it waits in the review queue like any other report.
+ * @param {{ businessId, periodMonth 'YYYY-MM', employees, monthlyRevenue, note, userId, approve }} figures
+ */
+async function createBusinessFigures({ businessId, periodMonth, employees, monthlyRevenue, note, userId, approve }, trx = db) {
+  const [row] = await trx(TABLE).insert({
+    client_uuid: crypto.randomUUID(),
+    entry_type: 'business_metrics',
+    business_id: businessId,
+    period_month: `${periodMonth}-01`,
+    employees,
+    monthly_revenue: monthlyRevenue,
+    note: note || null,
+    recorded_by: userId,
+    recorded_at: trx.fn.now(),
+    status: approve ? 'approved' : 'pending_review',
+    reviewed_by: approve ? userId : null,
+    reviewed_at: approve ? trx.fn.now() : null,
+  }).returning('*');
+  return row;
+}
+
+/** A business's figures reports (any status), latest month first, with who recorded them. */
+function listBusinessFigures(businessId, limit = 12) {
+  return db(`${TABLE} as fe`)
+    .select('fe.id', 'fe.period_month', 'fe.employees', 'fe.monthly_revenue', 'fe.status', 'fe.rejection_reason',
+      'fe.recorded_at', 'u.name as recorded_by_name')
+    .leftJoin('users as u', 'u.id', 'fe.recorded_by')
+    .where({ 'fe.business_id': businessId, 'fe.entry_type': 'business_metrics' })
+    .orderByRaw('fe.period_month DESC NULLS LAST, fe.recorded_at DESC, fe.id DESC')
+    .limit(limit);
+}
+
 module.exports = {
   countByTab, getQueue, getById, getPhotos, getPhoto, getRevisions,
   updateWithRevision, setReview, getOpenConflictId, getConflict, resolveConflict,
+  createBusinessFigures, listBusinessFigures,
 };

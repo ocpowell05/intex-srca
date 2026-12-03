@@ -14,7 +14,7 @@
  *   POST /admin/content/:page/versions/:versionId/restore → copy an old version into a new draft (editor+)
  *   POST /admin/content/:page/discard                    → drop unpublished drafts, back to the live version (editor+)
  *
- * BUSINESS PROFILES (all editor+; registered before /:page so "businesses" is never read as a page key):
+ * BUSINESS PROFILES (editor+ unless marked admin; registered before /:page so "businesses" is never read as a page key):
  *   GET  /admin/content/businesses                        → every business and its status
  *   GET  /admin/content/businesses/new                    → add a business (saved hidden, as draft version 1)
  *   POST /admin/content/businesses                        → create it
@@ -25,6 +25,10 @@
  *   GET  /admin/content/businesses/:id/versions           → history
  *   POST /admin/content/businesses/:id/versions/:versionId/restore → copy an old version into a new draft
  *   POST /admin/content/businesses/:id/discard            → drop unpublished drafts, back to the live version
+ *   POST /admin/content/businesses/:id/figures            → monthly figures as a business-figures report
+ *                                                          (admin: publish now or send to review; editor: review)
+ *   POST /admin/content/businesses/:id/delete             → delete one with no field reports (admin)
+ *   POST /admin/content/businesses/:id/archive|unarchive  → archive / restore one (admin)
  *
  * STORIES (all editor+; same shape as business profiles, under /admin/content/stories):
  *   GET  /admin/content/stories, /stories/new, /stories/:id/edit, /stories/:id/preview, /stories/:id/versions
@@ -51,7 +55,7 @@ const biz = require('../controllers/cmsBusiness.controller');
 const stories = require('../controllers/cmsStory.controller');
 const docs = require('../controllers/cmsDocument.controller');
 const { loadNavCounts } = require('../controllers/crm.controller');
-const { ANY_STAFF, CAN_EDIT } = require('../middleware/auth');
+const { ANY_STAFF, CAN_EDIT, ADMIN } = require('../middleware/auth');
 const { photoUpload, documentUpload } = require('../middleware/upload');
 
 const router = express.Router();
@@ -70,6 +74,10 @@ router.post('/businesses/:id/publish', CAN_EDIT, biz.publish);
 router.get('/businesses/:id/versions', CAN_EDIT, biz.showVersions);
 router.post('/businesses/:id/versions/:versionId/restore', CAN_EDIT, biz.restore);
 router.post('/businesses/:id/discard', CAN_EDIT, biz.discard);
+router.post('/businesses/:id/figures', CAN_EDIT, biz.addFigures);
+router.post('/businesses/:id/delete', ADMIN, biz.removeBusiness);
+router.post('/businesses/:id/archive', ADMIN, biz.archiveBusiness);
+router.post('/businesses/:id/unarchive', ADMIN, biz.restoreBusiness);
 
 router.get('/stories', CAN_EDIT, stories.showList);
 router.get('/stories/new', CAN_EDIT, stories.showNew);

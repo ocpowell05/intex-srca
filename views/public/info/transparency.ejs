@@ -4,7 +4,7 @@
   PURPOSE: Our businesses (what each does, people employed, start date, progress toward self-sustaining),
            accountability (where the money goes, annual reports, governance documents) and a closing
            "Get Involved" invitation, like the home and About pages.
-  DATA / LINKS: controllers/info.controller.js. Businesses: published rows + figures from approved field reports
+  DATA / LINKS: controllers/info.controller.js. Businesses: the 8 most recently added published rows + figures from approved field reports
                 (Page 10): employees and selfSustainingPct are null until an approved report gives them, and
                 figuresAsOf is the date of the latest one. The spending breakdown is still sample data.
     reports, governanceDocs  published documents (Page 6 Documents): [{ id, title, href (the PDF), size ('1.2 MB') }];
@@ -12,6 +12,8 @@
     content  staff-edited plain text from Site content (Page 6, config/contentSections.js 'transparency').
              Always print it with the escaping tag, never the raw one. Business names and summaries are
              published business profiles (Page 6 Business profiles).
+    businessesShownFirst  cards shown before "Load more businesses"; the rest are marked data-more and
+             hidden by public/js/load-more.js until the button is clicked (without JavaScript all show)
     preview  set only on a staff preview (controllers/cms.controller.js, cmsBusiness.controller.js, cmsDocument.controller.js)
 %>
 <!doctype html>
@@ -45,8 +47,8 @@
         <p class="empty"><%= content.businesses.empty %></p>
       <% } %>
       <ul class="card-grid businesses" role="list">
-        <% businesses.forEach((b) => { const progressId = `progress-${b.slug}`; %>
-          <li class="card pillar-card business-card<% if (b.pillarInfo) { %> pillar-<%= b.pillarInfo.key %><% } %>">
+        <% businesses.forEach((b, i) => { const progressId = `progress-${b.slug}`; %>
+          <li class="card pillar-card business-card<% if (b.pillarInfo) { %> pillar-<%= b.pillarInfo.key %><% } %>"<% if (i >= businessesShownFirst) { %> data-more tabindex="-1"<% } %>>
             <% if (b.pillarInfo) { %>
               <span class="pillar-label"><span class="dot"></span><%= b.pillarInfo.label %></span>
             <% } %>
@@ -80,6 +82,11 @@
           </li>
         <% }) %>
       </ul>
+      <% if (businesses.length > businessesShownFirst) { %>
+        <div class="load-more">
+          <button type="button" class="btn btn--outline" data-load-more hidden><%= content.businesses.load_more %></button>
+        </div>
+      <% } %>
     </section>
 
     <section id="accountability" class="section section--band" aria-labelledby="accountability-heading">
@@ -156,5 +163,6 @@
   </main>
 
   <%- include('../../partials/footer') %>
+  <script src="/js/load-more.js" defer></script>
 </body>
 </html>
