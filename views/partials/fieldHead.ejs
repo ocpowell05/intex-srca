@@ -13,6 +13,11 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" type="image/png" href="/images/icons/field-192.png">
 <link rel="apple-touch-icon" href="/images/icons/field-192.png">
+<%# iPhone/iPad: open full screen from the Home Screen, with the app's own name and status bar. %>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SRCA Field">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="/css/styles.css">
 <link rel="stylesheet" href="/css/field.css">
 <%# The service worker is registered from app.js: the site's Content-Security-Policy (index.js) blocks inline scripts. %>
