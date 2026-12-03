@@ -30,14 +30,14 @@ const WORK = [
   },
   {
     title: 'Local jobs',
-    body: 'We employ active Church members on our projects, so the work provides both a livelihood and a chance to serve.',
+    body: 'We hire local Church members to work on our projects, so the work provides both an income and a chance to serve.',
     image: '/images/work-jobs.jpg',
     alt: 'A local work crew in front of a new bathroom and water tank they built',
   },
 ];
 
 const VALUES = [
-  { name: 'Faith in action', body: 'Every effort is rooted in gospel-centred service.' },
+  { name: 'Faith in action', body: 'Our faith in Jesus Christ moves us to serve others.' },
   { name: 'Compassion', body: 'We listen with empathy and act with respect.' },
   { name: 'Integrity', body: 'Honesty and accountability guide all decisions.' },
   { name: 'Self-reliance', body: 'We build capacity for families to sustain their own progress.' },

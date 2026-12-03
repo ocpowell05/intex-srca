@@ -27,15 +27,15 @@ const errorTarget = (field) => (field === 'type' ? 'type-' + contactTypes[0].val
         <p class="page-hero__lead">Give, volunteer, partner or sponsor a project. Tell us how you'd like to help and our team will reach out to find the right fit.</p>
         <div class="hero__actions">
           <a href="#inquiry" class="btn btn--accent">Tell us how you'd like to help</a>
-          <a href="#needs" class="btn btn--ghost-light">See where help is needed</a>
+          <a href="#needs" class="btn btn--ghost-light">See where your help goes</a>
         </div>
       </div>
     </section>
 
     <section id="needs" class="section container" aria-labelledby="needs-heading">
-      <p class="eyebrow">Where help is needed</p>
-      <h2 id="needs-heading" class="section-title">Problems your support can solve</h2>
-      <p class="lead needs__intro">Local Church leaders and Relief Society sisters help us identify families in genuine need. Most are members of The Church of Jesus Christ of Latter-day Saints, and we help others in the wider community when Church leaders direct.</p>
+      <p class="eyebrow">Where your help goes</p>
+      <h2 id="needs-heading" class="section-title">What your support makes possible</h2>
+      <p class="lead needs__intro">Leaders and volunteers in local congregations know the families in their area and help us reach those who need it most. Most of the families we serve are members of The Church of Jesus Christ of Latter-day Saints, and we also help neighbors in the wider community when local Church leaders ask us to.</p>
 
       <ul class="card-grid needs" role="list">
         <% needs.forEach((need) => { const pillar = pillarByKey[need.pillar]; %>
