@@ -251,8 +251,17 @@ async function appendPhotoChunk(p, user) {
     if (!row) {
       if (p.start !== 0) return { received: 0, complete: false }; // server has nothing: start again from 0
       if (!UUID.test(String(p.entryUuid || ''))) throw new SyncError('X-Entry-UUID is missing');
-      const entry = await trx('field_entries').where({ client_uuid: p.entryUuid }).first();
-      if (!entry) throw new SyncError('Send the entry before its photos', 409);
+      let entry = await trx('field_entries').where({ client_uuid: p.entryUuid }).first();
+      let storyId = null;
+      if (!entry) {
+        // Story entries are saved as a story (saveStory), not a field entry: attach the photo to it.
+        const story = await trx('stories as s').leftJoin('consents as c', 'c.id', 's.consent_id')
+          .where('s.slug', `field-${String(p.entryUuid).toLowerCase()}`)
+          .first('s.id', 's.project_id', 'c.recorded_by');
+        if (!story) throw new SyncError('Send the entry before its photos', 409);
+        storyId = story.id;
+        entry = { id: null, project_id: story.project_id, business_id: null, recorded_by: story.recorded_by };
+      }
       if (entry.recorded_by && entry.recorded_by !== user.id && user.role !== 'admin') throw new SyncError('Not your entry', 403);
       const meta = p.meta || {};
       const showsPeople = meta.shows_people !== false;
@@ -262,6 +271,7 @@ async function appendPhotoChunk(p, user) {
         mime_type: 'application/octet-stream',
         shows_people: showsPeople,
         field_entry_id: entry.id,
+        story_id: storyId,
         project_id: entry.project_id,
         business_id: entry.business_id,
         uploaded_by: user.id,
