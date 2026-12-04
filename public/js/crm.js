@@ -18,7 +18,7 @@
  *                       [data-preview] button (a GET), not its main POST button
  *   [data-coord-pair]   on a latitude or longitude input: pasting "lat, lng" (as Google Maps copies it)
  *                       fills both fields, named by data-coord-pair="<lat id>,<lng id>"
- *   [data-busy]         a submit button that starts a slow request (AI triage or drafting) shows its
+ *   [data-busy]         a submit button that starts a slow request (the board's AI triage, or drafting) shows its
  *                       data-busy text ("Drafting…") and can't be pressed twice
  * TALKS TO: /admin/crm routes
  */

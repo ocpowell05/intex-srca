@@ -30,6 +30,8 @@
         text: 'Open conversations, new inquiries, and how many partners and donors you have.' },
       { target: '[data-tour="filters"]', title: 'Find someone',
         text: 'Search names, emails and messages, or narrow by type, pillar or owner. Choose “Mine” under owners to see the contacts assigned to you.' },
+      { target: '[data-tour="triage"]', title: 'AI triage',
+        text: 'Select “Triage new contacts” to have the AI look at every new inquiry at once. It suggests a type, pillar, likely value, owner and whether it’s spam. Cards get “High value” or “Possible spam” tags, and you check the suggestions on each contact page.' },
       { target: '[data-tour="board"]', title: 'The board',
         text: canDrag
           ? 'Each column is a stage, from New to Closed. Drag a card to the next column when the relationship moves on. With a keyboard, focus a card and press Alt + arrow keys.'

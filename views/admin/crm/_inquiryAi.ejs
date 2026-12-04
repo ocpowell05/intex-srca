@@ -3,6 +3,7 @@
   PURPOSE: AI assist for one inquiry.
     Triage: the AI's suggested type, pillar, likely value, owner and spam flag. Editors accept or change each one
       and save; every field is logged as accepted or overridden (triage_decisions). Viewers see it read-only.
+      Triage itself is started from the CRM board ("Triage N new contacts", list.ejs), not from here.
     Reply: draft a first reply (AI, or a template while AI is off), edit it, send it by email; or see the sent reply.
   DATA: i (inquiry), t (inquiry_triage row or undefined), draft (open reply draft or undefined),
         sentReply (latest sent reply or undefined), plus detail.ejs locals (contact, owners, can, aiOn, fmt, option lists,
@@ -26,9 +27,9 @@ const open = t && t.status === 'done' && !t.decided_at;
     <h3 class="ai-block__title" id="triage-<%= i.id %>"><%- icon('clipboard-check', 'icon--xs') %>AI triage</h3>
 
     <% if (!t) { %>
-      <p class="muted ai-block__text"><%= aiOn ? 'No suggestions yet.' : 'AI triage isn’t switched on yet.' %></p>
+      <p class="muted ai-block__text"><%= !aiOn ? 'AI triage isn’t switched on yet.' : contact.status === 'new' ? 'Not triaged yet. Select “Triage new contacts” on the board.' : 'Not triaged.' %></p>
     <% } else if (t.status === 'failed') { %>
-      <p class="ai-block__text ai-block__text--warn">Triage didn’t finish: <%= t.error || 'unknown error' %></p>
+      <p class="ai-block__text ai-block__text--warn">Triage didn’t finish: <%= t.error || 'unknown error' %><% if (contact.status === 'new') { %> It’s tried again the next time someone selects “Triage new contacts” on the board.<% } %></p>
     <% } else if (open && can.edit) { %>
       <form method="post" action="<%= base %>/inquiries/<%= i.id %>/triage/decide" class="ai-triage">
         <% if (t.is_spam) { %><p class="ai-flag ai-flag--warn"><%- icon('alert-circle', 'icon--xs') %>Looks like spam<%= t.spam_reason ? `: ${t.spam_reason}` : '' %></p><% } %>
@@ -91,12 +92,6 @@ const open = t && t.status === 'done' && !t.decided_at;
         <%= shown.spam(t.decided_spam) %><%= diff('spam', t.is_spam, t.decided_spam) %>
       </p>
       <p class="muted ai-block__meta">Reviewed by <%= t.decided_by_name || 'a former staff member' %>, <%= fmt.dateTime(t.decided_at) %></p>
-    <% } %>
-
-    <% if (can.edit && aiOn) { %>
-      <form method="post" action="<%= base %>/inquiries/<%= i.id %>/triage" class="inline-form">
-        <button type="submit" class="link-button" data-busy="Triaging…"><%= t ? 'Run triage again' : 'Run triage' %></button>
-      </form>
     <% } %>
   </section>
 

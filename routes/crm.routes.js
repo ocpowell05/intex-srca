@@ -9,6 +9,8 @@
  *
  * ROUTES (editor + admin):
  *   GET  /admin/crm/new | POST /admin/crm    → add a contact by hand
+ *   POST /admin/crm/triage                   → AI triage for every New contact not triaged yet (board button;
+ *                                              needs ANTHROPIC_API_KEY)
  *   GET  /admin/crm/:id/edit | POST /admin/crm/:id → edit contact details
  *   POST /admin/crm/:id/status               → New → Contacted → In conversation → Partner/Donor → Closed
  *   POST /admin/crm/:id/owner                → assign owner (emails the assigned staff member)
@@ -18,7 +20,6 @@
  *   POST /admin/crm/:id/people               → add an additional contact person
  *   POST /admin/crm/:id/people/:personId/delete
  *   POST /admin/crm/:id/donations            → record a gift or pledge
- *   POST /admin/crm/:id/inquiries/:inquiryId/triage         → run AI triage again (needs ANTHROPIC_API_KEY)
  *   POST /admin/crm/:id/inquiries/:inquiryId/triage/decide  → accept or change each AI suggestion (logged per field)
  *   POST /admin/crm/:id/inquiries/:inquiryId/reply-draft    → draft a first reply (AI, or a template while AI is off)
  *   POST /admin/crm/:id/replies/:draftId/send               → send the edited reply by email; marks the inquiry responded
@@ -47,11 +48,12 @@ const router = express.Router();
 
 router.use(ANY_STAFF, crm.loadNavCounts);
 
-// Fixed paths before /:id so "new" and "export.csv" aren't read as ids.
+// Fixed paths before /:id so "new", "export.csv" and "triage" aren't read as ids.
 router.get('/', crm.showBoard);
 router.get('/export.csv', ADMIN, crm.exportCsv);
 router.get('/new', CAN_EDIT, crm.showNewContact);
 router.post('/', CAN_EDIT, crm.createContact);
+router.post('/triage', CAN_EDIT, crm.triageNew);
 
 router.get('/:id', crm.showContact);
 router.get('/:id/edit', CAN_EDIT, crm.showEditContact);
@@ -67,7 +69,6 @@ router.post('/:id/notes/:noteId/delete', CAN_EDIT, crm.removeNote);
 router.post('/:id/inquiries/:inquiryId/responded', CAN_EDIT, crm.markResponded);
 router.post('/:id/inquiries/:inquiryId/delete', ADMIN, crm.removeInquiry);
 
-router.post('/:id/inquiries/:inquiryId/triage', CAN_EDIT, crm.rerunTriage);
 router.post('/:id/inquiries/:inquiryId/triage/decide', CAN_EDIT, crm.decideTriage);
 router.post('/:id/inquiries/:inquiryId/reply-draft', CAN_EDIT, crm.draftReply);
 router.post('/:id/replies/:draftId/send', CAN_EDIT, crm.sendReply);

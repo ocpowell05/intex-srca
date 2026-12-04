@@ -3,7 +3,7 @@
  *
  * TABLES: inquiry_triage (AI suggestions per inquiry + what staff decided), triage_decisions (the override log)
  * PURPOSE: Storage for AI inquiry triage. services/triage.service.js decides; this file reads and writes.
- * USED BY: services/triage.service.js, controllers/crm.controller.js (contact page, board), controllers/involved.controller.js
+ * USED BY: services/triage.service.js (run, the board's "Triage new contacts" batch), controllers/crm.controller.js (contact page, board)
  *
  * All queries use the shared Knex instance from config/db.js. Pass a transaction (trx) to run inside one.
  */
@@ -86,6 +86,20 @@ async function recordDecision(triage, contactId, chosen, userId, trx = db) {
   return pairs.filter(([, ai, final]) => str(ai) !== str(final)).map(([field]) => field);
 }
 
+/**
+ * Inquiries waiting for triage: every inquiry from a contact in the New column with no finished triage
+ * (never run, or the last attempt failed). Oldest first. [{ inquiry_id, contact_id }]
+ */
+function getUntriagedNew(trx = db) {
+  return trx('inquiries as i')
+    .join('contacts as c', 'c.id', 'i.contact_id')
+    .leftJoin('inquiry_triage as t', 't.inquiry_id', 'i.id')
+    .select('i.id as inquiry_id', 'i.contact_id')
+    .where('c.status', 'new')
+    .where((q) => q.whereNull('t.id').orWhereNot('t.status', 'done'))
+    .orderBy('i.submitted_at', 'asc');
+}
+
 /** For the board: contacts whose latest triage (not yet reviewed) flags spam or high value. */
 async function getBoardFlags(contactIds, trx = db) {
   if (!contactIds.length) return new Map();
@@ -102,4 +116,6 @@ async function getBoardFlags(contactIds, trx = db) {
   return flags;
 }
 
-module.exports = { getInquiryWithContact, getOwnerWorkload, saveResult, getForInquiries, getByInquiry, recordDecision, getBoardFlags };
+module.exports = {
+  getInquiryWithContact, getOwnerWorkload, saveResult, getForInquiries, getByInquiry, recordDecision, getUntriagedNew, getBoardFlags,
+};

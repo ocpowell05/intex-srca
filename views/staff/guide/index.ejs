@@ -95,7 +95,7 @@
                 <div><dt>Details and other contacts</dt><dd>Email, phone, type and pillar, plus more people at the same organization.</dd></div>
                 <div><dt>Giving</dt><dd>Gifts and pledges from donors and partners.</dd></div>
                 <div><dt>Activity</dt><dd>Every change to the record, who made it and when.</dd></div>
-                <div><dt>AI triage</dt><dd>Under each new inquiry, the AI suggests the type, pillar, likely value, an owner and whether it’s spam. They are only suggestions.<% if (can.edit) { %> Change anything that’s wrong and select <strong>Save review</strong>; every change from the AI’s suggestion is logged. Marking spam closes the contact.<% } %></dd></div>
+                <div><dt>AI triage</dt><dd><% if (can.edit) { %>On the board, select <strong>Triage new contacts</strong> to have the AI look at every new contact that hasn’t been triaged yet. <% } %>Under each triaged inquiry, the AI suggests the type, pillar, likely value, an owner and whether it’s spam. They are only suggestions.<% if (can.edit) { %> Change anything that’s wrong and select <strong>Save review</strong>; every change from the AI’s suggestion is logged. Marking spam closes the contact.<% } %></dd></div>
                 <div><dt>Reply</dt><dd><% if (can.edit) { %>Select <strong>Draft a reply with AI</strong> for a first draft, read it closely, edit it, then <strong>Send email</strong>. Their answer comes to your inbox, and the inquiry is marked as responded.<% } else { %>Replies sent from the CRM are shown under each inquiry.<% } %></dd></div>
               </dl>
             </section>

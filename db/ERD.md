@@ -1249,7 +1249,7 @@ Which approved entries make up each number. Powers the Page 10 drill-down.
 | field_entry_id | int | PK | → field_entries, **CASCADE** |
 
 ### AI assist (migration 20261203000001, `services/ai.service.js`)
-Suggestions and drafts only: staff accept, change or send every one. With no `ANTHROPIC_API_KEY`, triage doesn't run and drafts start from templates (`source = 'template'`).
+Suggestions and drafts only: staff accept, change or send every one. Staff start triage from the CRM board ("Triage N new contacts": every inquiry from a New contact with no `done` row); it doesn't run when the form is submitted. With no `ANTHROPIC_API_KEY`, triage doesn't run and drafts start from templates (`source = 'template'`).
 
 #### `inquiry_triage`
 One row per inquiry: what the AI suggested, and what staff decided when they reviewed it. A re-run replaces the suggestions and clears the review.
