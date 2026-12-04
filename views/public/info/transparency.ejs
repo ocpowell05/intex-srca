@@ -2,11 +2,11 @@
   VIEW: views/public/info/transparency.ejs
   PAGE: 3 — Transparency
   PURPOSE: Our businesses (what each does, people employed, start date, progress toward self-sustaining),
-           accountability (where the money goes, annual reports, governance documents) and a closing
+           accountability (annual reports and governance documents) and a closing
            "Get Involved" invitation, like the home and About pages.
   DATA / LINKS: controllers/info.controller.js. Businesses: the 8 most recently added published rows + figures from approved field reports
                 (Page 10): employees and selfSustainingPct are null until an approved report gives them, and
-                figuresAsOf is the date of the latest one. The spending breakdown is still sample data.
+                figuresAsOf is the date of the latest one.
     reports, governanceDocs  published documents (Page 6 Documents): [{ id, title, href (the PDF), size ('1.2 MB') }];
              an empty list shows content.documents.reports_empty / governance_empty.
     content  staff-edited plain text from Site content (Page 6, config/contentSections.js 'transparency').
@@ -96,57 +96,37 @@
 
         <div class="accountability">
           <div class="card accountability__card">
-            <h3 class="accountability__heading">Where the money goes</h3>
-            <ul class="spend-list" role="list">
-              <% spending.rows.forEach((row) => { %>
-                <li>
-                  <div class="spend-list__head">
-                    <span><%= row.label %></span>
-                    <strong><%= row.pct %>%</strong>
-                  </div>
-                  <div class="progress" aria-hidden="true">
-                    <div class="progress__bar" style="width: <%= row.pct %>%"></div>
-                  </div>
-                </li>
-              <% }) %>
-            </ul>
-            <p class="accountability__note">Share of total spending, as of <%= spending.asOf %>.</p>
+            <h3 class="accountability__heading"><%= content.documents.reports_heading %></h3>
+            <% if (!reports.length) { %>
+              <p class="doc-list__empty"><%= content.documents.reports_empty %></p>
+            <% } else { %>
+              <ul class="doc-list" role="list">
+                <% reports.forEach((doc) => { %>
+                  <li>
+                    <%- include('../../partials/icon', { name: 'file-text', cls: 'icon--sm' }) %>
+                    <a class="doc-list__title doc-list__link" href="<%= doc.href %>" target="_blank" rel="noopener"><%= doc.title %><span class="visually-hidden"> (PDF, opens in a new tab)</span></a>
+                    <span class="doc-list__status">PDF, <%= doc.size %></span>
+                  </li>
+                <% }) %>
+              </ul>
+            <% } %>
           </div>
 
-          <div class="accountability__docs">
-            <div class="card accountability__card">
-              <h3 class="accountability__heading"><%= content.documents.reports_heading %></h3>
-              <% if (!reports.length) { %>
-                <p class="doc-list__empty"><%= content.documents.reports_empty %></p>
-              <% } else { %>
-                <ul class="doc-list" role="list">
-                  <% reports.forEach((doc) => { %>
-                    <li>
-                      <%- include('../../partials/icon', { name: 'file-text', cls: 'icon--sm' }) %>
-                      <a class="doc-list__title doc-list__link" href="<%= doc.href %>" target="_blank" rel="noopener"><%= doc.title %><span class="visually-hidden"> (PDF, opens in a new tab)</span></a>
-                      <span class="doc-list__status">PDF, <%= doc.size %></span>
-                    </li>
-                  <% }) %>
-                </ul>
-              <% } %>
-            </div>
-
-            <div class="card accountability__card">
-              <h3 class="accountability__heading"><%= content.documents.governance_heading %></h3>
-              <% if (!governanceDocs.length) { %>
-                <p class="doc-list__empty"><%= content.documents.governance_empty %></p>
-              <% } else { %>
-                <ul class="doc-list" role="list">
-                  <% governanceDocs.forEach((doc) => { %>
-                    <li>
-                      <%- include('../../partials/icon', { name: 'shield-check', cls: 'icon--sm' }) %>
-                      <a class="doc-list__title doc-list__link" href="<%= doc.href %>" target="_blank" rel="noopener"><%= doc.title %><span class="visually-hidden"> (PDF, opens in a new tab)</span></a>
-                      <span class="doc-list__status">PDF, <%= doc.size %></span>
-                    </li>
-                  <% }) %>
-                </ul>
-              <% } %>
-            </div>
+          <div class="card accountability__card">
+            <h3 class="accountability__heading"><%= content.documents.governance_heading %></h3>
+            <% if (!governanceDocs.length) { %>
+              <p class="doc-list__empty"><%= content.documents.governance_empty %></p>
+            <% } else { %>
+              <ul class="doc-list" role="list">
+                <% governanceDocs.forEach((doc) => { %>
+                  <li>
+                    <%- include('../../partials/icon', { name: 'shield-check', cls: 'icon--sm' }) %>
+                    <a class="doc-list__title doc-list__link" href="<%= doc.href %>" target="_blank" rel="noopener"><%= doc.title %><span class="visually-hidden"> (PDF, opens in a new tab)</span></a>
+                    <span class="doc-list__status">PDF, <%= doc.size %></span>
+                  </li>
+                <% }) %>
+              </ul>
+            <% } %>
           </div>
         </div>
       </div>
