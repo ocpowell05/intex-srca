@@ -1718,3 +1718,25 @@ html.motion-ready .progress__bar[data-animate]:not(.is-filled) { transform: scal
   body:not(.app) .btn:hover, body:not(.app) button.project-card:hover,
   .story:hover .story__photo, .text-link:hover .icon, .need-card__link:hover .icon { transform: none; }
 }
+
+/* ========== Long names, many rows: nothing stretches past the screen ==========
+ * Project names can be long, and lists grow as projects are added. */
+.input { min-width: 0; max-width: 100%; }
+/* Screen-reader-only labels inside a table must stay inside its scroll box, not widen the page. */
+.table-wrap { position: relative; }
+select.input { text-overflow: ellipsis; }
+.crm-filters select.input { max-width: 15rem; }
+/* Results: headings wrap so the numbers fit without scrolling sideways. */
+.data-table th.results-table__num { white-space: normal; min-width: 6.5rem; }
+.data-table__primary, .data-table td a { overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  /* Filters: each control takes a full row instead of stretching to its longest option. */
+  .crm-filters > * { flex: 1 1 100%; min-width: 0; }
+  .crm-filters select.input { max-width: 100%; width: 100%; }
+  /* Tables keep readable columns and scroll sideways inside their box, instead of squeezing
+     every word onto its own line. The team list already turns into cards (above). */
+  .table-wrap > .data-table { min-width: 46rem; }
+  .team-table .data-table, .table-wrap.team-table > .data-table { min-width: 0; }
+  .data-table td a { overflow-wrap: normal; }
+}
