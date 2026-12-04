@@ -1776,3 +1776,34 @@ body:not(.app) .section--cta { --cta-gap: 2rem; }
   body:not(.app) .impact__item { padding-left: 0.75rem; min-width: 0; }
   body:not(.app) .impact__item:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+
+/* ========== Staff pages: tighter spacing ==========
+ * Less padding around the page and between items, so more fits on screen. Scoped to the staff
+ * workspace (body.app, not the field app). */
+body.app:not(.field) .admin-content { padding: 1.75rem 2rem 2.5rem; }
+body.app:not(.field) .page-header { margin-bottom: 1.25rem; }
+body.app:not(.field) .page-header__title { margin-top: 0.25rem; }
+body.app:not(.field) .back-link { margin-bottom: 0.5rem; }
+body.app:not(.field) .crm-section { padding: 1.25rem; }
+body.app:not(.field) .crm-form { padding: 1.5rem; }
+body.app:not(.field) .form-stack { gap: 1rem; }
+body.app:not(.field) .data-table td { padding: 0.625rem 0.875rem; }
+body.app:not(.field) .data-table th { padding-block: 0.625rem; }
+body.app:not(.field) .tutorial-banner { padding: 0.625rem 2rem; }
+@media (min-width: 901px) { body.app:not(.field) .admin-topbar { padding-inline: 2rem; } }
+/* Field reports on a project / review page */
+body.app:not(.field) .report { padding-block: 0.875rem; }
+body.app:not(.field) .report__note { margin-top: 0.5rem; }
+body.app:not(.field) .report__figures { margin-top: 0.5rem; }
+body.app:not(.field) .report__actions { margin-top: 0.625rem; }
+
+@media (max-width: 900px) {
+  body.app:not(.field) .admin-content { padding: 1.25rem 1rem 2rem; }
+  body.app:not(.field) .admin-topbar { padding-inline: 1rem; }
+}
+@media (max-width: 640px) {
+  body.app:not(.field) .crm-section, body.app:not(.field) .crm-form { padding: 1rem; }
+  body.app:not(.field) .tutorial-banner { padding-inline: 1rem; }
+  /* The team list is stacked cards on phones (above): keep its own cell spacing. */
+  body.app:not(.field) .team-table .data-table td { padding: 0.25rem 0; }
+}
