@@ -1740,3 +1740,39 @@ select.input { text-overflow: ellipsis; }
   .team-table .data-table, .table-wrap.team-table > .data-table { min-width: 0; }
   .data-table td a { overflow-wrap: normal; }
 }
+
+/* ========== Public site: tighter spacing ==========
+ * Less empty space between and inside sections, so pages read as one piece. Staff pages
+ * (body.app) are not affected. */
+body:not(.app) .section { padding-block: 3.75rem; }
+body:not(.app) .hero__inner { padding-block: 5rem; }
+body:not(.app) .page-hero { padding-block: 3.25rem; }
+body:not(.app) .page-hero--compact { padding-block: 2.5rem; }
+body:not(.app) .pillars { margin-top: 2.5rem; }
+body:not(.app) .projects, body:not(.app) .stories { margin-top: 2rem; }
+body:not(.app) .needs, body:not(.app) .businesses, body:not(.app) .accountability, body:not(.app) .work { margin-top: 2.25rem; }
+body:not(.app) .values__heading { margin-top: 2.75rem; }
+body:not(.app) .impact { padding-block: 2rem; }
+body:not(.app) .prose h2 { margin-top: 2.25rem; }
+body:not(.app) .site-footer__legal { margin-top: 2rem; }
+body:not(.app) .section--cta { --cta-gap: 2rem; }
+
+@media (min-width: 768px) {
+  body:not(.app) .hero__inner { padding-block: 6.5rem; }
+}
+@media (min-width: 960px) {
+  body:not(.app) .founders { gap: 3rem; }
+  body:not(.app) .how, body:not(.app) .inquiry { gap: 3rem; }
+}
+@media (max-width: 640px) {
+  body:not(.app) .section { padding-block: 2.5rem; }
+  body:not(.app) .hero__inner { padding-block: 3.5rem; }
+  body:not(.app) .page-hero { padding-block: 2.5rem; }
+  body:not(.app) .about, body:not(.app) .founders, body:not(.app) .how, body:not(.app) .inquiry { gap: 1.75rem; }
+  body:not(.app) .stories { gap: 2rem; }
+  body:not(.app) .impact { padding-block: 1.75rem; }
+  /* Impact numbers two per row; an odd last one (e.g. revenue) spans the row. */
+  body:not(.app) .impact__list { grid-template-columns: 1fr 1fr; gap: 1.25rem 1rem; }
+  body:not(.app) .impact__item { padding-left: 0.75rem; min-width: 0; }
+  body:not(.app) .impact__item:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
