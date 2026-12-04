@@ -231,7 +231,7 @@ const personOk = (c) => !c.withdrawn_at && ['website', 'all'].includes(c.scope)
       </main>
     </div>
   </div>
-  <script src="/js/crm.js" defer></script>
-  <script src="/js/photo-viewer.js" defer></script>
+  <script src="<%= asset('/js/crm.js') %>" defer></script>
+  <script src="<%= asset('/js/photo-viewer.js') %>" defer></script>
 </body>
 </html>
