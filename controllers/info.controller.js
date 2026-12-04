@@ -7,7 +7,7 @@
  *     headline_results (Page 10, approved field reports only): employees and progress toward
  *     self-sustaining (latest monthly revenue ÷ the business's self_sustain_target)
  *   - Accountability: annual reports and governance documents are the published documents rows (Page 6
- *     Documents, PDFs in storage). The spending breakdown is still sample data.
+ *     Documents, PDFs in storage).
  *
  *   - Page text and card labels: the published 'transparency' content (Page 6, config/contentSections.js).
  *     Business names, summaries etc. are the live businesses rows, which change only when a business
@@ -31,16 +31,6 @@ const { fileSize, downloadName } = require('../config/documentProfile');
 // the visitor clicks "Load more businesses".
 const PUBLIC_BUSINESS_LIMIT = 8;
 const BUSINESSES_SHOWN_FIRST = 3;
-
-// TODO: Sample data. Replace with the latest audited figures (Page 6).
-const SPENDING = {
-  asOf: 'June 30, 2026',
-  rows: [
-    { label: 'Programs and projects', pct: 78 },
-    { label: 'Operations and staff', pct: 14 },
-    { label: 'Fundraising', pct: 8 },
-  ],
-};
 
 // Published documents for each card: { annual_report: [...], governance: [...] }, each { id, title, href, size }.
 // draft (previews only): { id, row, href } — that document as the draft would publish it: row replaces its live
@@ -117,12 +107,11 @@ async function renderTransparency(req, res, { content, preview = null, draftBusi
   }
   res.render('public/info/transparency', {
     title: 'Transparency | Solomon Rise & Care Association',
-    description: "See SRCA's businesses, where the money goes, our annual reports and governance documents.",
+    description: "See SRCA's businesses, our annual reports and governance documents.",
     content,
     preview,
     businesses,
     businessesShownFirst: BUSINESSES_SHOWN_FIRST,
-    spending: SPENDING,
     reports: documents.annual_report,
     governanceDocs: documents.governance,
   });
