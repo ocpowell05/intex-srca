@@ -9,6 +9,8 @@
  *     pre-cached on install, so a database hiccup can never stop the app from installing; app.js also
  *     keeps a copy in IndexedDB.
  *   - Never touches POST requests or /api/* — syncing is done by public/js/field/sync.js.
+ *   - Never answers /field/session.json or /field/sign-in from the phone (public/js/field/auth-state.js).
+ *   - Works signed out: pages come from the phone. A new version installs only while signed in.
  *
  * UPDATING: change CACHE_VERSION whenever any file in SHELL changes. Phones pick up the new
  *           version the next time they open the app with a signal.
@@ -25,6 +27,7 @@ const SHELL = [
   '/js/field/app.js',
   '/js/field/offline-db.js',
   '/js/field/sync.js',
+  '/js/field/auth-state.js',
   '/js/field/gps.js',
   '/js/field/photo-uploader.js',
   '/images/icons/field-192.png',
@@ -33,10 +36,23 @@ const SHELL = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_VERSION)
-      // cache: 'reload' skips the browser's HTTP cache so a new version gets fresh files
-      .then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: 'reload', credentials: 'same-origin' }))))
-      .then(() => self.skipWaiting()),
+    (async () => {
+      // Fetch every file before saving any. If the phone is signed out, /field redirects to the login
+      // page, and saving that would break the app: instead this install fails, the previous version
+      // keeps working, and the browser tries again the next time the app opens.
+      // cache: 'reload' skips the browser's HTTP cache so a new version gets fresh files.
+      const responses = await Promise.all(SHELL.map(async (url) => {
+        const res = await fetch(new Request(url, { cache: 'reload', credentials: 'same-origin' }));
+        if (!res.ok || res.redirected) throw new Error(`Could not save ${url} for offline use (${res.status})`);
+        // Read the body now: unread responses hold their connection open, and the browser only
+        // opens a few per site, so the remaining downloads would wait forever.
+        const body = await res.blob();
+        return [url, new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers })];
+      }));
+      const cache = await caches.open(CACHE_VERSION);
+      await Promise.all(responses.map(([url, res]) => cache.put(url, res)));
+      await self.skipWaiting();
+    })(),
   );
 });
 
@@ -81,6 +97,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  // Always ask the server: whether this phone is signed in, and the sign-in link itself.
+  if (url.pathname === '/field/session.json' || url.pathname === '/field/sign-in') return;
 
   if (url.pathname === '/field/lookups.json') {
     event.respondWith(networkFirst(request));

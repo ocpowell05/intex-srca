@@ -174,6 +174,8 @@ export async function pendingSummary() {
     photos: photosLeft.length,
     conflicts: entries.filter((e) => e.sync === 'conflict').length,
     unreadable: photos.filter((p) => p.upload === 'unreadable').length,
+    // Recorded while signed out: waits until the person chooses to send or delete it (app.js).
+    held: entries.filter((e) => e.sync === 'waiting' && e.recorded_signed_out).length,
   };
 }
 

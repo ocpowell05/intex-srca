@@ -14,7 +14,7 @@
   <%- include('../../partials/fieldHeader') %>
 
   <main id="main" class="field-content">
-    <p class="field-hello">Hi, <%= (user && user.name ? user.name : 'there').split(' ')[0] %></p>
+    <p class="field-hello" data-hello>Hi, <%= (user && user.name ? user.name : 'there').split(' ')[0] %></p>
 
     <a href="/field/new" class="btn btn--primary btn--block field-cta">
       <%- include('../../partials/icon', { name: 'plus' }) %> New entry

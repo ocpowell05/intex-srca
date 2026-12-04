@@ -29,11 +29,18 @@
  *     CHECK needs 'story' added.
  *   → 200 { results: [ {client_uuid, status: 'received'|'duplicate'|'conflict', id, version} ] }
  *
- * EMITS: window event 'srca:sync' with { state: 'idle'|'syncing'|'done'|'offline'|'not-ready'|'error', message }
+ * SIGNED OUT: nothing is sent while the phone is signed out (auth-state.js); entries wait on the
+ *   phone. Entries recorded while signed out (`recorded_signed_out`) are also skipped after sign-in
+ *   until the person chooses "Send" for them on the home or Sync screen (app.js).
+ *
+ * EMITS: window event 'srca:sync' with { state: 'idle'|'syncing'|'done'|'offline'|'signed-out'|'not-ready'|'error', message }
  */
 
 import { listEntries, listPhotos, updateEntry, updatePhoto, setMeta, pendingSummary, photoBytes, PhotoUnreadable } from './offline-db.js';
 import { uploadPhoto, ServerNotReady, SignInNeeded } from './photo-uploader.js';
+import { checkSession, markSignedOut } from './auth-state.js';
+
+const SIGNED_OUT_MESSAGE = 'Signed out. Everything is saved on this phone. Sign in to send it.';
 
 const BATCH = 10;
 const BACKOFF_MS = 10 * 60 * 1000; // after the server says "not ready", wait before automatic retries
@@ -74,7 +81,7 @@ async function sendEntries(entries) {
     // A clear "no" from the server means nothing in this batch was saved, so it can be edited again.
     const unlock = () => Promise.all(batch.map((e) => updateEntry(e.client_uuid, { sending: false })));
     if (res.status === 404 || res.status === 405) { await unlock(); throw new ServerNotReady('The server is not accepting entries yet'); }
-    if (res.status === 401 || res.status === 403 || res.redirected) { await unlock(); throw new Error('Sign in again to send your entries'); }
+    if (res.status === 401 || res.status === 403 || res.redirected) { await unlock(); throw new SignInNeeded('Sign in again to send your entries'); }
     if (res.status >= 400 && res.status < 500) { await unlock(); throw new Error(`The server could not save entries (${res.status})`); }
     if (!res.ok) throw new Error(`The server could not save entries (${res.status})`); // 5xx: it may have saved some
     const { results = [] } = await res.json();
@@ -121,18 +128,21 @@ async function sendPhotos(entries) {
 
 async function run() {
   if (!navigator.onLine) return emit('offline', 'No connection. Entries are saved on this phone.');
+  const auth = await checkSession();
+  if (!auth.signedIn) return emit('signed-out', SIGNED_OUT_MESSAGE);
   emit('syncing', 'Sending entries');
   try {
-    const waiting = (await listEntries()).filter((e) => e.sync === 'waiting' && !e.needs_fix);
+    const waiting = (await listEntries()).filter((e) => e.sync === 'waiting' && !e.needs_fix && !e.recorded_signed_out);
     if (waiting.length) await sendEntries(waiting);
     await sendPhotos(await listEntries());
     dropRetries = 0;
-    const { unreadable } = await pendingSummary();
-    emit('done', unreadable
-      ? `Everything else is sent. ${unreadable === 1 ? '1 photo' : `${unreadable} photos`} could not be read from this phone's storage: add ${unreadable === 1 ? 'it' : 'them'} again in a new entry.`
-      : 'Everything is sent.');
+    const { unreadable, held } = await pendingSummary();
+    const notes = [];
+    if (held) notes.push(`${held === 1 ? '1 entry' : `${held} entries`} recorded while signed out ${held === 1 ? 'is' : 'are'} waiting for you to send or delete.`);
+    if (unreadable) notes.push(`${unreadable === 1 ? '1 photo' : `${unreadable} photos`} could not be read from this phone's storage: add ${unreadable === 1 ? 'it' : 'them'} again in a new entry.`);
+    emit('done', notes.length ? `Everything else is sent. ${notes.join(' ')}` : 'Everything is sent.');
   } catch (err) {
-    if (err instanceof SignInNeeded) emit('error', `${err.message}. Entries are safe on this phone.`);
+    if (err instanceof SignInNeeded) { await markSignedOut().catch(() => {}); emit('signed-out', SIGNED_OUT_MESSAGE); }
     else if (err instanceof ServerNotReady) emit('not-ready', 'Saved on this phone. The SRCA server is not accepting field entries yet, so they will send later.');
     else if (err instanceof TypeError && /fetch|network|load failed/i.test(err.message)) {
       // fetch() reports a lost connection as a TypeError ("Failed to fetch", "network error").
