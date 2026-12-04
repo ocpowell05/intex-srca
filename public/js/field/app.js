@@ -27,6 +27,23 @@ function newId() {
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
+// Chrome can announce "this app can be installed" (beforeinstallprompt) before the home screen has
+// finished loading its data, so listen from the moment this file loads and keep the event for the
+// Install button. Without this the button missed the event and never appeared.
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  const btn = document.querySelector('[data-install]');
+  if (btn) btn.hidden = false;
+  document.querySelector('[data-install-android]')?.setAttribute('hidden', '');
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  document.querySelector('[data-install]')?.setAttribute('hidden', '');
+  document.querySelector('[data-install-android]')?.setAttribute('hidden', '');
+});
+
 const TYPE_LABELS = { visit: 'Project visit', people_served: 'People served', business_metrics: 'Business results', story: 'Story' };
 
 function escapeHtml(s) {
@@ -141,14 +158,25 @@ async function initHome() {
 
   // Offer an install button when Chrome says the app can be installed. Safari has no install
   // prompt, so on an iPhone/iPad (not yet installed) explain Share → Add to Home Screen instead.
-  let deferred;
+  // If Chrome has not offered the prompt (already dismissed, or still checking), Android users get
+  // the manual steps: Chrome menu, then Install app / Add to Home screen.
   const btn = $('[data-install]');
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; btn.hidden = false; });
-  btn.addEventListener('click', async () => { btn.hidden = true; deferred?.prompt(); deferred = null; });
+  if (installPrompt) btn.hidden = false;
+  btn.addEventListener('click', async () => {
+    if (!installPrompt) return;
+    btn.hidden = true;
+    const prompt = installPrompt;
+    installPrompt = null;
+    prompt.prompt();
+    await prompt.userChoice.catch(() => null);
+  });
   const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(navigator.userAgent);
   const installed = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
   const hint = $('[data-install-ios]');
   if (hint && iOS && !installed) hint.hidden = false;
+  const androidHint = $('[data-install-android]');
+  if (androidHint && android && !installed && !installPrompt) androidHint.hidden = false;
 }
 
 // ---------- New entry / edit entry ----------
