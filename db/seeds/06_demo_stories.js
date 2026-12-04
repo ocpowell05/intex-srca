@@ -1,6 +1,6 @@
 /**
  * Demo success story for LOCAL DEVELOPMENT, so the home page Stories section has something to show
- * before the CMS (Page 6) exists. It uses the students photo and its consent from 05_demo_consent.js
+ * without writing one in Site content (Page 6) first. It uses the students photo and its consent from 05_demo_consent.js
  * (consent on file, website scope, guardian consent for the children).
  *
  * Runs only against a database on this computer (DB_HOST localhost) and never with NODE_ENV=production.

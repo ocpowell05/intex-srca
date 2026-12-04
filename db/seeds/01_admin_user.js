@@ -1,6 +1,7 @@
 /**
  * Creates the first admin account from .env (ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD).
- * Skips if those aren't set or the email already exists, so it is safe to re-run.
+ * Skips if those aren't set or the email already exists, so it is safe to re-run. Also runs on every
+ * production deploy (.ebextensions/01-migrate.config) with the values from the Beanstalk environment.
  * The admin enrolls in MFA on first login.
  */
 

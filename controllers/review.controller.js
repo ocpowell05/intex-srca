@@ -18,7 +18,8 @@
  *                                   entry_conflicts; the report goes back to waiting for review.
  *
  *   - Only approved entries feed public results, pillar pages, and the impact map
- *   - TODO (Page 10): resultsCalculator.service recalculates headline results after a decision
+ *   - Every approve / reject / reopen recalculates the headline results (Page 10, through
+ *     services/reportReview.service.js), and so does editing a report that was approved
  *   - Photos of people without usable consent are flagged here; they can't be shown publicly until
  *     consent is on file for everyone in them, but the report's figures can still be approved.
  *

@@ -4,7 +4,7 @@
  * BUILT: showHome (with the projects map, impact numbers and Stories sections), renderHome (also used
  *        for Page 6 previews of the 'home' content), showStory, renderStory (also used for Page 6 story
  *        previews), sendStoryPhoto, sendSitePhoto (a photo staff uploaded into a page, Page 6)
- * FUNCTIONS TO BUILD: showPillar, showMap, mapData (the planned full-page map, /map)
+ * NOT BUILT (planned): showPillar (pillar pages), showMap + mapData (a full-page map at /map)
  *   - Page text is the PUBLISHED version from Site content (services/versioning.service.js,
  *     fields in config/contentSections.js); it falls back to the default text without a database
  *

@@ -19,7 +19,7 @@
  *
  * HANDLER: controllers/review.controller.js
  * SERVICES: services/conflict.service.js, services/reportReview.service.js
- *           (TODO Page 10: services/resultsCalculator.service.js recalculates on approve)
+ *           (each decision recalculates the Page 10 results: services/resultsCalculator.service.js)
  * DATA FROM: Page 8 (sync) and office staff (project page) | SENDS TO: Page 10, Page 2, Page 3
  */
 

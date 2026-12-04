@@ -1,7 +1,7 @@
 /**
  * Demo sync conflicts for LOCAL DEVELOPMENT, so the review queue's compare page has something to show.
  * For every report marked 'conflict' without an open entry_conflicts row (03_demo_projects.js makes one),
- * this records the two copies the way the sync controller will: version A = the server's copy,
+ * this records the two copies the way the sync API does (services/fieldSync.service.js): version A = the server's copy,
  * version B = an edited copy "sent from a phone" that started from the previous version.
  *
  * Runs only against a database on this computer (DB_HOST localhost) and never with NODE_ENV=production.

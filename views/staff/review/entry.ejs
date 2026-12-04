@@ -5,7 +5,7 @@
            Admins approve / reject / reopen; editors and admins edit it, or resolve its sync conflict.
            Beside each photo, editors record consent for each person in it ("Add a person's consent",
            views/partials/consentFields.ejs) or mark that it shows no people; full details stay on Page 7.
-  DATA / LINKS: controllers/review.controller.js show. Approve → Page 10 (TODO) → Pages 2/3
+  DATA / LINKS: controllers/review.controller.js show. Approve → Page 10 (results recalculated) → Pages 2/3
     entry (+ project_name, business_name, recorded_by_name, reviewed_by_name)   place { label, href }
     photos [+ consent_status, consents [{ id, subject_name, … }], consentForm { values, errors, open }]
     revisions (+ changed_by_name)   conflictId (open conflict, if any)   unconsented (photos not cleared for the site)
