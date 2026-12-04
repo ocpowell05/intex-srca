@@ -1,7 +1,7 @@
 /**
  * FILE: controllers/field.controller.js — PAGE 8: Offline Recording
  *
- * FUNCTIONS: showApp, showNewEntry, showQueue, lookups
+ * FUNCTIONS: showApp, showNewEntry, showQueue, lookups, sessionStatus
  *   - The three pages are shells: the browser fills them from IndexedDB (public/js/field/*),
  *     so they render the same with or without a connection once the service worker caches them.
  *   - lookups: active projects and businesses as JSON so the phone can cache them for offline
@@ -46,4 +46,17 @@ async function lookups(req, res) {
   });
 }
 
-module.exports = { showApp, showNewEntry, showQueue, lookups };
+// Public: tells the app whether this phone's session can send entries. Reveals only the signed-in
+// person's own name, to them.
+function sessionStatus(req, res) {
+  const user = req.session?.user;
+  const signedIn = Boolean(user) && !user.mustChangePassword;
+  res.set('Cache-Control', 'no-store');
+  res.json({
+    signedIn,
+    canRecord: signedIn && ['admin', 'editor'].includes(user.role),
+    name: signedIn ? user.name : null,
+  });
+}
+
+module.exports = { showApp, showNewEntry, showQueue, lookups, sessionStatus };

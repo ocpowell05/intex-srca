@@ -7,12 +7,19 @@
  *   queue → entries on this phone with status, photo progress, last sync result, Sync now
  * Every page also: shows Online/Offline in the header, warns before signing out with unsent
  * entries, caches the project list for offline use, and runs automatic sync (sync.js).
+ * Signed out (auth-state.js): every screen still works and entries are saved on the phone; the
+ * header shows "Sign in", and after signing in the person chooses to send or delete what they
+ * recorded while signed out.
  */
 
-import { saveEntry, getEntry, replaceEntry, deleteEntry, listEntries, listPhotos, pendingSummary, getMeta, setMeta, requestPersistence, SENDING_MESSAGE, photoBlob } from './offline-db.js';
+import { saveEntry, getEntry, replaceEntry, deleteEntry, listEntries, listPhotos, updateEntry, pendingSummary, getMeta, setMeta, requestPersistence, SENDING_MESSAGE, photoBlob } from './offline-db.js';
 import { syncNow, startAutoSync } from './sync.js';
 import { getPosition } from './gps.js';
 import { shrinkPhoto } from './photo-uploader.js';
+import { checkSession, SIGN_IN_URL } from './auth-state.js';
+
+// Whether this phone can send entries right now; set in main() before any screen code runs.
+let auth = { signedIn: true, name: null };
 
 // crypto.randomUUID needs Chrome 92+ / Safari 15.4+; older phones get the same format from random bytes.
 function newId() {
@@ -26,6 +33,23 @@ function newId() {
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+// Chrome can announce "this app can be installed" (beforeinstallprompt) before the home screen has
+// finished loading its data, so listen from the moment this file loads and keep the event for the
+// Install button. Without this the button missed the event and never appeared.
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  const btn = document.querySelector('[data-install]');
+  if (btn) btn.hidden = false;
+  document.querySelector('[data-install-android]')?.setAttribute('hidden', '');
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  document.querySelector('[data-install]')?.setAttribute('hidden', '');
+  document.querySelector('[data-install-android]')?.setAttribute('hidden', '');
+});
 
 const TYPE_LABELS = { visit: 'Project visit', people_served: 'People served', business_metrics: 'Business results', story: 'Story' };
 
@@ -68,6 +92,57 @@ function guardSignOut() {
   });
 }
 
+// Signed out: swap "Sign out" for "Sign in" and say that recording still works.
+function showSignedOutUi() {
+  const form = $('form[action="/logout"]');
+  if (form) {
+    form.outerHTML = `<a href="${SIGN_IN_URL}" class="link-button link-button--light" data-sign-in>Sign in</a>`;
+  }
+  const hello = $('[data-hello]');
+  if (hello) hello.textContent = 'Hi there';
+  $('#main')?.insertAdjacentHTML('afterbegin', `<p class="sync-message is-warn" role="status" data-signed-out-note>
+    You're signed out. Keep recording: everything is saved on this phone.
+    <a href="${SIGN_IN_URL}" data-sign-in>Sign in</a> with Wi-Fi or data to send it.</p>`);
+  $$('[data-sign-in]').forEach((a) => a.addEventListener('click', (e) => {
+    if (navigator.onLine) return;
+    e.preventDefault();
+    window.alert('Signing in needs Wi-Fi or mobile data. Your entries stay on this phone until then.');
+  }));
+}
+
+// Signed in with entries recorded while signed out: let the person send or delete them.
+async function showHeldChoice() {
+  if (sessionStorage.getItem('srca-held-later')) return;
+  const held = (await listEntries()).filter((e) => e.sync === 'waiting' && e.recorded_signed_out && !e.sending);
+  if (!held.length) return;
+  const n = held.length;
+  const what = n === 1 ? '1 entry was' : `${n} entries were`;
+  const who = auth.name ? ` as ${escapeHtml(auth.name.split(' ')[0])}` : '';
+  $('#main')?.insertAdjacentHTML('afterbegin', `<div class="sync-message is-warn" role="region" aria-label="Entries recorded while signed out" data-held>
+    <p>${what} recorded on this phone while signed out. Send ${n === 1 ? 'it' : 'them'}${who}?</p>
+    <button type="button" class="btn btn--primary btn--block" data-held-send>Send ${n === 1 ? 'it' : `all ${n}`}</button>
+    <button type="button" class="btn btn--outline btn--block" data-held-delete>Delete ${n === 1 ? 'it' : 'them'}</button>
+    <button type="button" class="link-button" data-held-later>Decide later</button>
+  </div>`);
+  const box = $('[data-held]');
+  const close = () => { box.hidden = true; };
+  $('[data-held-send]', box).addEventListener('click', async () => {
+    await Promise.all(held.map((e) => updateEntry(e.client_uuid, { recorded_signed_out: false })));
+    close();
+    syncNow();
+  });
+  $('[data-held-delete]', box).addEventListener('click', async () => {
+    if (!window.confirm(`Delete ${n === 1 ? 'this entry' : `these ${n} entries`} and ${n === 1 ? 'its' : 'their'} photos from this phone? This can't be undone.`)) return;
+    for (const e of held) await deleteEntry(e.client_uuid).catch(() => {});
+    sessionStorage.setItem('srca-field-flash', n === 1 ? 'Entry deleted' : `${n} entries deleted`);
+    window.location.reload();
+  });
+  $('[data-held-later]', box).addEventListener('click', () => {
+    sessionStorage.setItem('srca-held-later', '1'); // asks again the next time the app is opened
+    close();
+  });
+}
+
 // The project/business lists: fresh from the server when online, otherwise the saved copy.
 async function loadLookups() {
   try {
@@ -95,6 +170,7 @@ function entryStatus(entry, photos) {
   if (entry.sync === 'sent' && !photosLeft) return { cls: '', text: 'Sent' };
   if (entry.sync === 'sent') return { cls: 'status-pill--warning', text: `Sending ${photosLeft} photo${photosLeft === 1 ? '' : 's'}` };
   if (entry.sending) return { cls: 'status-pill--warning', text: 'Checking with server' };
+  if (entry.recorded_signed_out) return { cls: 'status-pill--warning', text: 'Recorded signed out · Edit' };
   return { cls: 'status-pill--warning', text: 'Waiting · Edit' };
 }
 
@@ -141,14 +217,25 @@ async function initHome() {
 
   // Offer an install button when Chrome says the app can be installed. Safari has no install
   // prompt, so on an iPhone/iPad (not yet installed) explain Share → Add to Home Screen instead.
-  let deferred;
+  // If Chrome has not offered the prompt (already dismissed, or still checking), Android users get
+  // the manual steps: Chrome menu, then Install app / Add to Home screen.
   const btn = $('[data-install]');
-  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; btn.hidden = false; });
-  btn.addEventListener('click', async () => { btn.hidden = true; deferred?.prompt(); deferred = null; });
+  if (installPrompt) btn.hidden = false;
+  btn.addEventListener('click', async () => {
+    if (!installPrompt) return;
+    btn.hidden = true;
+    const prompt = installPrompt;
+    installPrompt = null;
+    prompt.prompt();
+    await prompt.userChoice.catch(() => null);
+  });
   const iOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(navigator.userAgent);
   const installed = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
   const hint = $('[data-install-ios]');
   if (hint && iOS && !installed) hint.hidden = false;
+  const androidHint = $('[data-install-android]');
+  if (androidHint && android && !installed && !installPrompt) androidHint.hidden = false;
 }
 
 // ---------- New entry / edit entry ----------
@@ -409,6 +496,8 @@ async function initNewEntry() {
       story_body: t === 'story' ? form.story_body.value.trim() : null,
       story_consent: t === 'story' ? readConsentFrom(storyConsent) : null,
       label: form[metrics ? 'business_id' : 'project_id'].selectedOptions[0]?.textContent || null,
+      // Signed out now (or when first recorded): held until the person signs in and chooses to send it.
+      recorded_signed_out: Boolean(editing?.recorded_signed_out) || !auth.signedIn,
     };
     const photoRows = photos.map((p) => {
       const { shows_people: sp, consent } = photoConsent(p);
@@ -448,7 +537,7 @@ async function initQueue() {
   await loadLookups();
   const msgEl = $('[data-sync-message]');
   const btn = $('[data-sync-now]');
-  const MESSAGE_CLASS = { done: 'is-ok', offline: 'is-warn', 'not-ready': 'is-warn', error: 'is-alert' };
+  const MESSAGE_CLASS = { done: 'is-ok', offline: 'is-warn', 'signed-out': 'is-warn', 'not-ready': 'is-warn', error: 'is-alert' };
 
   function showMessage({ state, message, at }) {
     msgEl.className = `sync-message ${MESSAGE_CLASS[state] || ''}`;
@@ -477,6 +566,12 @@ async function main() {
   window.addEventListener('online', showConnection);
   window.addEventListener('offline', showConnection);
   guardSignOut();
+  auth = await checkSession();
+  if (!auth.signedIn) showSignedOutUi();
+  else {
+    const hello = $('[data-hello]');
+    if (hello && auth.name) hello.textContent = `Hi, ${auth.name.split(' ')[0]}`;
+  }
 
   const flash = sessionStorage.getItem('srca-field-flash');
   if (flash) {
@@ -490,6 +585,7 @@ async function main() {
   if (page === 'home') { loadLookups(); await initHome(); }
   if (page === 'new') await initNewEntry();
   if (page === 'queue') await initQueue();
+  if (auth.signedIn && (page === 'home' || page === 'queue')) await showHeldChoice();
   startAutoSync();
 }
 
