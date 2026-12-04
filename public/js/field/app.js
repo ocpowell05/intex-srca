@@ -73,12 +73,33 @@ function todayLocal() {
 
 // ---------- Shared: connection pill, sign-out guard, lookups ----------
 
+// Online = the phone has a network AND the server answers. Phones report "online" on Wi-Fi with
+// no internet (or a weak signal), so the app also checks it can reach the server.
+let serverReachable = navigator.onLine;
+const isOnline = () => navigator.onLine && serverReachable;
+
 function showConnection() {
+  const online = isOnline();
   const pill = $('[data-connection-status]');
-  if (!pill) return;
-  const online = navigator.onLine;
-  pill.innerHTML = `<span class="dot"></span>${online ? 'Online' : 'Offline'}`;
-  pill.classList.toggle('is-offline', !online);
+  if (pill) {
+    pill.innerHTML = `<span class="dot"></span>${online ? 'Online' : 'Offline'}`;
+    pill.classList.toggle('is-offline', !online);
+  }
+  window.dispatchEvent(new CustomEvent('srca:connection', { detail: { online } }));
+}
+
+async function checkConnection() {
+  if (!navigator.onLine) serverReachable = false;
+  else {
+    try {
+      // The service worker never answers this address, so a reply means the server is reachable.
+      await fetch('/field/session.json', { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(6000) });
+      serverReachable = true;
+    } catch {
+      serverReachable = false;
+    }
+  }
+  showConnection();
 }
 
 function guardSignOut() {
@@ -213,14 +234,18 @@ async function initHome() {
   const cardEl = $('[data-sync-card]');
   async function render() {
     const p = await pendingSummary();
-    cardEl.classList.toggle('is-clear', !p.entries);
+    const online = isOnline();
+    // Green only when online and nothing is waiting; offline is always yellow and says so.
+    cardEl.classList.toggle('is-clear', !p.entries && online);
     cardEl.classList.toggle('is-alert', p.conflicts > 0);
-    summaryEl.textContent = p.conflicts
+    const status = p.conflicts
       ? `${p.conflicts} ${p.conflicts === 1 ? 'entry needs' : 'entries need'} review`
       : p.entries ? `${p.entries} waiting to sync` : 'Everything is sent';
+    summaryEl.textContent = online ? status : `Offline · ${status}`;
     await renderEntryList($('[data-recent]'), $('[data-empty]'), { limit: 5 });
   }
   window.addEventListener('srca:sync', render);
+  window.addEventListener('srca:connection', render);
   await render();
 
   // Offer an install button when Chrome says the app can be installed. Safari has no install
@@ -571,8 +596,11 @@ async function main() {
   // Installs the app on the phone for offline use (public/service-worker.js, scope /field).
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/service-worker.js', { scope: '/field' }).catch(() => {});
   showConnection();
-  window.addEventListener('online', showConnection);
-  window.addEventListener('offline', showConnection);
+  checkConnection();
+  window.addEventListener('online', checkConnection);
+  window.addEventListener('offline', checkConnection);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkConnection(); });
+  setInterval(() => { if (document.visibilityState === 'visible') checkConnection(); }, 30000);
   guardSignOut();
   auth = await checkSession();
   if (!auth.signedIn) showSignedOutUi();
