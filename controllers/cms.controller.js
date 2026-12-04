@@ -15,7 +15,7 @@
  *   discard                  "Discard changes": back to the live version without publishing (editor+)
  *
  * Built so far: page text (config/contentSections.js) for the Home, About, Get Involved and Transparency
- * pages, and the words around the impact numbers ('results'; the numbers themselves come only from Page 10).
+ * pages; Home includes the words around the impact numbers (the numbers themselves come only from Page 10).
  * Business profiles and stories have their own controllers (cmsBusiness.controller.js, cmsStory.controller.js);
  * the content list links to them and its Recent changes include their saves.
  *
@@ -29,7 +29,6 @@ const versioning = require('../services/versioning.service');
 const sections = require('../config/contentSections');
 const fmt = require('../services/formatters');
 const { renderHome } = require('./home.controller');
-const { getPublishedPage } = versioning;
 const { renderAbout } = require('./about.controller');
 const { renderInvolved } = require('./involved.controller');
 const { renderTransparency } = require('./info.controller');
@@ -53,8 +52,6 @@ const PREVIEW_RENDERERS = {
   about: renderAbout,
   involved: renderInvolved,
   transparency: renderTransparency,
-  // Impact numbers appear on the home page: the published home text with the draft's labels.
-  results: async (req, res, { content, preview }) => renderHome(req, res, { content: await getPublishedPage('home'), results: content, preview }),
 };
 
 const notFound = (res) => res.status(404).render('errors/404', { title: `Page not found | ${SITE}` });

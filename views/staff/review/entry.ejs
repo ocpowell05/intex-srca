@@ -3,10 +3,13 @@
   PAGE: 9 — Review & Conflicts
   PURPOSE: One report: its values, note, photos (with consent status), location and change history.
            Admins approve / reject / reopen; editors and admins edit it, or resolve its sync conflict.
+           Beside each photo, editors record consent for each person in it ("Add a person's consent",
+           views/partials/consentFields.ejs) or mark that it shows no people; full details stay on Page 7.
   DATA / LINKS: controllers/review.controller.js show. Approve → Page 10 (TODO) → Pages 2/3
     entry (+ project_name, business_name, recorded_by_name, reviewed_by_name)   place { label, href }
-    photos   revisions (+ changed_by_name)   conflictId (open conflict, if any)   unconsented (count)
-    fields (services/conflict.service.js FIELDS)   entryTypes, entryStatuses, fmt
+    photos [+ consent_status, consents [{ id, subject_name, … }], consentForm { values, errors, open }]
+    revisions (+ changed_by_name)   conflictId (open conflict, if any)   unconsented (photos not cleared for the site)
+    fields (services/conflict.service.js FIELDS)   entryTypes, entryStatuses, relationships, methods, scopes, statuses, fmt
 %>
 <%
 const icon = (name, cls = 'icon--sm') => include('../../partials/icon', { name, cls });
@@ -30,6 +33,11 @@ const show = (key, v) => {
 const FIGURES = ['people_served', 'employees', 'hours', 'monthly_revenue', 'period_month'];
 const figs = fields.filter((f) => FIGURES.includes(f.key) && entry[f.key] != null);
 const photoUrl = (p) => `/staff/review/${entry.id}/photos/${p.id}`;
+const statusInfo = (v) => statuses.find((s) => s.value === v);
+const pill = (s) => (s.usable ? (s.value === 'no_people' ? 'status-pill--muted' : '') : (s.value === 'withdrawn' ? 'status-pill--danger' : 'status-pill--warning'));
+// consentStatus of one person, by the same rule as the photo (models/consent.model.js).
+const personOk = (c) => !c.withdrawn_at && ['website', 'all'].includes(c.scope)
+  && (!c.subject_is_minor || ['parent', 'guardian'].includes(c.relationship) || (c.guardian_name && c.guardian_consent_at));
 -%>
 <!doctype html>
 <html lang="en">
@@ -117,24 +125,64 @@ const photoUrl = (p) => `/staff/review/${entry.id}/photos/${p.id}`;
                 <h2 id="photos-heading" class="crm-section__title">Photos <span class="crm-section__count"><%= photos.length %></span></h2>
               </div>
               <% if (unconsented) { %>
-                <p class="review-consent"><%- icon('alert-circle', 'icon--xs') %><%= unconsented %> <%= unconsented === 1 ? 'photo shows' : 'photos show' %> people without a consent form on file. <%= unconsented === 1 ? 'It' : 'They' %> can&rsquo;t appear on the public site until consent is recorded; the report&rsquo;s figures can still be approved.</p>
+                <p class="review-consent"><%- icon('alert-circle', 'icon--xs') %><%= unconsented %> <%= unconsented === 1 ? 'photo shows' : 'photos show' %> people without usable consent on file. <%= unconsented === 1 ? 'It' : 'They' %> can&rsquo;t appear on the public site until consent is recorded for everyone in <%= unconsented === 1 ? 'it' : 'them' %><%= can.edit ? ' (below)' : '' %>; the report&rsquo;s figures can still be approved.</p>
               <% } %>
               <% if (!photos.length) { %>
                 <p class="empty">No photos with this report.</p>
               <% } else { %>
-                <ul class="photo-grid" role="list">
-                  <% photos.forEach((p) => { %>
-                    <li>
-                      <figure class="photo-tile">
+                <ul class="review-photos" role="list">
+                  <% photos.forEach((p) => { const st = statusInfo(p.consent_status); %>
+                    <li class="review-photo" id="photo-<%= p.id %>">
+                      <figure class="photo-tile review-photo__image">
                         <a href="<%= photoUrl(p) %>" target="_blank" rel="noopener" data-photo-viewer data-caption="<%= p.caption || '' %>" aria-label="View photo full size<%= p.caption ? `: ${p.caption}` : '' %>">
                           <img src="<%= photoUrl(p) %>" alt="<%= p.alt_text || p.caption || 'Photo from the field' %>" loading="lazy">
                         </a>
                         <figcaption>
                           <% if (p.caption) { %><span><%= p.caption %></span><% } %>
                           <span class="photo-tile__meta"><%= fmt.dateTime(p.taken_at || p.created_at) %></span>
-                          <% if (p.shows_people && !p.consent_id) { %><a href="/admin/consent/photos/<%= p.id %>#consent" class="tag tag--accent tag--link">No consent on file: record it</a><% } %>
                         </figcaption>
                       </figure>
+
+                      <div class="review-photo__consent">
+                        <div class="review-photo__status">
+                          <span class="status-pill <%= pill(st) %>"><%= st.label %></span>
+                          <a href="/admin/consent/photos/<%= p.id %>#consent" class="text-link">Full consent details</a>
+                        </div>
+
+                        <% if (p.consents.length) { %>
+                          <p class="field__label">Consent on file</p>
+                          <ul class="review-photo__people" role="list">
+                            <% p.consents.forEach((c) => { %>
+                              <li><%- icon(personOk(c) ? 'check-circle' : 'alert-circle', 'icon--xs') %><%= c.subject_name %><% if (c.subject_is_minor) { %> <span class="tag tag--accent">Child</span><% } %><% if (c.withdrawn_at) { %> <span class="muted">(withdrawn)</span><% } else if (!personOk(c)) { %> <span class="muted">(needs attention)</span><% } %></li>
+                            <% }) %>
+                          </ul>
+                        <% } else if (p.shows_people) { %>
+                          <p class="muted">No consent recorded yet.</p>
+                        <% } %>
+
+                        <% if (can.edit) { %>
+                          <form method="post" action="<%= photoUrl(p) %>/people" class="review-photo__people-form">
+                            <fieldset class="fieldset">
+                              <legend class="field__label">Does the photo show people?</legend>
+                              <div class="choice-group">
+                                <label class="choice"><input type="radio" name="shows_people" value="yes"<% if (p.shows_people) { %> checked<% } %>><span>Yes, people are shown</span></label>
+                                <label class="choice"><input type="radio" name="shows_people" value="no"<% if (!p.shows_people) { %> checked<% } %>><span>No people</span></label>
+                              </div>
+                            </fieldset>
+                            <button type="submit" class="btn btn--outline btn--sm">Save</button>
+                          </form>
+
+                          <% if (p.shows_people) { %>
+                            <details class="consent-form-wrap"<% if (p.consentForm.open) { %> open<% } %>>
+                              <summary class="btn btn--<%= p.consents.length ? 'outline' : 'primary' %> btn--sm"><%- icon('plus', 'icon--xs') %><%= p.consents.length ? 'Add another person' : 'Record consent' %></summary>
+                              <form method="post" action="<%= photoUrl(p) %>/consent" enctype="multipart/form-data" class="form-stack consent-form" novalidate>
+                                <%- include('../../partials/consentFields', { prefix: `p${p.id}`, values: p.consentForm.values, errors: p.consentForm.errors, consent: null, relationships, methods, scopes }) %>
+                                <div><button type="submit" class="btn btn--primary btn--sm">Save consent</button></div>
+                              </form>
+                            </details>
+                          <% } %>
+                        <% } %>
+                      </div>
                     </li>
                   <% }) %>
                 </ul>

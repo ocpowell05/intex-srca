@@ -12,7 +12,8 @@
     baseVersionId, current, published, hasDraft
     problems   why the latest draft can't be published yet ([] = it can)
     consents   [{ id, subject_name, subject_is_minor, given_by_name, given_at, withdrawn_at, statusInfo }]
-    photos     [{ id, src (staff-only image), caption, alt_text, story_id, story_title, statusInfo }]
+    photos     [{ id, src (staff-only image), caption, alt_text, altInput (typed or saved), story_id, story_title, statusInfo }]
+    altMax     longest alt text allowed; each photo has an input alt_text_<id>, saved onto the photo itself
     projects [{ value, label }], pillars, labels, max, maxPhotos, fmt
   Photos and consents are recorded on the Photos & consent page (/admin/consent); this form only chooses them.
 %>
@@ -134,7 +135,7 @@ const chosen = new Set(values.photo_ids);
 
             <fieldset class="fieldset" id="photo_ids">
               <legend class="field__label cms-section__title">Photos</legend>
-              <p class="field__hint">Up to <%= maxPhotos %>. The first one (oldest) leads the story. Only photos whose consent covers the website can be published; each needs alt text. Upload and caption photos on the Photos &amp; consent page.</p>
+              <p class="field__hint">Up to <%= maxPhotos %>. The first one (oldest) leads the story. Only photos whose consent covers the website can be published. Each needs a short description for people who can&rsquo;t see it (alt text): type it under the photo. Upload and caption photos on the Photos &amp; consent page.</p>
               <% if (errors.photo_ids) { %><p class="field__error"><%- icon('alert-circle', 'icon--xs') %><%= errors.photo_ids %></p><% } %>
               <% if (!photos.length) { %>
                 <p class="cms-note">No photos in the library yet.</p>
@@ -150,8 +151,12 @@ const chosen = new Set(values.photo_ids);
                         </span>
                         <span class="status-pill <%= pill(p.statusInfo) %>"><%= p.statusInfo.label %></span>
                         <% if (usedElsewhere) { %><span class="photo-tile__meta">In “<%= p.story_title %>”</span><% } %>
-                        <% if (!p.alt_text) { %><span class="photo-tile__meta">No alt text yet</span><% } %>
                       </label>
+                      <div class="field cms-photo-pick__alt">
+                        <label class="field__label" for="alt_text_<%= p.id %>">Description (alt text)</label>
+                        <textarea class="input" id="alt_text_<%= p.id %>" name="alt_text_<%= p.id %>" rows="2" maxlength="<%= altMax %>" placeholder="e.g. Two girls reading at a classroom desk"><%= p.altInput %></textarea>
+                        <% if (!p.alt_text) { %><span class="photo-tile__meta">No alt text yet</span><% } %>
+                      </div>
                     </li>
                   <% }) %>
                 </ul>

@@ -455,7 +455,9 @@ erDiagram
 
 ```mermaid
 erDiagram
-    consents |o--o{ photos : "covers"
+    consents |o--o{ photo_consents : "one person in"
+    photos |o--o{ photo_consents : "shows"
+    consents |o--o{ photos : "first person (kept in step)"
     consents |o--o{ stories : "covers"
     consents |o--o{ consent_audit : "change log"
     users |o--o{ consents : "records / withdraws"
@@ -494,6 +496,13 @@ erDiagram
         jsonb before
         jsonb after
         text reason
+    }
+    photo_consents {
+        int id PK
+        int photo_id FK
+        int consent_id FK
+        int created_by FK
+        timestamptz created_at
     }
     photos {
         int id PK
@@ -1132,7 +1141,7 @@ Photos from CMS uploads and the field app. Each photo can belong to one field en
 | caption | text | yes | |
 | alt_text | text | yes | accessibility |
 | shows_people | boolean | no | default true. False for logos and buildings, which need no consent |
-| consent_id | int | yes | → consents, SET NULL |
+| consent_id | int | yes | → consents, SET NULL. Kept in step with `photo_consents` (the first person linked, null when none) for code that still reads it; `photo_consents` is the source of truth |
 | field_entry_id | int | yes | → field_entries, SET NULL |
 | story_id | int | yes | → stories, SET NULL |
 | business_id | int | yes | → businesses, SET NULL |
@@ -1144,6 +1153,17 @@ Photos from CMS uploads and the field app. Each photo can belong to one field en
 | upload_status | varchar(20) | no | default `'uploading'`; CHECK `uploading`, `complete`, `failed` |
 | taken_at | timestamptz | yes | |
 | created_at | timestamptz | no | |
+
+#### `photo_consents`
+One row per person in a photo: a photo of several people has one consent per person. A consent can cover several photos of the same person. Added in `20261205000001_photo_consents.js`, which copied in every existing `photos.consent_id`.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | serial PK | | |
+| photo_id | int | no | → photos, CASCADE |
+| consent_id | int | no | → consents, CASCADE. Indexed |
+| created_by | int | yes | → users, SET NULL. Who linked the person to the photo |
+| created_at | timestamptz | no | default now() |
+| | | | **unique** (photo_id, consent_id) |
 
 ### Field data & results (Pages 8 → 9 → 10)
 
@@ -1297,7 +1317,7 @@ Donor updates for a period. The body refers to figures as `{{F1}}` and stories a
 ## Rules enforced in queries, not in the schema
 
 - **Publicly visible content:** `published_at IS NOT NULL`.
-- **Publicly visible photo or story:** published, and either `shows_people = false` (photos only), or it has a consent with `withdrawn_at IS NULL`, `scope` of `website` or `all`, and (`subject_is_minor = false` OR `relationship` is `parent`/`guardian` OR both `guardian_name` and `guardian_consent_at` set). Built as `whereUsableOnWebsite()` (query filter) and `statusOf()` (staff pages) in `models/consent.model.js`; use the filter on Pages 2 and 3.
+- **Publicly visible photo or story:** published, and either `shows_people = false` (photos only), or it has a usable consent: `withdrawn_at IS NULL`, `scope` of `website` or `all`, and (`subject_is_minor = false` OR `relationship` is `parent`/`guardian` OR both `guardian_name` and `guardian_consent_at` set). A photo needs at least one consent in `photo_consents` and **every** one of them must be usable (one per person shown); a story has the single `stories.consent_id`. Built as `whereUsableOnWebsite()` (query filter) and `statusOf()` (staff pages) in `models/consent.model.js`; use the filter on Pages 2 and 3.
 - **Publishing (Page 6):** blocked if any attached photo or story fails the consent rule above.
 - **Approving a field entry (Page 9):** blocked if any of its photos with `shows_people` lack valid consent. Approval triggers a recalculation.
 - **Results:** only `field_entries.status = 'approved'`. `as_of_date` = latest `recorded_at` among the contributing entries.

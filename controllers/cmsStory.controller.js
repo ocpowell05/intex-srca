@@ -4,7 +4,9 @@
  * FUNCTIONS (all editor+, enforced in routes/cms.routes.js):
  *   showList               every story with whether it's shown, its consent status and unpublished changes
  *   showNew, createStory   add a story: creates its live row HIDDEN plus draft version 1
- *   showEdit, saveDraft    the fixed fields, the consent and up to 6 photos; every save is a new version
+ *   showEdit, saveDraft    the fixed fields, the consent and up to 6 photos; every save is a new version.
+ *                          Each photo's alt text can be typed here too (alt_text_<photoId>); it is saved
+ *                          straight onto the photo (not versioned), so it also shows on Photos & consent
  *   preview                the real story page with a version (photos through the staff-only image route)
  *   publish                copies the latest version into the live story and links its photos, but only
  *                          when its consent and photos may be on the website (publishProblems)
@@ -19,7 +21,7 @@
  *
  * Fields and the version → live row mapping: config/storyProfile.js. Workflow rules: services/versioning.service.js.
  *
- * MODELS: story, consent, project, content     SERVICES: versioning
+ * MODELS: story, consent, project, content, photo (setAltTexts)     SERVICES: versioning
  * VIEWS: views/admin/cms/stories.ejs, story-form.ejs, versions.ejs; previews render views/public/home/story.ejs
  *        through controllers/home.controller.js renderStory
  * PUBLISHES TO: Page 2 (home "Stories" section and /stories/:slug)
@@ -30,6 +32,7 @@ const Story = require('../models/story.model');
 const Consent = require('../models/consent.model');
 const Project = require('../models/project.model');
 const Content = require('../models/content.model');
+const Photo = require('../models/photo.model');
 const versioning = require('../services/versioning.service');
 const story = require('../config/storyProfile');
 const { PILLARS, PHOTO_CONSENT_STATUSES } = require('../config/constants');
@@ -46,6 +49,22 @@ const staffPhotoUrl = (id) => `/admin/consent/photos/${id}/file`;
 const notFound = (res) => res.status(404).render('errors/404', { title: `Page not found | ${SITE}` });
 const positiveInt = (value) => (/^\d{1,9}$/.test(String(value)) && Number(value) > 0 ? Number(value) : null);
 const statusInfo = (value) => PHOTO_CONSENT_STATUSES.find((s) => s.value === value);
+const ALT_MAX = 300; // same limit as the Photos & consent page
+
+// Alt text typed for library photos: inputs alt_text_<photoId>. Only photos in the library count; a photo
+// whose input wasn't sent is left alone. Returns { altTexts: { id: text|null }, error }.
+function readAltTexts(body, photos) {
+  const altTexts = {};
+  let error = null;
+  for (const p of photos) {
+    const raw = body[`alt_text_${p.id}`];
+    if (typeof raw !== 'string') continue;
+    const text = raw.replace(/\s+/g, ' ').trim();
+    if ([...text].length > ALT_MAX) error = `Keep each photo description to ${ALT_MAX} characters or fewer.`;
+    altTexts[p.id] = text || null;
+  }
+  return { altTexts, error };
+}
 
 async function loadStory(req, res) {
   const id = positiveInt(req.params.id);
@@ -102,7 +121,7 @@ async function publishProblems(body, storyId, trx = db) {
       if (!p) problems.push(`${name} has been deleted. Untick it and save again.`);
       else if (p.story_id && p.story_id !== storyId) problems.push(`${name} is already used in “${p.story_title}”. A photo can be in one story only.`);
       else if (!statusInfo(p.consent_status).usable) problems.push(`${name}: ${statusInfo(p.consent_status).label.toLowerCase()}. Fix it on the Photos & consent page or untick it.`);
-      else if (!p.alt_text) problems.push(`${name} has no alt text (a description for people who can’t see it). Add it on the Photos & consent page.`);
+      else if (!p.alt_text) problems.push(`${name} has no alt text (a description for people who can’t see it). Type it under the photo below and save.`);
     }
   }
   return problems;
@@ -132,7 +151,8 @@ async function showList(req, res) {
 }
 
 // Shared by new/edit and their 422 / 409 re-renders.
-async function renderForm(res, { row = null, item = null, values, errors = {}, conflict = null, status = 200, baseVersionId = item?.current_version_id ?? null }) {
+// altTexts: alt text as typed (a 422 re-render keeps it), else each photo's saved alt text.
+async function renderForm(res, { row = null, item = null, values, errors = {}, conflict = null, status = 200, baseVersionId = item?.current_version_id ?? null, altTexts = {} }) {
   const [current, published, consents, photos, projects] = await Promise.all([
     item ? Content.getVersion(item.id, item.current_version_id) : null,
     item?.published_version_id ? Content.getVersion(item.id, item.published_version_id) : null,
@@ -162,7 +182,11 @@ async function renderForm(res, { row = null, item = null, values, errors = {}, c
     // What would stop the latest version being published (shown above the form while it's a draft).
     problems: current && item.current_version_id !== item.published_version_id ? await publishProblems(current.body, row.id) : [],
     consents: consentChoices,
-    photos: photos.map((p) => ({ ...p, statusInfo: statusInfo(p.consent_status), src: staffPhotoUrl(p.id) })),
+    photos: photos.map((p) => ({
+      ...p, statusInfo: statusInfo(p.consent_status), src: staffPhotoUrl(p.id),
+      altInput: Object.hasOwn(altTexts, p.id) ? (altTexts[p.id] || '') : (p.alt_text || ''),
+    })),
+    altMax: ALT_MAX,
     projects: projects.map((p) => ({ value: String(p.id), label: p.name })),
     labels: story.LABELS,
     max: story.MAX,
@@ -189,7 +213,9 @@ async function showNew(req, res) {
 async function createStory(req, res) {
   const { values, errors } = story.readForm(req.body);
   await checkIds(values, errors);
-  if (Object.keys(errors).length) return renderForm(res, { values, errors, status: 422 });
+  const { altTexts, error: altError } = readAltTexts(req.body, await Story.listPhotoChoices());
+  if (altError) errors.photo_ids = altError;
+  if (Object.keys(errors).length) return renderForm(res, { values, errors, status: 422, altTexts });
 
   const row = await db.transaction(async (trx) => {
     const created = await Story.create({
@@ -197,6 +223,7 @@ async function createStory(req, res) {
       published_at: null,
       slug: await uniqueSlug(values.title, trx),
     }, trx);
+    await Photo.setAltTexts(altTexts, trx);
     await versioning.createRecordItem(trx, { entityType: 'story', entityId: created.id, body: values, userId: req.session.user.id });
     return created;
   });
@@ -220,9 +247,13 @@ async function saveDraft(req, res) {
   const item = await ensureItem(row);
   const { values, errors } = story.readForm(req.body);
   await checkIds(values, errors);
+  const { altTexts, error: altError } = readAltTexts(req.body, await Story.listPhotoChoices());
+  if (altError) errors.photo_ids = altError;
   if (Object.keys(errors).length) {
-    return renderForm(res, { row, item, values, errors, status: 422, baseVersionId: positiveInt(req.body.base_version_id) ?? item.current_version_id });
+    return renderForm(res, { row, item, values, errors, status: 422, altTexts, baseVersionId: positiveInt(req.body.base_version_id) ?? item.current_version_id });
   }
+  // Alt text belongs to the photos, not the version, so it's saved even if the story text conflicts.
+  const altChanged = await Photo.setAltTexts(altTexts);
 
   const result = await versioning.saveDraft({
     itemId: item.id, normalize: story.normalize, body: values, baseVersionId: positiveInt(req.body.base_version_id), userId: req.session.user.id,
@@ -231,9 +262,12 @@ async function saveDraft(req, res) {
     const fresh = await Content.findByEntity('story', row.id);
     return renderForm(res, { row, item: fresh, values, conflict: result.current, status: 409 });
   }
-  req.flash('success', result.status === 'unchanged'
-    ? 'Nothing changed, so no new version was saved.'
-    : `Saved as draft version ${result.version.version_number}. The public site hasn’t changed. Preview it, then publish when it’s ready.`);
+  const altNote = altChanged ? ` Photo descriptions saved for ${altChanged} photo${altChanged === 1 ? '' : 's'}.` : '';
+  if (result.status === 'unchanged') {
+    req.flash('success', altChanged ? `Photo descriptions saved for ${altChanged} photo${altChanged === 1 ? '' : 's'}. The story text didn’t change, so no new version was saved.` : 'Nothing changed, so no new version was saved.');
+  } else {
+    req.flash('success', `Saved as draft version ${result.version.version_number}. The public site hasn’t changed. Preview it, then publish when it’s ready.${altNote}`);
+  }
   res.redirect(303, editUrl(row.id));
 }
 

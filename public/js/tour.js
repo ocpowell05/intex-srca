@@ -24,10 +24,10 @@
     board: [
       { target: '[data-tour="nav"]', title: 'The staff menu',
         text: 'Every part of the workspace is here. Most day-to-day work happens in Inquiries & contacts, the CRM. A yellow number counts contacts waiting on a reply.' },
+      { target: '[data-tour="stale"]', title: 'Needs a response',
+        text: 'Turns yellow when an inquiry has gone 5 business days without a reply. Select it to see only those contacts, and again to see everyone. Start each day here.' },
       { target: '[data-tour="kpis"]', title: 'At a glance',
         text: 'Open conversations, new inquiries, and how many partners and donors you have.' },
-      { target: '[data-tour="stale"]', title: 'Needs a response',
-        text: 'Contacts whose inquiry has gone 5 business days without a reply. Select it to see only those. Start each day here.' },
       { target: '[data-tour="filters"]', title: 'Find someone',
         text: 'Search names, emails and messages, or narrow by type, pillar or owner. Choose “Mine” under owners to see the contacts assigned to you.' },
       { target: '[data-tour="board"]', title: 'The board',

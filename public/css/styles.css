@@ -955,6 +955,25 @@ a.crm-kpi:hover { border-color: var(--primary); }
 .crm-kpi[aria-current="true"] { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(10, 98, 168, 0.18); }
 .crm-kpi--warning { background: var(--warning-bg); border-color: #f1d9a6; color: var(--warning); }
 .crm-kpi--warning .crm-kpi__value { color: var(--warning); }
+/* "Needs a response": a real button above the counts, sun-yellow while anyone is waiting for a reply. */
+.crm-attention { margin-bottom: 0.75rem; }
+.app .btn.crm-needs {
+  padding: 0.75rem 1.25rem; font-size: 1.0625rem; font-weight: 700;
+  background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+}
+.app .btn.crm-needs:hover { border-color: var(--primary); color: var(--ink); }
+.app .btn.crm-needs--on {
+  background: var(--accent); color: var(--on-accent); border-color: #d9980b;
+  box-shadow: 0 2px 0 #d9980b, 0 4px 12px rgba(245, 179, 28, 0.35);
+}
+.app .btn.crm-needs--on:hover { filter: brightness(1.05); color: var(--on-accent); border-color: #d9980b; }
+.app .btn.crm-needs[aria-current="true"] { box-shadow: 0 0 0 3px var(--primary); }
+.crm-needs__count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 1.875rem; height: 1.875rem; padding: 0 0.5rem;
+  border-radius: 999px; background: var(--band); color: var(--ink); font-size: 1rem;
+}
+.crm-needs--on .crm-needs__count { background: var(--on-accent); color: var(--accent); }
+.crm-needs__clear { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: 0.25rem; padding-left: 0.75rem; border-left: 1px solid currentColor; font-size: 0.875rem; font-weight: 600; }
 
 /* One bar: search + filters on the left, count + layout switch on the right */
 .crm-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; margin: 1.25rem 0 1rem; }
@@ -1232,6 +1251,11 @@ kbd {
 .updates-new { max-width: 44rem; }
 .updates-new__form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; margin-top: 0.75rem; }
 .updates-new__form .field { min-width: 10rem; }
+.updates-sources { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.updates-sources__title { font-size: 1rem; margin: 0 0 0.25rem; }
+.updates-sources__sub { font-size: 0.875rem; margin: 1rem 0 0.375rem; color: var(--muted); }
+.updates-sources__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.375rem; }
+.updates-sources__list li { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; font-size: 0.9375rem; }
 .updates-warnings { margin: 0.25rem 0 0; padding-left: 1.25rem; }
 .updates-layout { display: grid; gap: 1.5rem; align-items: start; }
 .updates-preview { padding: 2rem; font-size: 1.0625rem; line-height: 1.7; max-width: 44rem; }
@@ -1437,6 +1461,28 @@ kbd {
 .consent-missing { color: var(--danger); font-weight: 600; }
 .consent-notes { white-space: pre-line; }
 .consent-form-wrap { margin-top: 1.25rem; }
+.consent-people { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 1rem; }
+.consent-person { padding: 1rem 1.125rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.consent-person__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.consent-person__name { font-size: 1rem; margin: 0; }
+.consent-person .consent-facts { margin-top: 0.75rem; }
+.consent-person__others { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.consent-person__others img { display: block; width: 3.5rem; height: 3.5rem; object-fit: cover; border-radius: var(--radius-sm); }
+.consent-person__actions { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; margin-top: 0.75rem; }
+.consent-person__actions .consent-form-wrap { margin-top: 0; width: 100%; }
+.consent-add > summary { display: inline-flex; align-items: center; gap: 0.375rem; }
+.review-photos { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.25rem; }
+.review-photo { display: grid; gap: 1rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
+.review-photo:first-child { padding-top: 0; border-top: 0; }
+@media (min-width: 48rem) { .review-photo { grid-template-columns: minmax(10rem, 16rem) 1fr; align-items: start; } }
+.review-photo__consent { display: flex; flex-direction: column; align-items: flex-start; gap: 0.625rem; min-width: 0; }
+.review-photo__consent .consent-form-wrap { margin-top: 0; width: 100%; }
+.review-photo__consent .consent-form-wrap > summary { display: inline-flex; align-items: center; gap: 0.375rem; }
+.review-photo__status { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.review-photo__people { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; font-size: 0.9375rem; }
+.review-photo__people li { display: flex; align-items: center; gap: 0.375rem; flex-wrap: wrap; }
+.review-photo__people-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 1rem; }
+.review-photo__people-form .fieldset { margin: 0; }
 .consent-form-wrap > summary { list-style: none; }
 .consent-form-wrap > summary::-webkit-details-marker { display: none; }
 .consent-form { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
@@ -1490,6 +1536,9 @@ kbd {
 .cms-photo-pick__label { display: flex; flex-direction: column; align-items: flex-start; gap: 0.375rem; cursor: pointer; font-size: 0.8125rem; }
 .cms-photo-pick__label.is-disabled { cursor: not-allowed; opacity: 0.6; }
 .cms-photo-pick__label .checkbox { font-size: 0.8125rem; gap: 0.5rem; }
+.cms-photo-pick__alt { margin-top: 0.5rem; gap: 0.25rem; }
+.cms-photo-pick__alt .field__label { font-size: 0.75rem; }
+.cms-photo-pick__alt .input { font-size: 0.8125rem; padding: 0.375rem 0.5rem; min-height: 0; }
 .cms-recent__title { font-size: 1.25rem; margin-bottom: 0.25rem; }
 .cms-change-note { margin: 0 0 0.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--primary); }
 .cms-change-note--muted { color: var(--muted); font-weight: 500; }

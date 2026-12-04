@@ -33,6 +33,7 @@ exports.seed = async function seed(knex) {
       notes: 'Parents signed the school media form; copies kept at the school office.', recorded_by: admin && admin.id,
     }).returning('*');
     await knex('photos').where({ id: students.id }).update({ consent_id: c.id });
+    await knex('photo_consents').insert({ photo_id: students.id, consent_id: c.id, created_by: admin && admin.id });
     await knex('consent_audit').insert({ consent_id: c.id, item_type: 'photo', item_id: students.id, action: 'created', changed_by: admin && admin.id });
     made.push(c.id);
   }
@@ -45,6 +46,7 @@ exports.seed = async function seed(knex) {
       notes: 'Parents were away at the garden. Ask them to agree at the next visit.',
     }).returning('*');
     await knex('photos').where({ id: tank.id }).update({ consent_id: c.id });
+    await knex('photo_consents').insert({ photo_id: tank.id, consent_id: c.id, created_by: admin && admin.id });
     await knex('consent_audit').insert({ consent_id: c.id, item_type: 'photo', item_id: tank.id, action: 'created', changed_by: admin && admin.id });
     made.push(c.id);
   }

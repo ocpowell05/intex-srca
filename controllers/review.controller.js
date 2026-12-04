@@ -5,6 +5,10 @@
  *   queue                           tabs: Waiting for review | Conflicts | Approved | Rejected; filter by project
  *   show                            one report: values, photos (consent status), location, history
  *   photo                           a report's image file (staff only)
+ *   addPhotoConsent (editor+)       record the consent of a person in one of the report's photos, right here
+ *                                   (same form and rules as Page 7: services/consentForm.service.js); a photo
+ *                                   with several people gets one consent per person
+ *   setShowsPeople (editor+)        mark a photo as showing people or not (no people = no consent needed)
  *   showEdit, saveEdit (editor+)    correct a report; the old values go to field_entry_revisions first.
  *                                   Saving moves the report back to waiting for review. If someone else
  *                                   saved in the meantime the save is refused (version check).
@@ -15,16 +19,19 @@
  *
  *   - Only approved entries feed public results, pillar pages, and the impact map
  *   - TODO (Page 10): resultsCalculator.service recalculates headline results after a decision
- *   - Photos of people without a consent form are flagged here; they can't be shown publicly until
- *     consent is on file (Page 7), but the report's figures can still be approved.
+ *   - Photos of people without usable consent are flagged here; they can't be shown publicly until
+ *     consent is on file for everyone in them, but the report's figures can still be approved.
  *
- * MODELS: fieldEntry, project
- * SERVICES: conflict, reportReview, photoFile, formatters, formHelpers
+ * MODELS: fieldEntry, project, consent
+ * SERVICES: conflict, reportReview, photoFile, formatters, formHelpers, consentForm
  * VIEWS: views/staff/review/queue.ejs, entry.ejs, edit.ejs, conflict-compare.ejs
  */
 
 const db = require('../config/db');
 const FieldEntry = require('../models/fieldEntry.model');
+const Consent = require('../models/consent.model');
+const consentForm = require('../services/consentForm.service');
+const { discardFiles, removeStored } = require('../middleware/upload');
 const Conflict = require('../services/conflict.service');
 const Review = require('../services/reportReview.service');
 const Results = require('../services/resultsCalculator.service');
@@ -33,7 +40,9 @@ const fmt = require('../services/formatters');
 const {
   readValues, hasErrors, toDateTimeInput, parseDateTimeInput,
 } = require('../services/formHelpers');
-const { FIELD_ENTRY_TYPES, FIELD_ENTRY_STATUSES } = require('../config/constants');
+const {
+  FIELD_ENTRY_TYPES, FIELD_ENTRY_STATUSES, CONSENT_RELATIONSHIPS, CONSENT_METHODS, CONSENT_SCOPES, PHOTO_CONSENT_STATUSES,
+} = require('../config/constants');
 
 const TITLE = (page) => `${page} | Solomon Rise & Care Association`;
 const BASE = '/staff/review';
@@ -46,7 +55,11 @@ const TABS = [
   { key: 'approved', status: 'approved', label: 'Approved' },
   { key: 'rejected', status: 'rejected', label: 'Rejected' },
 ];
-const OPTIONS = { entryTypes: FIELD_ENTRY_TYPES, entryStatuses: FIELD_ENTRY_STATUSES, fmt };
+const OPTIONS = {
+  entryTypes: FIELD_ENTRY_TYPES, entryStatuses: FIELD_ENTRY_STATUSES, fmt,
+  relationships: CONSENT_RELATIONSHIPS, methods: CONSENT_METHODS, scopes: CONSENT_SCOPES, statuses: PHOTO_CONSENT_STATUSES,
+};
+const usableStatus = (value) => PHOTO_CONSENT_STATUSES.find((s) => s.value === value).usable;
 
 // Where a report belongs, for headings and links.
 const placeOf = (e) => (e.project_id
@@ -89,28 +102,99 @@ async function loadEntry(req, res) {
   return entry;
 }
 
-async function show(req, res) {
-  const entry = await loadEntry(req, res);
-  if (!entry) return;
+// consentForm: the "add a person" form that failed to save, { photoId, values, errors }; it opens again
+// with what was typed. Every other photo gets a blank form.
+async function renderShow(res, entry, { consentForm: failed = null, status = 200 } = {}) {
   const [photos, revisions, conflictId] = await Promise.all([
     FieldEntry.getPhotos(entry.id),
     FieldEntry.getRevisions(entry.id),
     entry.status === 'conflict' ? FieldEntry.getOpenConflictId(entry.id) : null,
   ]);
   const place = placeOf(entry);
-  res.render('staff/review/entry', {
+  res.status(status).render('staff/review/entry', {
     title: TITLE(`${fmt.label(FIELD_ENTRY_TYPES, entry.entry_type)}: ${place.label}`),
     activeNav: 'review',
     breadcrumbs: [{ label: 'Review queue', href: BASE }, { label: `Report #${entry.id}` }],
     ...OPTIONS,
     entry,
     place,
-    photos,
+    photos: photos.map((p) => {
+      const open = failed && failed.photoId === p.id;
+      return {
+        ...p,
+        consentForm: {
+          values: open ? failed.values : consentForm.blankConsentValues(),
+          errors: open ? failed.errors : {},
+          open: Boolean(open),
+        },
+      };
+    }),
     revisions,
     conflictId,
     fields: Conflict.FIELDS,
-    unconsented: photos.filter((p) => p.shows_people && !p.consent_id).length,
+    unconsented: photos.filter((p) => !usableStatus(p.consent_status)).length,
   });
+}
+
+async function show(req, res) {
+  const entry = await loadEntry(req, res);
+  if (!entry) return;
+  return renderShow(res, entry);
+}
+
+// One of this report's photos (the id in the URL must belong to the report), or null after a 404.
+async function loadEntryPhoto(req, res) {
+  const entry = await loadEntry(req, res);
+  if (!entry) return {};
+  const photoId = toId(req.params.photoId);
+  const photo = photoId && (await FieldEntry.getPhotos(entry.id)).find((p) => p.id === photoId);
+  if (!photo) {
+    notFound(res, 'Photo');
+    return {};
+  }
+  return { entry, photo };
+}
+
+const photoAnchor = (entry, photo) => `${BASE}/${entry.id}#photo-${photo.id}`;
+
+// POST /staff/review/:id/photos/:photoId/consent   (one person's consent; optional signed form)
+async function addPhotoConsent(req, res) {
+  const files = req.files || [];
+  const { entry, photo: p } = await loadEntryPhoto(req, res);
+  if (!p) return discardFiles(files);
+  const v = consentForm.readConsentValues(req.body);
+  const errors = consentForm.validateConsent(v, req.uploadError);
+  if (hasErrors(errors)) {
+    discardFiles(files);
+    if (files.length || req.uploadDiscarded) errors.form_file = errors.form_file || 'Choose the signed form again (files can’t be kept when the form has a problem).';
+    return renderShow(res, entry, { consentForm: { photoId: p.id, values: v, errors }, status: 422 });
+  }
+  let stored = null;
+  try {
+    const data = consentForm.consentData(v);
+    if (files[0]) data.form_file_path = stored = await consentForm.storeForm(files[0]);
+    await Consent.createForPhoto(p.id, data, req.session.user.id);
+  } catch (err) {
+    discardFiles(files);
+    if (stored) removeStored([stored]);
+    throw err;
+  }
+  req.flash('success', `Consent recorded for ${v.subject_name}. If anyone else is in the photo, add them too.`);
+  res.redirect(303, photoAnchor(entry, p));
+}
+
+// POST /staff/review/:id/photos/:photoId/people   (shows_people yes|no)
+async function setShowsPeople(req, res) {
+  const { entry, photo: p } = await loadEntryPhoto(req, res);
+  if (!p) return;
+  const showsPeople = req.body.shows_people !== 'no';
+  if (showsPeople !== p.shows_people) {
+    await Consent.updatePhotoDetails(p.id, { shows_people: showsPeople }, req.session.user.id);
+  }
+  req.flash('success', showsPeople
+    ? 'Marked as showing people: everyone in it needs consent before it can be public.'
+    : 'Marked as showing no people, so it doesn’t need consent.');
+  res.redirect(303, photoAnchor(entry, p));
 }
 
 async function photo(req, res) {
@@ -320,5 +404,5 @@ async function resolveConflict(req, res) {
 }
 
 module.exports = {
-  queue, show, photo, showEdit, saveEdit, approve, reject, reopen, showConflict, resolveConflict,
+  queue, show, photo, addPhotoConsent, setShowsPeople, showEdit, saveEdit, approve, reject, reopen, showConflict, resolveConflict,
 };

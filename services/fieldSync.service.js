@@ -273,7 +273,8 @@ async function appendPhotoChunk(p, user) {
       }).returning('*');
       if (consent) {
         const c = await insertConsent(trx, consent, user.id, { type: 'photo', id: row.id });
-        await trx('photos').where({ id: row.id }).update({ consent_id: c.id });
+        await trx('photo_consents').insert({ photo_id: row.id, consent_id: c.id, created_by: user.id });
+        await trx('photos').where({ id: row.id }).update({ consent_id: c.id }); // kept in step (consent.model.js)
       }
       await storage.remove(await storage.list(partsFolder(p.uploadId))); // left over from an earlier try
     }

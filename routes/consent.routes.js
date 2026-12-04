@@ -5,19 +5,20 @@
  * ROUTES (any staff role):
  *   GET  /admin/consent                                → photo library with consent status
  *                                                        (?status=missing|guardian_needed|not_for_website|withdrawn|ok|no_people, ?project=id)
- *   GET  /admin/consent/photos/:id                     → photo, details, consent, other photos it covers, change log
+ *   GET  /admin/consent/photos/:id                     → photo, details, each person's consent, other photos they cover, change log
  *   GET  /admin/consent/photos/:id/file                → the image (staff only)
  *   GET  /admin/consent/forms/:consentId               → the signed consent form (staff only)
  *
  * ROUTES (editor + admin):
  *   POST /admin/consent/photos/:id                     → caption, alt text, shows people
- *   POST /admin/consent/photos/:id/consent             → record a new consent (optional signed form: photo or PDF)
- *   POST /admin/consent/photos/:id/consent/:consentId  → update the photo's current consent
- *   POST /admin/consent/photos/:id/link                → use an existing consent for this photo
- *   POST /admin/consent/photos/:id/withdraw            → withdraw → every photo under that consent is hidden publicly
+ *   POST /admin/consent/photos/:id/consent             → add a person: record a new consent (optional signed form: photo or PDF)
+ *   POST /admin/consent/photos/:id/consent/:consentId  → update one person's consent on this photo
+ *   POST /admin/consent/photos/:id/consent/:consentId/remove → take that person off this photo (consent kept)
+ *   POST /admin/consent/photos/:id/link                → also use an existing consent for this photo
+ *   POST /admin/consent/photos/:id/withdraw            → withdraw (body consent_id) → every photo under that consent is hidden publicly
  *
  * ROUTES (admin only):
- *   POST /admin/consent/photos/:id/reinstate
+ *   POST /admin/consent/photos/:id/reinstate           (body consent_id)
  *   POST /admin/consent/photos/:id/delete
  *
  * Stories pick one of these consents in Page 6 (/admin/content/stories); withdrawing it here hides the story too.
@@ -47,6 +48,7 @@ const formUpload = photoUpload('form_file', { maxFiles: 1, allowPdf: true });
 router.post('/photos/:id', CAN_EDIT, consent.savePhotoDetails);
 router.post('/photos/:id/consent', CAN_EDIT, formUpload, consent.saveConsent);
 router.post('/photos/:id/consent/:consentId', CAN_EDIT, formUpload, consent.saveConsent);
+router.post('/photos/:id/consent/:consentId/remove', CAN_EDIT, consent.unlinkConsent);
 router.post('/photos/:id/link', CAN_EDIT, consent.linkConsent);
 router.post('/photos/:id/withdraw', CAN_EDIT, consent.withdraw);
 router.post('/photos/:id/reinstate', ADMIN, consent.reinstate);
