@@ -206,7 +206,10 @@ const figures = (r) => [
                     <a href="https://www.openstreetmap.org/?mlat=<%= Number(project.lat) %>&amp;mlon=<%= Number(project.lng) %>#map=12/<%= Number(project.lat) %>/<%= Number(project.lng) %>" target="_blank" rel="noopener">Open in OpenStreetMap</a>
                   <% } else { %><span class="muted">No map pin yet</span><% } %>
                 </dd></div>
-                <div><dt>Website</dt><dd><%= project.published_at ? `Shown since ${fmt.date(project.published_at)}` : 'Not shown' %></dd></div>
+                <div><dt>Website</dt><dd>
+                  <%= project.published_at ? `Shown since ${fmt.date(project.published_at)}` : 'Not shown' %>
+                  <% if (project.published_at && !hasCoords) { %><br><span class="muted">Not on the Home page map until it has a location.</span><% } %>
+                </dd></div>
                 <div><dt>Created</dt><dd><%= fmt.date(project.created_at) %></dd></div>
                 <div><dt>Last updated</dt><dd><%= fmt.dateTime(project.updated_at) %></dd></div>
               </dl>

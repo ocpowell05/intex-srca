@@ -7,7 +7,8 @@
  *          they arrive through the sync API and show up here. From the project page, office staff
  *          can also add a report themselves (addReport). Review decisions go through
  *          services/reportReview.service.js and models/fieldEntry.model.js. The field app's sync writes through its own models (fieldEntry, photo).
- * USED BY: controllers/projects.controller.js
+ * USED BY: controllers/projects.controller.js; controllers/home.controller.js (listPublicMap, the Home
+ *          page's impact map)
  *
  * PHOTO FILES: photos.file_path is relative to the uploads/ folder (e.g. "field/2026/12/abc.jpg").
  *   Only photos with upload_status 'complete' are shown.
@@ -65,6 +66,21 @@ function getAll(f = {}) {
   }
   // Active first, then the most recent activity.
   return q.orderByRaw("projects.status = 'active' DESC, COALESCE(r.last_report_at, projects.created_at) DESC, projects.id DESC");
+}
+
+/**
+ * Projects for the public impact map on the Home page (Page 2): only those an admin chose to show on
+ * the website (published_at set) that have a map location. Active projects first, then completed ones,
+ * newest first within each.
+ * @returns {Promise<object[]>} { id, name, pillar_key, province, summary, status, lat, lng }
+ */
+function listPublicMap(trx = db) {
+  return trx(TABLE)
+    .select('id', 'name', 'pillar_key', 'province', 'summary', 'status', 'lat', 'lng')
+    .whereNotNull('published_at')
+    .whereNotNull('lat')
+    .whereNotNull('lng')
+    .orderByRaw("status = 'active' DESC, COALESCE(start_date, published_at::date) DESC, id DESC");
 }
 
 function getById(id, trx = db) {
@@ -159,6 +175,6 @@ function getReport(projectId, entryId) {
 }
 
 module.exports = {
-  getAll, getById, slugExists, create, update, remove, countReports, getReports, getPhotos, getPhoto,
+  getAll, listPublicMap, getById, slugExists, create, update, remove, countReports, getReports, getPhotos, getPhoto,
   addReport, getReport,
 };
