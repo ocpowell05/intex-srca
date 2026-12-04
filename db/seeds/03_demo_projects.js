@@ -1,6 +1,6 @@
 /**
  * Demo projects for LOCAL DEVELOPMENT: a few projects with field reports and photos, so the
- * project management pages (/admin/projects) have something to show before the field app exists.
+ * project management pages (/admin/projects) and the review queue have something to show without a phone.
  *
  *   - Projects across the three pillars, one completed and one not yet on the website
  *   - Field reports from the demo staff (created by 02_demo_crm.js) in every review status

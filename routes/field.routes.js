@@ -16,7 +16,8 @@
  *       are held on the phone until the person signs in and chooses to send or delete them.
  *
  * NOTE: Entries are saved in the browser (IndexedDB) — the server only receives them through
- *       /api/sync (routes/api/sync.routes.js, not built yet). Until then they wait on the phone.
+ *       /api/sync (routes/api/sync.routes.js) when the person is signed in and online. Until then
+ *       they wait on the phone.
  * HANDLER: controllers/field.controller.js
  * CLIENT JS: public/js/field/*
  * SENDS DATA TO: Page 9 (via sync API)

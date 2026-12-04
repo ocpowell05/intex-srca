@@ -6,13 +6,13 @@
  *   - Security headers (helmet) and cross-site request protection (middleware/sameOrigin.js)
  *   - Configure express-session (config/session.js; Postgres-backed), expose the logged-in
  *     user to views (middleware/auth.js attachUser) and one-time messages (middleware/flash.js)
- *   - Parse form bodies. JSON parsing (express.json) gets added with /api/sync for the offline field app
+ *   - Parse form bodies. JSON is parsed only on the sync API route that needs it (routes/api/sync.routes.js)
  *   - Mount every page router (routes/*.routes.js) and the sync API (routes/api/sync.routes.js)
  *   - Register services/staleInquiry.job.js to run on a schedule (Page 5)
  *   - 404 / 500 handlers → views/errors/
  *
  * ROLES (enforced by middleware/auth.js). Only SRCA staff have accounts; the public never logs in.
- *   public  → Pages 2–4 (browse, inquiry form, university project board + application form)
+ *   public  → Pages 2–4 (browse, stories, transparency, inquiry form). The university project board is planned.
  *   viewer  → read-only access to the staff pages
  *   editor  → create and edit records (CRM, site content incl. publishing, consent, field entries)
  *   admin   → Everything, plus delete and CSV export
@@ -102,7 +102,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// Other routers are mounted here as their pages get built (see ROUTE MOUNT MAP above).
+// Public pages and login (see ROUTE MOUNT MAP above). Staff pages are mounted further down.
 app.use('/', require('./routes/home.routes'));
 app.use('/about', require('./routes/about.routes'));
 app.use('/privacy', require('./routes/privacy.routes'));

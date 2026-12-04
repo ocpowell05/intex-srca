@@ -4,15 +4,16 @@
  * PURPOSE: Accept image + PDF uploads into uploads/tmp/, check their real type and size, then clean
  *          photos and store them (S3 in production). Temp files are always deleted afterwards.
  * USED BY:
- *   - routes/projects.routes.js  (staff add a field report with photos from the project page)  ← built
- *   - routes/cms.routes.js       (Page 6: photos on the Home and About pages)                    ← built
- *   - routes/cms.routes.js       (Page 6: Transparency documents, documentUpload)                ← built
- *   - routes/consent.routes.js   (Page 7: signed consent forms)                                  ← built
- *   - services/fieldSync.service.js (Page 8: field app photos arrive in pieces; it uses
- *                                 services/image.service.js directly)                          ← built
- *   - routes/crm.routes.js       (Page 5: progress report attachments staff save from a team's email) planned
+ *   - routes/projects.routes.js  (staff add a field report with photos from the project page)
+ *   - routes/review.routes.js    (Page 9: a signed consent form for a person in a report's photo)
+ *   - routes/cms.routes.js       (Page 6: photos on the Home and About pages, and
+ *                                 Transparency documents through documentUpload)
+ *   - routes/consent.routes.js   (Page 7: signed consent forms)
+ *   - services/fieldSync.service.js (Page 8: field app photos arrive in pieces, so it uses
+ *                                 services/image.service.js directly instead of this file)
+ *   - Planned: routes/crm.routes.js (Page 5: progress report attachments staff save from a team's email)
  *
- * BUILT SO FAR — photos sent with a normal form (multipart/form-data):
+ * PHOTOS sent with a normal form (multipart/form-data):
  *   photoUpload(field, { maxFiles })  route middleware. Saves the files to uploads/tmp/ and never
  *       fails the request: a problem (too big, too many, not a photo) is put on req.uploadError
  *       for the controller to show, any files already received are deleted, and req.uploadDiscarded

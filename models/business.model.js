@@ -5,8 +5,9 @@
  *         lat, lng, active, published_at)
  * PURPOSE: SRCA business profiles. Live figures (employees, revenue, self-sustaining %) are not stored here:
  *          they come from approved field entries through headline_results (models/result.model.js).
- * USED BY: Page 3 (profiles), Page 6 (staff edit profiles as drafts: controllers/cmsBusiness.controller.js);
- *          later Page 2 (map), Page 8 (offline dropdowns)
+ * USED BY: Page 3 (profiles: controllers/info.controller.js), Page 6 (staff edit profiles as drafts:
+ *          controllers/cmsBusiness.controller.js, cms.controller.js). The Page 8 offline dropdowns read
+ *          businesses directly (controllers/field.controller.js lookups).
  *
  * The live row only changes when a profile version is published (config/businessProfile.js toLiveRow),
  * except create(), which adds a new business hidden (published_at null) so drafts can point at it, and

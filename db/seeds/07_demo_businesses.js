@@ -1,6 +1,6 @@
 /**
  * Demo SRCA business with monthly figures for LOCAL DEVELOPMENT, so the Results page (/staff/results)
- * has per-business numbers before the field app exists:
+ * has per-business numbers without sending reports from the field app:
  *   - October and November figures, approved
  *   - a second, later November report (approved), so "one figure per business per month" can be checked
  *   - December figures still waiting for review (not counted)

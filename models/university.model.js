@@ -7,6 +7,6 @@
  *          progress reports are emailed in and recorded by staff (progress_reports.recorded_by).
  * USED BY: Page 4 (board + public application form), Page 5 (scoring, approval, funding, progress reports)
  *
- * All queries use the shared Knex instance from config/db.js.
- * Provide CRUD functions (getAll/filter, getById, create, update, remove) for each table.
+ * NOT BUILT: this file has no functions yet and nothing requires it. It describes the planned model.
+ *   When it is built, its queries use the shared Knex instance from config/db.js, each taking trx = db last.
  */
