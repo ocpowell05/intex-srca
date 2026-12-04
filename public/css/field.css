@@ -12,7 +12,7 @@ body.field {
 .field-header .status-pill { padding: 0.25rem 0.625rem; font-size: 0.8125rem; }
 
 /* Tighter spacing so more fits on a phone screen. */
-body.field .field-content { padding: 0.75rem 1rem 2rem; }
+body.field .field-content { padding: 0.75rem 1rem 2rem; width: 100%; box-sizing: border-box; }
 body.field .field-content h1 { font-size: 1.375rem; margin-bottom: 0.75rem; }
 body.field .field-content h2 { font-size: 1.0625rem; margin: 1.25rem 0 0.5rem; }
 body.field .back-link { margin-top: 0.625rem; padding: 0 1rem; }
@@ -32,7 +32,22 @@ body.field input[type="date"].input, body.field input[type="month"].input {
 }
 body.field input[type="date"]::-webkit-date-and-time-value,
 body.field input[type="month"]::-webkit-date-and-time-value { text-align: left; }
-body.field { overflow-x: clip; }
+body.field { overflow-x: clip; overscroll-behavior-y: none; }
+/* Scrolling past the top or bottom (iPhone bounce) shows the header blue above the page, never
+   white; overscroll-behavior stops the bounce where the browser supports it. */
+html:has(body.field) { background: var(--primary); overscroll-behavior-y: none; }
+
+/* Loading spinner (sync box, Sync now button, sync message) */
+.spinner {
+  display: inline-block; flex: none; width: 1em; height: 1em; margin-right: 0.5rem; vertical-align: -0.15em;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: field-spin 0.8s linear infinite;
+}
+@keyframes field-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2s; } }
+.sync-card.sync-card.is-busy { background: color-mix(in srgb, var(--primary) 10%, white); color: var(--primary); }
+.sync-card__text { display: inline-flex; align-items: center; }
+[data-sync-now] { display: inline-flex; align-items: center; justify-content: center; }
 .field-header .status-pill.is-offline { background: var(--accent); color: var(--on-accent); }
 .field-header .status-pill .dot { background: currentColor; }
 

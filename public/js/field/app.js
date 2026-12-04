@@ -230,6 +230,7 @@ async function renderEntryList(listEl, emptyEl, { limit, onlyUnsent }) {
 // ---------- Home ----------
 
 async function initHome() {
+  let syncing = false; // a sync is running right now (spinner on the sync box)
   const summaryEl = $('[data-sync-summary]');
   const cardEl = $('[data-sync-card]');
   async function render() {
@@ -241,10 +242,15 @@ async function initHome() {
     const status = p.conflicts
       ? `${p.conflicts} ${p.conflicts === 1 ? 'entry needs' : 'entries need'} review`
       : p.entries ? `${p.entries} waiting to sync` : 'Everything is sent';
-    summaryEl.textContent = online ? status : `Offline · ${status}`;
+    if (syncing) {
+      summaryEl.innerHTML = `<span class="spinner" aria-hidden="true"></span>Syncing… ${p.entries ? `${p.entries} waiting` : ''}`;
+    } else {
+      summaryEl.textContent = online ? status : `Offline · ${status}`;
+    }
+    cardEl.classList.toggle('is-busy', syncing);
     await renderEntryList($('[data-recent]'), $('[data-empty]'), { limit: 5 });
   }
-  window.addEventListener('srca:sync', render);
+  window.addEventListener('srca:sync', (e) => { syncing = e.detail?.state === 'syncing'; render(); });
   window.addEventListener('srca:connection', render);
   await render();
 
@@ -575,11 +581,14 @@ async function initQueue() {
   function showMessage({ state, message, at }) {
     msgEl.className = `sync-message ${MESSAGE_CLASS[state] || ''}`;
     msgEl.textContent = at ? `${message} (${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })})` : message;
+    if (state === 'syncing') msgEl.insertAdjacentHTML('afterbegin', '<span class="spinner" aria-hidden="true"></span>');
   }
   async function render(detail) {
     if (detail) showMessage(detail);
     btn.disabled = detail?.state === 'syncing';
-    btn.textContent = detail?.state === 'syncing' ? 'Syncing…' : 'Sync now';
+    if (detail?.state === 'syncing') btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Syncing…';
+    else btn.textContent = 'Sync now';
+    btn.setAttribute('aria-busy', String(detail?.state === 'syncing'));
     await renderEntryList($('[data-queue]'), $('[data-empty]'), { onlyUnsent: true });
   }
 
