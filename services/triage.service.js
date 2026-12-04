@@ -5,11 +5,18 @@
  *          whether it is spam, and who should own it. Suggestions only: staff review them on the contact page,
  *          accept or change each one, and every decision is logged (models/triage.model.js recordDecision).
  *   run(inquiryId)            ask the AI and store the result (or the error). Does nothing while AI is off.
- *   runInBackground(id)       the same, never throws: used right after the Get Involved form saves.
+ *   getPending()              what the board's "Triage N new contacts" button would run: inquiries from contacts in
+ *                             the New column with no finished triage, minus any already running. Also returns
+ *                             how many contacts are being triaged right now.
+ *   startBatch(items)         triage those inquiries, a few at a time, in this process. Returns a promise of
+ *                             { done, failed, errors } that the controller waits on for a while; anything still
+ *                             running after that carries on in the background and shows up on the next page load.
+ *
+ * Triage is started only by staff (the board button); nothing runs when the public submits the form.
  *
  * What goes to the AI: the form fields, the message, the organization name and the email DOMAIN (not the address),
  * whether the contact has written or given before, and each possible owner's open workload by pillar.
- * USED BY: controllers/involved.controller.js (new inquiries), controllers/crm.controller.js (run again)
+ * USED BY: controllers/crm.controller.js (board: triageNew)
  */
 
 const Triage = require('../models/triage.model');
@@ -100,8 +107,42 @@ async function run(inquiryId) {
   return Triage.getByInquiry(inquiryId);
 }
 
-function runInBackground(inquiryId) {
-  run(inquiryId).catch((err) => console.error(`Triage of inquiry ${inquiryId} could not be saved:`, err));
+// Inquiries being triaged right now (inquiry id → contact id), so a second click doesn't send them twice.
+// Per server process: enough for one Beanstalk instance; at worst two instances triage the same inquiry once each.
+const running = new Map();
+const CONCURRENCY = 4;
+
+async function getPending() {
+  const rows = await Triage.getUntriagedNew();
+  const pending = rows.filter((r) => !running.has(r.inquiry_id));
+  return {
+    pending,
+    pendingContacts: new Set(pending.map((r) => r.contact_id)).size,
+    runningContacts: new Set(running.values()).size,
+  };
 }
 
-module.exports = { run, runInBackground };
+function startBatch(items) {
+  const queue = items.filter((r) => !running.has(r.inquiry_id));
+  queue.forEach((r) => running.set(r.inquiry_id, r.contact_id));
+  const summary = { done: 0, failed: 0, errors: new Set() };
+  const worker = async () => {
+    while (queue.length) {
+      const { inquiry_id: id } = queue.shift();
+      try {
+        const result = await run(id);
+        if (result?.status === 'done') summary.done += 1;
+        else { summary.failed += 1; if (result?.error) summary.errors.add(result.error); }
+      } catch (err) {
+        console.error(`Triage of inquiry ${id} could not be saved:`, err);
+        summary.failed += 1;
+      } finally {
+        running.delete(id);
+      }
+    }
+  };
+  const workers = Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker);
+  return Promise.all(workers).then(() => summary);
+}
+
+module.exports = { run, getPending, startBatch };

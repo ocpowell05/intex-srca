@@ -12,6 +12,9 @@
     summary   { open_count, new_count, partner_count, stale_count }
     filters   { type, status (table view only), pillar, owner, q, stale, view }   url(changes, path?) → board URL with those changes
     owners, pillars, contactTypes, statuses, interests, fmt, hasFilters
+    aiOn      ANTHROPIC_API_KEY set   triage  { pending, running } New contacts waiting for / in AI triage (null while AI is off)
+    Board view, editors: "Triage N new contacts" (POST /admin/crm/triage) runs AI triage for every New contact
+    not triaged yet, whatever the filters; staff review the suggestions on each contact page.
 %>
 <%
 const fullName = (c) => `${c.first_name} ${c.last_name}`;
@@ -125,6 +128,20 @@ const kpis = [
         </div>
 
         <% if (filters.view === 'board') { %>
+          <% if (can.edit && triage) { %>
+            <form method="post" action="/admin/crm/triage" class="crm-triage" data-tour="triage">
+              <input type="hidden" name="return_to" value="<%= returnTo %>">
+              <% if (triage.pending) { %>
+                <button type="submit" class="btn btn--outline btn--sm" data-busy="Triaging…"><%- icon('clipboard-check') %>Triage <%= triage.pending %> new <%= triage.pending === 1 ? 'contact' : 'contacts' %></button>
+                <span class="muted">The AI suggests a type, pillar, likely value, owner and spam check. You review each one on the contact page.</span>
+              <% } else if (triage.running) { %>
+                <button type="button" class="btn btn--outline btn--sm" disabled><%- icon('clock') %>Triaging <%= triage.running %> <%= triage.running === 1 ? 'contact' : 'contacts' %>…</button>
+                <span class="muted">Refresh in a minute to see the results.</span>
+              <% } else { %>
+                <button type="button" class="btn btn--outline btn--sm" disabled><%- icon('check-circle') %>All new contacts triaged</button>
+              <% } %>
+            </form>
+          <% } %>
           <% if (can.edit) { %>
             <p class="crm-hint muted" id="crm-board-hint">Drag a card to another column to change its status (keyboard: Alt + arrow keys). Open a card for the full record.</p>
           <% } %>

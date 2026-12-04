@@ -14,8 +14,10 @@
  *   markResponded, removeInquiry (admin)   inquiry handling
  *   addPerson, removePerson                additional contacts at an organization
  *   addDonation, removeDonation (admin)    gifts and pledges on donor records
- *   rerunTriage, decideTriage (editor+)    AI triage suggestions on an inquiry: run again; accept or change each
- *                                          value (type, pillar, likely value, owner, spam), logged per field
+ *   triageNew (editor+)                    board button "Triage N new contacts": AI triage for every inquiry from a
+ *                                          contact in the New column that has no finished triage yet
+ *   decideTriage (editor+)                 review an inquiry's AI suggestions on the contact page: accept or change
+ *                                          each value (type, pillar, likely value, owner, spam), logged per field
  *   draftReply, sendReply, discardReply    AI (or template) first reply to an inquiry; staff edit, then send by
  *     (editor+)                            email (Reply-To: the sender) and the inquiry is marked responded
  *
@@ -136,6 +138,8 @@ async function showBoard(req, res) {
   // Unreviewed AI triage: "Possible spam" / "High value" tags on cards.
   const aiFlags = await Triage.getBoardFlags(contacts.map((c) => c.id));
   for (const c of contacts) c.aiFlags = aiFlags.get(c.id) || null;
+  // "Triage N new contacts" button above the board (counts every New contact, whatever the filters).
+  const triage = aiOn() ? await triageService.getPending() : null;
 
   // The board always shows every stage; moving a card between columns changes its status.
   const columns = CONTACT_STATUSES.map((s) => ({ ...s, contacts: contacts.filter((c) => c.status === s.value) }));
@@ -151,6 +155,8 @@ async function showBoard(req, res) {
     columns,
     summary,
     owners,
+    aiOn: aiOn(),
+    triage: triage && { pending: triage.pendingContacts, running: triage.runningContacts },
     url,
     returnTo: req.originalUrl,
     fmt,
@@ -540,20 +546,39 @@ async function loadInquiry(req, res, contact) {
   return inquiry || null;
 }
 
-async function rerunTriage(req, res) {
-  const contact = await loadContact(req, res);
-  if (!contact) return;
-  const inquiry = await loadInquiry(req, res, contact);
-  if (!inquiry) return;
-  const anchor = `${BASE}/${contact.id}#inquiry-${inquiry.id}`;
+// How long the button waits for the batch before answering. Beanstalk's proxy gives up after 60 seconds;
+// anything not finished by then keeps running and appears on the board when the page is refreshed.
+const TRIAGE_WAIT_MS = 40 * 1000;
+const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+
+// POST /admin/crm/triage — AI triage for every New contact that hasn't been triaged (or whose last try failed).
+async function triageNew(req, res) {
+  const back = backTo(req, BASE);
   if (!aiOn()) {
     req.flash('error', 'AI triage isn’t switched on yet. An admin needs to add ANTHROPIC_API_KEY.');
-    return res.redirect(303, anchor);
+    return res.redirect(303, back);
   }
-  const result = await triageService.run(inquiry.id);
-  if (result?.status === 'done') req.flash('success', 'New AI suggestions are ready to review.');
-  else req.flash('error', result?.error || 'Triage didn’t finish. Try again.');
-  res.redirect(303, anchor);
+  const { pending, pendingContacts, runningContacts } = await triageService.getPending();
+  if (!pending.length) {
+    req.flash('success', runningContacts
+      ? `Triage is already running for ${plural(runningContacts, 'contact')}. Refresh in a minute to see the results.`
+      : 'Every new contact has already been triaged.');
+    return res.redirect(303, back);
+  }
+
+  const batch = triageService.startBatch(pending);
+  let timer;
+  const summary = await Promise.race([batch, new Promise((resolve) => { timer = setTimeout(resolve, TRIAGE_WAIT_MS, null); })]);
+  clearTimeout(timer);
+  if (!summary) {
+    req.flash('success', `Triage is still running for some of the ${plural(pendingContacts, 'new contact')}. Refresh in a minute to see the rest.`);
+  } else if (!summary.failed) {
+    req.flash('success', `Triaged ${plural(pendingContacts, 'new contact')}. Open a card to review the AI’s suggestions.`);
+  } else {
+    const reason = [...summary.errors][0];
+    req.flash('error', `${summary.done ? `${plural(summary.done, 'inquiry', 'inquiries')} triaged; ` : ''}${plural(summary.failed, 'inquiry', 'inquiries')} didn’t finish${reason ? `: ${reason}` : '.'} Select the button again to retry.`);
+  }
+  res.redirect(303, back);
 }
 
 async function decideTriage(req, res) {
@@ -788,7 +813,7 @@ module.exports = {
   removeNote,
   markResponded,
   removeInquiry,
-  rerunTriage,
+  triageNew,
   decideTriage,
   draftReply,
   sendReply,
