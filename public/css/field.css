@@ -21,6 +21,18 @@ body.field .input { padding: 0.625rem 0.75rem; font-size: 1rem; }
 body.field .form-stack { gap: 0.875rem; }
 body.field .choice-group { display: grid; grid-template-columns: 1fr 1fr; gap: 0.375rem; }
 body.field .choice { padding: 0.5rem 0.625rem; font-size: 0.9375rem; }
+/* Side-by-side boxes never overlap or push the page sideways. iPhone Safari gives date/month boxes
+   a fixed built-in width that ignores their column, so those are reset and get a row each. */
+body.field .form-row { gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
+body.field .form-row > * { min-width: 0; }
+body.field .form-row:has(input[type="date"], input[type="month"]) { grid-template-columns: 1fr; }
+body.field .input { width: 100%; min-width: 0; box-sizing: border-box; }
+body.field input[type="date"].input, body.field input[type="month"].input {
+  -webkit-appearance: none; appearance: none; display: block; min-height: 2.75rem; text-align: left;
+}
+body.field input[type="date"]::-webkit-date-and-time-value,
+body.field input[type="month"]::-webkit-date-and-time-value { text-align: left; }
+body.field { overflow-x: clip; }
 .field-header .status-pill.is-offline { background: var(--accent); color: var(--on-accent); }
 .field-header .status-pill .dot { background: currentColor; }
 
