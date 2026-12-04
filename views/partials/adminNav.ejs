@@ -32,7 +32,7 @@ const navGroups = (locals.staffMenu || [])
   .map((group) => ({ ...group, items: group.items.map((item) => ({ ...item, ...(BADGES[item.key] || {}) })) }));
 -%>
 <%# No defer: applies the saved collapsed state before the sidebar is drawn (see the script). %>
-<script src="/js/admin-nav.js"></script>
+<script src="<%= asset('/js/admin-nav.js') %>"></script>
 <aside class="admin-sidebar" id="admin-sidebar" aria-label="Staff menu">
   <div class="admin-sidebar__top">
     <a href="/admin/crm" class="admin-brand">

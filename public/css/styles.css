@@ -647,7 +647,7 @@ html:has(.site-header) { scroll-padding-top: 6rem; }
 .hero {
   background:
     linear-gradient(90deg, rgba(12, 58, 102, 0.94), rgba(12, 58, 102, 0.65) 55%, rgba(12, 58, 102, 0.2)),
-    var(--hero-photo, url('/images/hero.jpg')) center / cover,
+    var(--hero-photo, var(--hero-default)) center / cover,
     var(--primary-dark);
   color: var(--on-primary);
 }
@@ -779,7 +779,7 @@ a.filter[aria-current="page"] { background: color-mix(in srgb, var(--primary) 10
 .page-hero {
   background:
     linear-gradient(90deg, rgba(12, 58, 102, 0.95), rgba(12, 58, 102, 0.8) 60%, rgba(12, 58, 102, 0.55)),
-    url('/images/hero.jpg') center 60% / cover,
+    var(--hero-default) center 60% / cover,
     var(--primary-dark);
   color: var(--on-primary);
   padding-block: 4.5rem;
@@ -1806,4 +1806,14 @@ body.app:not(.field) .report__actions { margin-top: 0.625rem; }
   body.app:not(.field) .tutorial-banner { padding-inline: 1rem; }
   /* The team list is stacked cards on phones (above): keep its own cell spacing. */
   body.app:not(.field) .team-table .data-table td { padding: 0.25rem 0; }
+}
+
+/* ========== Smoother on phones ==========
+ * The banner photo: phones and small tablets get a 900px copy (about 80 KB instead of 260 KB).
+ * The see-through blurred menu bar is redrawn on every scroll step, which makes scrolling choppy on
+ * slower phones: phones get a solid bar instead (it looks the same at a glance). */
+:root { --hero-default: url('/images/hero.jpg'); }
+@media (max-width: 900px) {
+  :root { --hero-default: url('/images/hero-sm.jpg'); }
+  .site-header { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }

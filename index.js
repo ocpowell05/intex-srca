@@ -42,6 +42,8 @@ require('dotenv').config({ quiet: true });
 const path = require('path');
 const express = require('express');
 const helmet = require('helmet');
+const compression = require('compression');
+const { asset, cacheHeaders } = require('./config/assets');
 const { sameOrigin } = require('./middleware/sameOrigin');
 const { flash } = require('./middleware/flash');
 const { attachUser } = require('./middleware/auth');
@@ -82,7 +84,11 @@ app.use(helmet({
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 }));
 
-app.use(express.static(path.join(__dirname, 'public')));
+// Faster pages: gzip text, cache files in the browser, version-tag CSS/JS links (config/assets.js).
+app.use(compression());
+app.use(cacheHeaders);
+app.locals.asset = asset;
+app.use(express.static(path.join(__dirname, 'public'), { cacheControl: false }));
 app.use(express.urlencoded({ extended: false, limit: '20kb' }));
 app.use(sameOrigin);
 
