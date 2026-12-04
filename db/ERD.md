@@ -1448,7 +1448,6 @@ user; make the database publicly accessible; create a second database.
    - `fieldEntry.model.js`: adds `field_entry_revisions`
    - `pillar.model.js`: pillars keyed by `key`
 2. **Sample data to replace with queries.** Field names already match the columns, so only the controllers change:
-   - `SAMPLE_PROJECTS` (home controller) → `projects`
    - From the info controller:
      - `SAMPLE_BUSINESSES` → `businesses` + `headline_results`
      - `SPENDING` → `spending_breakdowns`

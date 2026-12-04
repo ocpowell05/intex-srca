@@ -1,13 +1,17 @@
 /**
  * FILE: controllers/home.controller.js — PAGE 2: Home
  *
- * BUILT: showHome (with the impact numbers and Stories sections), renderHome (also used for Page 6
- *        previews of the 'home' content), showStory, renderStory (also used for Page 6 story
+ * BUILT: showHome (with the projects map, impact numbers and Stories sections), renderHome (also used
+ *        for Page 6 previews of the 'home' content), showStory, renderStory (also used for Page 6 story
  *        previews), sendStoryPhoto, sendSitePhoto (a photo staff uploaded into a page, Page 6)
- * FUNCTIONS TO BUILD: showPillar, showMap, mapData
+ * FUNCTIONS TO BUILD: showPillar, showMap, mapData (the planned full-page map, /map)
  *   - Page text is the PUBLISHED version from Site content (services/versioning.service.js,
  *     fields in config/contentSections.js); it falls back to the default text without a database
- *   - Map data: approved field entries with GPS + project/business details (Page 9)
+ *
+ * The projects map lists the projects staff manage in Project management (/admin/projects) that an admin
+ * ticked "Show on website" and that have a latitude/longitude (models/project.model.js listPublicMap).
+ * A new or edited project appears on the next page load; without a database the section shows its
+ * "No projects" message.
  *
  * Stories and their photos come from models/story.model.js, which only returns published stories with
  * valid consent and photos that pass the website consent rule (Page 7).
@@ -16,7 +20,7 @@
  * are the Home page's 'impact' and 'metric_<key>' sections (Page 6); staff can hide or rename a number but
  * never change it.
  *
- * MODELS: content, organization, pillar, story, photo, consent, result, fieldEntry, business
+ * MODELS: content, organization, project, story, photo, consent, result, fieldEntry, business
  * VIEWS: views/public/home/*
  */
 
@@ -29,20 +33,10 @@ const { sendPhoto, storedFileExists } = require('../services/photoFile.service')
 const { getPublishedPage } = require('../services/versioning.service');
 const { withPhotos } = require('../services/pagePhotos.service');
 const Photo = require('../models/photo.model');
+const Project = require('../models/project.model');
 
 const SITE = 'Solomon Rise & Care Association';
 const EXCERPT_LENGTH = 240;
-
-// TODO: Placeholder projects. Replace with published rows from the projects table (db/ERD.md).
-// Field names already match the table's columns, so the view won't need to change.
-const SAMPLE_PROJECTS = [
-  { id: 1, name: 'Auki Clean Water Project', pillar_key: 'basic_needs', province: 'Malaita', lat: -8.77, lng: 160.7, summary: 'Water tanks and washing sinks for families in Auki.' },
-  { id: 2, name: 'Honiara Tuition Sponsorships', pillar_key: 'education', province: 'Guadalcanal', lat: -9.43, lng: 159.95, summary: 'School fees, uniforms and books for students from families without a steady income.' },
-  { id: 3, name: 'Gizo Home Repair Crew', pillar_key: 'jobs', province: 'Western', lat: -8.1, lng: 156.84, summary: 'Local workers employed to repair homes for widows and elderly families.' },
-  { id: 4, name: 'Buala School Supplies', pillar_key: 'education', province: 'Isabel', lat: -8.14, lng: 159.59, summary: 'Books, uniforms and classroom materials for village schools.' },
-  { id: 5, name: 'Kirakira Home Repairs', pillar_key: 'basic_needs', province: 'Makira-Ulawa', lat: -10.45, lng: 161.92, summary: 'Structural repairs and storm reinforcement for vulnerable families.' },
-  { id: 6, name: 'Tulagi Water Tank Installers', pillar_key: 'jobs', province: 'Central', lat: -9.1, lng: 160.15, summary: 'Paid work installing water tanks and washing sinks in nearby villages.' },
-];
 
 const paragraphs = (body) => String(body).split(/\r?\n\s*\r?\n/).map((p) => p.trim()).filter(Boolean);
 
@@ -80,6 +74,12 @@ async function renderHome(req, res, { content, preview = null }) {
   // Public pages render without a database: each section falls back to empty (impact is then hidden).
   let stories = [];
   let impact = [];
+  let projects = [];
+  try {
+    projects = await Project.listPublicMap();
+  } catch (err) {
+    console.error('Home page: could not load projects:', err.message);
+  }
   try {
     stories = await Promise.all((await storyModel.listPublic(3)).map(withFiles));
   } catch (err) {
@@ -96,7 +96,7 @@ async function renderHome(req, res, { content, preview = null }) {
     content: await withPhotos('home', content, { preview: Boolean(preview) }),
     preview,
     pillars: PILLARS,
-    projects: SAMPLE_PROJECTS,
+    projects,
     stories: stories.map((s) => ({ ...s, excerpt: excerpt(s.body) })),
     impact,
   });

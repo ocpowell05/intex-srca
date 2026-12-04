@@ -73,7 +73,7 @@ const withBlank = (blank, list) => [{ value: '', label: blank }, ...list];
 
             <fieldset class="fieldset">
               <legend class="crm-section__title">Location</legend>
-              <p class="field__hint">Optional. Where the project is, for its pin on the website map. In Google Maps, right-click the spot and click the numbers to copy them, then paste them into Latitude: both boxes fill in.</p>
+              <p class="field__hint">Where the project is, for its pin on the Home page map. A project shown on the website needs a location to appear there. In Google Maps, right-click the spot and click the numbers to copy them, then paste them into Latitude: both boxes fill in.</p>
               <div class="form-row">
                 <%- include('../../partials/formField', { field: { name: 'lat', label: 'Latitude', value: values.lat, error: errors.lat, maxlength: 60, data: { 'coord-pair': 'lat,lng' }, autocomplete: 'off', placeholder: 'e.g. -8.7700' } }) %>
                 <%- include('../../partials/formField', { field: { name: 'lng', label: 'Longitude', value: values.lng, error: errors.lng, maxlength: 30, data: { 'coord-pair': 'lat,lng' }, autocomplete: 'off', placeholder: 'e.g. 160.7000' } }) %>
@@ -85,7 +85,7 @@ const withBlank = (blank, list) => [{ value: '', label: blank }, ...list];
               <% if (can.admin) { %>
                 <label class="checkbox">
                   <input type="checkbox" name="published" value="yes"<% if (values.published === 'yes') { %> checked<% } %>>
-                  <span>Show this project on the public website <span class="checkbox__hint">Leave unticked while the project is being set up. (The home page map still shows sample projects; it will use this setting once it reads from the database.)</span></span>
+                  <span>Show this project on the public website <span class="checkbox__hint">Puts it on the Home page projects map (it needs a location above). Leave unticked while the project is being set up.</span></span>
                 </label>
               <% } else { %>
                 <p class="muted"><%= editing && project.published_at ? 'This project is shown on the public website.' : 'This project isn’t on the public website.' %> Only an admin can change that.</p>
