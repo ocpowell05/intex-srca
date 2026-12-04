@@ -102,7 +102,7 @@
                 <% }) %>
               </ul>
               <p id="project-empty" class="empty" hidden>No projects in this pillar yet.</p>
-              <%# Phone-width paging for the list; public/js/map.js shows and fills this in. %>
+              <%# Paging for the list at every width (whole cards only); public/js/map.js shows and fills this in. %>
               <div id="project-more" class="project-more" hidden>
                 <p class="project-more__status" aria-live="polite"></p>
                 <div class="project-more__actions">
@@ -149,7 +149,7 @@
       <% } %>
     </section>
 
-    <section class="section container">
+    <section class="section section--cta container">
       <div class="cta">
         <%- include('../../partials/ctaSun') %>
         <h2 class="section-title"><%= content.cta.title %></h2>

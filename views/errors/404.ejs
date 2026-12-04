@@ -2,7 +2,8 @@
   VIEW: views/errors/404.ejs
   PAGE: —
   PURPOSE: Not found.
-           Uses the public layout so it works whether or not anyone is logged in.
+           Uses the public layout so it works whether or not anyone is logged in. body.page-error keeps the
+           footer at the bottom of the window; the hero ends in a wave like the other public pages.
   DATA / LINKS: index.js (no route matched). Optional locals: title.
 %>
 <!doctype html>
@@ -11,7 +12,7 @@
   <%- include('../partials/head') %>
   <meta name="robots" content="noindex">
 </head>
-<body>
+<body class="page-error">
   <%- include('../partials/header') %>
 
   <main id="main">
@@ -25,6 +26,7 @@
           <a href="/get-involved" class="btn btn--ghost-light">Get Involved</a>
         </div>
       </div>
+      <%- include('../partials/wave', { place: 'bottom' }) %>
     </section>
   </main>
 

@@ -2,7 +2,7 @@
  * FILE: public/js/map.js  (runs in the BROWSER)
  *
  * PURPOSE: Page 2 — Leaflet map of project pins next to the project list on the home page, with
- *          pillar filters and phone-width paging.
+ *          pillar filters and paging: whole cards only, then "Showing N of M" with Show more / Show all.
  * DATA: reads the inline <script id="project-data" type="application/json"> that
  *       views/public/home/index.ejs renders ({ id, name, pillar, lat, lng } per project).
  *       A separate full-page map (GET /map, /map/data.json) is planned, not built.
@@ -23,11 +23,12 @@
   var map = null;
   var markers = {};
 
-  // Phone-width paging: when the list stacks under the map (matches the 1024px breakpoint in
-  // styles.css), show PAGE_SIZE projects at a time so the rest of the page stays reachable.
-  var PAGE_SIZE = 5;
+  // Paging at every width, so no card is ever cut off. Beside the map (desktop) the page holds as
+  // many cards as fit next to the 460px map; stacked under it (below the 1024px breakpoint in
+  // styles.css) it holds 5, so the rest of the page stays reachable.
   var stacked = window.matchMedia('(max-width: 1023.98px)');
-  var visibleCount = PAGE_SIZE;
+  function pageSize() { return stacked.matches ? 5 : 3; }
+  var visibleCount = pageSize();
   var items = Array.prototype.slice.call(listEl.querySelectorAll('li[data-pillar]'));
   var moreEl = document.getElementById('project-more');
   var moreStatus = moreEl.querySelector('.project-more__status');
@@ -45,7 +46,7 @@
   // Single place that decides which list items are shown (filter + paging).
   function renderList() {
     var matching = matchingItems();
-    var limit = stacked.matches ? visibleCount : Infinity;
+    var limit = visibleCount;
     items.forEach(function (li) { li.hidden = true; });
     matching.forEach(function (li, i) { li.hidden = i >= limit; });
     emptyEl.hidden = matching.length > 0;
@@ -55,15 +56,15 @@
     moreEl.hidden = remaining <= 0;
     if (remaining > 0) {
       moreStatus.textContent = 'Showing ' + shown + ' of ' + matching.length + ' projects';
-      morePageBtn.textContent = 'Show ' + Math.min(PAGE_SIZE, remaining) + ' more';
+      morePageBtn.textContent = 'Show ' + Math.min(pageSize(), remaining) + ' more';
       moreAllBtn.textContent = 'Show all ' + matching.length;
-      moreAllBtn.hidden = remaining <= PAGE_SIZE; // "Show N more" already covers the rest
+      moreAllBtn.hidden = remaining <= pageSize(); // "Show N more" already covers the rest
     }
   }
 
   function showMore(all) {
     var firstNew = Math.min(visibleCount, matchingItems().length);
-    visibleCount = all ? Infinity : visibleCount + PAGE_SIZE;
+    visibleCount = all ? Infinity : visibleCount + pageSize();
     renderList();
     // Keep keyboard and screen reader users in place: focus the first newly shown project.
     var target = matchingItems()[firstNew];
@@ -74,7 +75,7 @@
   function reveal(id) {
     var index = matchingItems().indexOf(buttonFor(id).parentElement);
     if (index >= visibleCount) {
-      visibleCount = Math.ceil((index + 1) / PAGE_SIZE) * PAGE_SIZE;
+      visibleCount = Math.ceil((index + 1) / pageSize()) * pageSize();
       renderList();
     }
   }
@@ -121,7 +122,7 @@
     filtersEl.querySelectorAll('[data-filter]').forEach(function (btn) {
       btn.setAttribute('aria-pressed', String(btn.dataset.filter === key));
     });
-    visibleCount = PAGE_SIZE;
+    visibleCount = pageSize();
     renderList();
     if (map) {
       projects.forEach(function (p) {
@@ -139,7 +140,8 @@
 
   morePageBtn.addEventListener('click', function () { showMore(false); });
   moreAllBtn.addEventListener('click', function () { showMore(true); });
-  stacked.addEventListener('change', renderList); // e.g. rotating a tablet across the breakpoint
+  // Crossing the breakpoint (e.g. rotating a tablet) starts again from one page of the new size.
+  stacked.addEventListener('change', function () { visibleCount = pageSize(); renderList(); });
   renderList();
 
   if (filtersEl) {
