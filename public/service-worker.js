@@ -17,7 +17,7 @@
  * REGISTERED BY: public/js/field/app.js (scope /field)
  */
 
-const CACHE_VERSION = 'srca-field-v9';
+const CACHE_VERSION = 'srca-field-v10';
 const SHELL = [
   '/field',
   '/field/new',

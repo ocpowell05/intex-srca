@@ -16,7 +16,7 @@ import { saveEntry, getEntry, replaceEntry, deleteEntry, listEntries, listPhotos
 import { syncNow, startAutoSync } from './sync.js';
 import { getPosition } from './gps.js';
 import { shrinkPhoto } from './photo-uploader.js';
-import { checkSession, SIGN_IN_URL } from './auth-state.js';
+import { checkSession, signOutHere, clearPendingLogout, SIGN_IN_URL } from './auth-state.js';
 
 // Whether this phone can send entries right now; set in main() before any screen code runs.
 let auth = { signedIn: true, name: null };
@@ -85,10 +85,14 @@ function guardSignOut() {
   const form = $('form[action="/logout"]');
   if (!form) return;
   form.addEventListener('submit', async (e) => {
+    // Stay in the field app (it keeps working signed out, even offline) instead of the server's
+    // sign-out redirect to the public home page, which needs a connection.
+    e.preventDefault();
     const { entries } = await pendingSummary().catch(() => ({ entries: 0 }));
-    if (entries && !window.confirm(`${entries} ${entries === 1 ? 'entry has' : 'entries have'} not been sent yet. They stay on this phone, but sign in again to send them. Sign out anyway?`)) {
-      e.preventDefault();
-    }
+    if (entries && !window.confirm(`${entries} ${entries === 1 ? 'entry has' : 'entries have'} not been sent yet. They stay on this phone, but sign in again to send them. Sign out anyway?`)) return;
+    await signOutHere();
+    sessionStorage.setItem('srca-field-flash', navigator.onLine ? 'Signed out' : 'Signed out on this phone. You can keep recording.');
+    window.location.href = '/field';
   });
 }
 
@@ -103,10 +107,14 @@ function showSignedOutUi() {
   $('#main')?.insertAdjacentHTML('afterbegin', `<p class="sync-message is-warn" role="status" data-signed-out-note>
     You're signed out. Keep recording: everything is saved on this phone.
     <a href="${SIGN_IN_URL}" data-sign-in>Sign in</a> with Wi-Fi or data to send it.</p>`);
-  $$('[data-sign-in]').forEach((a) => a.addEventListener('click', (e) => {
-    if (navigator.onLine) return;
+  $$('[data-sign-in]').forEach((a) => a.addEventListener('click', async (e) => {
     e.preventDefault();
-    window.alert('Signing in needs Wi-Fi or mobile data. Your entries stay on this phone until then.');
+    if (!navigator.onLine) {
+      window.alert('Signing in needs Wi-Fi or mobile data. Your entries stay on this phone until then.');
+      return;
+    }
+    await clearPendingLogout();
+    window.location.href = SIGN_IN_URL;
   }));
 }
 
